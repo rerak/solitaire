@@ -1,0 +1,61 @@
+"""
+Solitaire 백엔드 (FastAPI) 진입점.
+
+실행:
+  cd backend
+  .\.venv\Scripts\activate                  # Windows
+  uvicorn app.main:app --reload --port 8000
+
+OpenAPI 문서: http://localhost:8000/docs
+"""
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from .config import CORS_ORIGINS
+from .database import init_db
+from .routers import achievements as achievements_router
+from .routers import auth as auth_router
+from .routers import daily as daily_router
+from .routers import games as games_router
+from .routers import meta as meta_router
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """앱 시작 시 DB 테이블을 만든다."""
+    init_db()
+    yield
+
+
+app = FastAPI(
+    title="Solitaire API",
+    version="0.1.0",
+    description="클론다이크 솔리테어 — 인증 / 테마 / 카드 디자인 / 사용자 설정",
+    lifespan=lifespan,
+)
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/api/health", tags=["meta"])
+def health() -> dict[str, str]:
+    """서버가 살아있는지 확인하는 헬스 체크."""
+    return {"status": "ok"}
+
+
+app.include_router(auth_router.router)
+app.include_router(games_router.router)
+app.include_router(achievements_router.router)
+app.include_router(daily_router.router)
+app.include_router(meta_router.router)
