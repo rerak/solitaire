@@ -129,6 +129,7 @@ function TetrisSection({ stats }: { stats: TetrisStatsPublic }) {
             value={Math.round(stats.average_score).toLocaleString('en-US')}
           />
           <StatTile label="누적 라인" value={String(stats.total_lines)} />
+          <StatTile label="한 판 최대 라인" value={formatNumber(stats.best_lines)} />
           <StatTile label="최고 레벨" value={formatNumber(stats.highest_level)} />
           <StatTile label="최장 플레이" value={formatDuration(stats.longest_duration_seconds)} />
         </div>

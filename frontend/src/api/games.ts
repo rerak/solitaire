@@ -44,6 +44,7 @@ export type TetrisStatsPublic = {
   best_score: number | null;
   average_score: number;
   total_lines: number;
+  best_lines: number | null;
   highest_level: number | null;
   longest_duration_seconds: number | null;
 };

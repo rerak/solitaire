@@ -5,11 +5,12 @@ import { Eyebrow } from './Badge';
 import { PageHeader } from './PageHeader';
 
 const GROUP_LABEL: Record<string, string> = {
-  wins: '누적 승수',
-  streaks: '연승',
-  speed: '스피드',
-  difficulty: '난이도',
-  daily: '일일 챌린지',
+  wins: '솔리테어 — 누적 승수',
+  streaks: '솔리테어 — 연승',
+  speed: '솔리테어 — 스피드',
+  difficulty: '솔리테어 — 난이도',
+  daily: '솔리테어 — 일일 챌린지',
+  tetris: '테트리스',
   general: '기타',
 };
 
