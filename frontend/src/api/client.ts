@@ -7,6 +7,14 @@
 
 const TOKEN_KEY = 'solitaire-auth-token';
 
+/**
+ * API 기본 URL.
+ * - 운영 (Vercel): 빌드 시 VITE_API_URL 환경변수가 세팅됨 → 그 값으로 호출
+ * - 개발 (Vite dev): 환경변수 없음 → '' → 상대 경로 /api/... → vite.config 의 proxy 가 localhost:8000 으로 전달
+ * 끝의 슬래시는 제거해서 path 와 합칠 때 // 가 생기지 않도록.
+ */
+const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -43,7 +51,7 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
     if (token) headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, {
+  const res = await fetch(`${API_BASE}${path}`, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
