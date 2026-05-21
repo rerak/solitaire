@@ -7,15 +7,35 @@ import { DifficultyPicker } from './DifficultyPicker';
 import { Eyebrow } from './Badge';
 import { PageHeader } from './PageHeader';
 
+type DrawCount = 1 | 3;
+
+const LS_DRAW_COUNT = 'solitaire-draw-count';
+
+function loadDrawCount(): DrawCount {
+  const v = localStorage.getItem(LS_DRAW_COUNT);
+  return v === '1' ? 1 : 3;
+}
+
 type Props = {
-  onStartGame: (opts: { difficulty: Difficulty; isDaily?: boolean; seed?: number; dailyDate?: string }) => void;
+  onStartGame: (opts: {
+    difficulty: Difficulty;
+    isDaily?: boolean;
+    seed?: number;
+    dailyDate?: string;
+    drawCount?: DrawCount;
+  }) => void;
   onBackToHub?: () => void;
 };
 
 export function LobbyPage({ onStartGame, onBackToHub }: Props) {
   const [difficulty, setDifficulty] = useState<Difficulty>(DEFAULT_DIFFICULTY);
+  const [drawCount, setDrawCount] = useState<DrawCount>(loadDrawCount);
   const [daily, setDaily] = useState<DailyChallengePublic | null>(null);
   const [dailyError, setDailyError] = useState<string | null>(null);
+
+  useEffect(() => {
+    localStorage.setItem(LS_DRAW_COUNT, String(drawCount));
+  }, [drawCount]);
 
   useEffect(() => {
     fetchDailyChallenge()
@@ -24,11 +44,12 @@ export function LobbyPage({ onStartGame, onBackToHub }: Props) {
   }, []);
 
   function handleStartNormal() {
-    onStartGame({ difficulty });
+    onStartGame({ difficulty, drawCount });
   }
 
   function handleStartDaily() {
     if (!daily) return;
+    // 일일 챌린지는 매일 동일한 조건이어야 모두가 같은 게임을 풀게 됨 → drawCount 도 표준(3) 으로 고정.
     onStartGame({
       difficulty: daily.difficulty,
       isDaily: true,
@@ -92,12 +113,40 @@ export function LobbyPage({ onStartGame, onBackToHub }: Props) {
           <Eyebrow>일반 게임</Eyebrow>
           <h2 className="ds-display-sm mt-2 mb-2">난이도 선택</h2>
           <p className="ds-caption mb-6">
-            현재 선택: <strong>{getDifficulty(difficulty).name}</strong>
+            현재 선택: <strong>{getDifficulty(difficulty).name}</strong> · Draw{' '}
+            <strong>{drawCount}</strong> 장씩
           </p>
 
           <DifficultyPicker value={difficulty} onChange={setDifficulty} />
 
-          <div className="mt-6 flex justify-end">
+          {/* Draw count 선택 — 난이도와 독립 */}
+          <div className="mt-8">
+            <Eyebrow>한 번에 뽑는 카드 수</Eyebrow>
+            <h3 className="ds-display-sm mt-2 mb-3" style={{ fontSize: 18 }}>
+              Draw 1 vs Draw 3
+            </h3>
+            <p className="ds-caption mb-4">
+              난이도와 별개로 선택할 수 있습니다. 선택은 다음 게임에도 기억됩니다.
+            </p>
+            <div className="flex gap-3 flex-wrap">
+              <DrawOption
+                value={1}
+                selected={drawCount === 1}
+                onSelect={() => setDrawCount(1)}
+                title="Draw 1 · 1장씩"
+                tagline="한 번에 한 장씩 뽑기. 모든 카드를 차례대로 볼 수 있어 가장 쉽습니다."
+              />
+              <DrawOption
+                value={3}
+                selected={drawCount === 3}
+                onSelect={() => setDrawCount(3)}
+                title="Draw 3 · 3장씩"
+                tagline="한 번에 세 장 뽑고 맨 위 카드만 사용 가능. 전통 클론다이크 방식."
+              />
+            </div>
+          </div>
+
+          <div className="mt-8 flex justify-end">
             <Button variant="primary" onClick={handleStartNormal}>
               새 게임 시작
             </Button>
@@ -105,5 +154,32 @@ export function LobbyPage({ onStartGame, onBackToHub }: Props) {
         </section>
       </div>
     </div>
+  );
+}
+
+
+function DrawOption({
+  selected,
+  onSelect,
+  title,
+  tagline,
+}: {
+  value: 1 | 3;
+  selected: boolean;
+  onSelect: () => void;
+  title: string;
+  tagline: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={`ds-choice-card ${selected ? 'ds-choice-card--selected' : ''}`}
+      style={{ flex: '1 1 240px', maxWidth: 360 }}
+    >
+      {selected && <span className="ds-choice-card__badge">선택됨</span>}
+      <div className="ds-choice-card__title">{title}</div>
+      <div className="ds-caption">{tagline}</div>
+    </button>
   );
 }

@@ -71,6 +71,8 @@ export type NewGameOpts = {
   difficulty: Difficulty;
   seed?: number;
   isDaily?: boolean;
+  /** 난이도 기본 drawCount 를 덮어쓴다. 미지정 시 난이도 기본을 사용. */
+  drawCount?: 1 | 3;
 };
 
 export function newGame(opts: NewGameOpts): GameState {
@@ -94,7 +96,7 @@ export function newGame(opts: NewGameOpts): GameState {
     foundations: [[], [], [], []],
     tableau: tableau as GameState['tableau'],
     difficulty: opts.difficulty,
-    drawCount: info.drawCount,
+    drawCount: opts.drawCount ?? info.drawCount,
     recyclesLeft: info.recycleLimit,
     moves: 0,
     startedAt: Date.now(),
