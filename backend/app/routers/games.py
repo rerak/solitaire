@@ -66,6 +66,7 @@ def _tetris_to_public(t: stats_svc.TetrisStats) -> TetrisStatsPublic:
         best_score=t.best_score,
         average_score=t.average_score,
         total_lines=t.total_lines,
+        best_lines=t.best_lines,
         highest_level=t.highest_level,
         longest_duration_seconds=t.longest_duration_seconds,
     )
@@ -101,13 +102,12 @@ def complete_game(
             detail=f"알 수 없는 게임 종류입니다: {payload.game_type}",
         )
 
-    # 도전과제 평가 — 솔리테어 게임에서만 실행
-    newly: list = []
-    if payload.game_type == "solitaire":
-        sol = stats_svc.compute_user_stats(db, user.id)
-        won_diffs = stats_svc.compute_won_difficulties(db, user.id)
-        ach_stats = stats_svc.to_achievement_stats(sol, won_diffs)
-        newly = achievement_svc.evaluate_and_unlock(db, user.id, ach_stats)
+    # 도전과제 평가 — 어떤 게임이든 완료 시점에 양쪽 통계로 평가
+    sol = stats_svc.compute_user_stats(db, user.id)
+    tet = stats_svc.compute_tetris_stats(db, user.id)
+    won_diffs = stats_svc.compute_won_difficulties(db, user.id)
+    ach_stats = stats_svc.to_achievement_stats(sol, tet, won_diffs)
+    newly = achievement_svc.evaluate_and_unlock(db, user.id, ach_stats)
 
     db.commit()
     db.refresh(game)

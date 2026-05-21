@@ -16,6 +16,7 @@ from .difficulty import DIFFICULTIES
 class AchievementStats:
     """평가 함수에 넘기는 미리 집계된 사용자 통계."""
 
+    # --- 솔리테어 ---
     total_games: int
     total_wins: int
     current_streak: int
@@ -24,6 +25,12 @@ class AchievementStats:
     won_difficulties: set[str]
     daily_attempt_count: int
     daily_consecutive_days: int  # 어제까지 연속 도전 일수 (오늘 포함)
+
+    # --- 테트리스 ---
+    tetris_total_games: int
+    tetris_best_score: int | None
+    tetris_best_lines: int | None
+    tetris_highest_level: int | None
 
 
 @dataclass(frozen=True)
@@ -123,6 +130,55 @@ ACHIEVEMENTS: Final[list[Achievement]] = [
         check=lambda s: s.daily_consecutive_days >= 7,
         group="daily",
         sort_order=40,
+    ),
+    # --- 테트리스 ---
+    Achievement(
+        code="tetris_first_game",
+        name="첫 블록",
+        description="테트리스 한 판을 끝까지 플레이.",
+        check=lambda s: s.tetris_total_games >= 1,
+        group="tetris",
+        sort_order=50,
+    ),
+    Achievement(
+        code="tetris_score_1k",
+        name="천 점 돌파",
+        description="한 게임에서 1,000점 이상 획득.",
+        check=lambda s: s.tetris_best_score is not None and s.tetris_best_score >= 1000,
+        group="tetris",
+        sort_order=51,
+    ),
+    Achievement(
+        code="tetris_score_5k",
+        name="오천 점 돌파",
+        description="한 게임에서 5,000점 이상 획득.",
+        check=lambda s: s.tetris_best_score is not None and s.tetris_best_score >= 5000,
+        group="tetris",
+        sort_order=52,
+    ),
+    Achievement(
+        code="tetris_score_10k",
+        name="만 점 돌파",
+        description="한 게임에서 10,000점 이상 획득.",
+        check=lambda s: s.tetris_best_score is not None and s.tetris_best_score >= 10000,
+        group="tetris",
+        sort_order=53,
+    ),
+    Achievement(
+        code="tetris_lines_10",
+        name="라인 클리어 마스터",
+        description="한 게임에서 10라인 이상 클리어.",
+        check=lambda s: s.tetris_best_lines is not None and s.tetris_best_lines >= 10,
+        group="tetris",
+        sort_order=54,
+    ),
+    Achievement(
+        code="tetris_level_5",
+        name="가속의 시대",
+        description="한 게임에서 레벨 5 도달.",
+        check=lambda s: s.tetris_highest_level is not None and s.tetris_highest_level >= 5,
+        group="tetris",
+        sort_order=55,
     ),
 ]
 

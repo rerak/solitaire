@@ -123,6 +123,7 @@ class TetrisStatsPublic(BaseModel):
     best_score: int | None
     average_score: float
     total_lines: int
+    best_lines: int | None
     highest_level: int | None
     longest_duration_seconds: int | None
 

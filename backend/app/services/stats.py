@@ -108,6 +108,7 @@ class TetrisStats:
     best_score: int | None
     average_score: float
     total_lines: int
+    best_lines: int | None  # 한 게임 최대 라인 (cf. total_lines 는 누적합)
     highest_level: int | None
     longest_duration_seconds: int | None
 
@@ -126,6 +127,7 @@ def compute_tetris_stats(db: Session, user_id: int) -> TetrisStats:
             best_score=None,
             average_score=0.0,
             total_lines=0,
+            best_lines=None,
             highest_level=None,
             longest_duration_seconds=None,
         )
@@ -138,6 +140,7 @@ def compute_tetris_stats(db: Session, user_id: int) -> TetrisStats:
         best_score=max(scores) if scores else None,
         average_score=(sum(scores) / len(scores)) if scores else 0.0,
         total_lines=sum(lines),
+        best_lines=max(lines) if lines else None,
         highest_level=max(levels) if levels else None,
         longest_duration_seconds=max(durations) if durations else None,
     )
@@ -206,16 +209,26 @@ def compute_user_stats(db: Session, user_id: int) -> UserStats:
     )
 
 
-def to_achievement_stats(stats: UserStats, won_difficulties: set[str]) -> AchievementStats:
+def to_achievement_stats(
+    solitaire: UserStats,
+    tetris: TetrisStats,
+    won_difficulties: set[str],
+) -> AchievementStats:
     return AchievementStats(
-        total_games=stats.total_games,
-        total_wins=stats.total_wins,
-        current_streak=stats.current_streak,
-        best_streak=stats.best_streak,
-        fastest_win_seconds=stats.fastest_win_seconds,
+        # solitaire
+        total_games=solitaire.total_games,
+        total_wins=solitaire.total_wins,
+        current_streak=solitaire.current_streak,
+        best_streak=solitaire.best_streak,
+        fastest_win_seconds=solitaire.fastest_win_seconds,
         won_difficulties=won_difficulties,
-        daily_attempt_count=stats.daily_attempt_count,
-        daily_consecutive_days=stats.daily_consecutive_days,
+        daily_attempt_count=solitaire.daily_attempt_count,
+        daily_consecutive_days=solitaire.daily_consecutive_days,
+        # tetris
+        tetris_total_games=tetris.total_games,
+        tetris_best_score=tetris.best_score,
+        tetris_best_lines=tetris.best_lines,
+        tetris_highest_level=tetris.highest_level,
     )
 
 
