@@ -1,0 +1,784 @@
+@import "tailwindcss";
+
+/* =====================================================================
+ * Modena × Cupertino — Design System
+ *
+ * Tokens live as CSS custom properties on :root.
+ * Themes override tokens via [data-theme="..."] selectors.
+ * Component classes (.ds-*) consume tokens — never hex values inline.
+ * ===================================================================== */
+
+:root {
+  /* Brand */
+  --color-primary: #da291c;
+  --color-primary-active: #b01e0a;
+  --color-primary-focus: #f04438;
+  --color-accent: #2997ff;
+
+  /* Surface */
+  --color-canvas: #181818;
+  --color-canvas-elevated: #1f1f21;
+  --color-canvas-card: #ffffff;
+
+  /* Text */
+  --color-ink-on-canvas: #ffffff;
+  --color-ink-on-card: #1d1d1f;
+  --color-body-muted: #969696;
+  --color-body-muted-soft: #cccccc;
+
+  /* Hairline */
+  --color-hairline: #303030;
+
+  /* Card suits */
+  --color-card-red: #da291c;
+  --color-card-black: #1d1d1f;
+
+  /* Type families */
+  --font-display: 'SF Pro Display', system-ui, -apple-system, sans-serif;
+  --font-text: 'SF Pro Text', system-ui, -apple-system, sans-serif;
+
+  /* Radii */
+  --radius-none: 0;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+
+  /* Shadow — the single product shadow */
+  --shadow-card: 2px 4px 12px 0 rgba(0, 0, 0, 0.35);
+
+  /* Spacing scale (8px base) */
+  --space-xxs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-xxl: 48px;
+}
+
+/* === Theme: Cupertino Pearl === */
+[data-theme="cupertino-pearl"] {
+  --color-primary: #0066cc;
+  --color-primary-active: #004999;
+  --color-primary-focus: #2997ff;
+  --color-accent: #da291c;
+
+  --color-canvas: #f5f5f7;
+  --color-canvas-elevated: #ffffff;
+  --color-canvas-card: #ffffff;
+
+  --color-ink-on-canvas: #1d1d1f;
+  --color-ink-on-card: #1d1d1f;
+  --color-body-muted: #6b6b70;
+  --color-body-muted-soft: #a0a0a8;
+
+  --color-hairline: #e0e0e0;
+
+  --shadow-card: 2px 4px 18px 0 rgba(0, 0, 0, 0.12);
+}
+
+/* === Theme: Monaco Night === */
+[data-theme="monaco-night"] {
+  --color-primary: #2997ff;
+  --color-primary-active: #1e7bd6;
+  --color-primary-focus: #5ab1ff;
+  --color-accent: #da291c;
+
+  --color-canvas: #0a0a0c;
+  --color-canvas-elevated: #141418;
+  --color-canvas-card: #ffffff;
+
+  --color-ink-on-canvas: #ffffff;
+  --color-ink-on-card: #1d1d1f;
+  --color-body-muted: #8a8a92;
+  --color-body-muted-soft: #b8b8c0;
+
+  --color-hairline: #25252c;
+}
+
+/* === Theme: Paddock Green === */
+[data-theme="paddock-green"] {
+  --color-primary: #f6d24c;
+  --color-primary-active: #d4b330;
+  --color-primary-focus: #ffe572;
+  --color-accent: #ffffff;
+
+  --color-canvas: #0d3320;
+  --color-canvas-elevated: #13402a;
+  --color-canvas-card: #f9f7ed;
+
+  --color-ink-on-canvas: #f9f7ed;
+  --color-ink-on-card: #1f2d24;
+  --color-body-muted: #8aa294;
+  --color-body-muted-soft: #b8c8be;
+
+  --color-hairline: #1f4632;
+
+  --color-card-red: #c41e3a;
+  --color-card-black: #1f2d24;
+}
+
+/* =====================================================================
+ * Base
+ * ===================================================================== */
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-text);
+  background: var(--color-canvas);
+  color: var(--color-ink-on-canvas);
+  font-size: 15px;
+  letter-spacing: -0.2px;
+  line-height: 1.47;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+/* =====================================================================
+ * Typography
+ * ===================================================================== */
+
+.ds-display {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 4.2vw, 40px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.5px;
+  margin: 0;
+}
+
+.ds-display-md {
+  font-family: var(--font-display);
+  font-size: clamp(20px, 3.2vw, 28px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.4px;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.ds-display-sm {
+  font-family: var(--font-display);
+  font-size: clamp(16px, 2.2vw, 22px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.3px;
+  margin: 0;
+}
+
+.ds-body {
+  font-family: var(--font-text);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.47;
+  letter-spacing: -0.2px;
+}
+
+.ds-caption {
+  font-family: var(--font-text);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: -0.12px;
+  color: var(--color-body-muted);
+  margin: 0;
+}
+
+.ds-eyebrow {
+  font-family: var(--font-text);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--color-body-muted);
+}
+
+/* =====================================================================
+ * Button
+ * ===================================================================== */
+
+.ds-btn {
+  font-family: var(--font-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  padding: 12px 24px;
+  height: 40px;
+  border-radius: 0;
+  border: 1px solid transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  transition:
+    transform 80ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+.ds-btn:active { transform: scale(0.97); }
+.ds-btn:focus-visible {
+  outline: 2px solid var(--color-primary-focus);
+  outline-offset: 3px;
+}
+.ds-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  transform: none;
+}
+
+.ds-btn--primary {
+  background: var(--color-primary);
+  color: #fff;
+}
+.ds-btn--primary:active { background: var(--color-primary-active); }
+
+.ds-btn--secondary {
+  background: transparent;
+  color: var(--color-ink-on-canvas);
+  border-color: var(--color-hairline);
+}
+.ds-btn--secondary:hover { border-color: var(--color-body-muted); }
+
+.ds-btn--ghost-light {
+  background: transparent;
+  color: #fff;
+  border-color: #fff;
+}
+
+/* =====================================================================
+ * Badge / Eyebrow
+ * ===================================================================== */
+
+.ds-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-text);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  background: var(--color-primary);
+  color: #fff;
+  border-radius: 0;
+}
+
+/* =====================================================================
+ * App shell — sidebar + main
+ * ===================================================================== */
+
+.ds-shell {
+  min-height: 100vh;
+}
+
+.ds-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 240px;
+  background: var(--color-canvas-elevated);
+  border-right: 1px solid var(--color-hairline);
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  z-index: 20;
+}
+
+.ds-sidebar__brand {
+  margin-bottom: 32px;
+}
+
+.ds-sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+}
+
+.ds-sidebar__footer {
+  border-top: 1px solid var(--color-hairline);
+  padding-top: 16px;
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ds-shell__main {
+  margin-left: 240px;
+  min-height: 100vh;
+}
+
+.ds-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 12px;
+  font-family: var(--font-text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--color-body-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  border-left: 3px solid transparent;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+  font-family: var(--font-text);
+}
+.ds-nav-item:hover {
+  background: var(--color-canvas);
+  color: var(--color-ink-on-canvas);
+}
+.ds-nav-item--active {
+  background: var(--color-canvas);
+  color: var(--color-ink-on-canvas);
+  border-left-color: var(--color-primary);
+}
+
+.ds-nav-item__icon {
+  width: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+
+.ds-nav-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--color-primary);
+  flex-shrink: 0;
+  animation: ds-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes ds-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* 모바일: 사이드바를 상단 가로 바로 전환 */
+@media (max-width: 767px) {
+  .ds-sidebar {
+    position: sticky;
+    top: 0;
+    inset: auto;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    border-right: none;
+    border-bottom: 1px solid var(--color-hairline);
+    padding: 12px 16px;
+    overflow-x: auto;
+  }
+  .ds-sidebar__brand {
+    margin-bottom: 0;
+    flex-shrink: 0;
+  }
+  .ds-sidebar__nav {
+    flex-direction: row;
+    flex: 0 0 auto;
+    gap: 4px;
+  }
+  .ds-sidebar__footer {
+    border-top: none;
+    border-left: 1px solid var(--color-hairline);
+    padding-left: 12px;
+    padding-top: 0;
+    margin-top: 0;
+    margin-left: auto;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .ds-nav-item {
+    border-left: none;
+    border-bottom: 3px solid transparent;
+    white-space: nowrap;
+    padding: 8px 12px;
+  }
+  .ds-nav-item--active {
+    border-left: none;
+    border-bottom-color: var(--color-primary);
+  }
+  .ds-shell__main {
+    margin-left: 0;
+    min-height: calc(100vh - 60px);
+  }
+}
+
+/* =====================================================================
+ * Page chrome
+ * ===================================================================== */
+
+.ds-page {
+  min-height: 100%;
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+@media (min-width: 768px) {
+  .ds-page { padding: 40px 32px; }
+}
+
+.ds-page__inner {
+  width: 100%;
+  max-width: 1100px;
+}
+
+.ds-page__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 32px;
+}
+
+.ds-page__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ds-section {
+  margin-top: 48px;
+}
+.ds-section__header {
+  margin-bottom: 20px;
+}
+
+.ds-grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+/* =====================================================================
+ * Playing cards
+ * ===================================================================== */
+
+.ds-card-face {
+  position: absolute;
+  background: var(--color-canvas-card);
+  color: var(--color-ink-on-card);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card);
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: var(--font-display);
+  overflow: hidden;
+}
+.ds-card-face[data-suit="red"] { color: var(--color-card-red); }
+.ds-card-face[data-suit="black"] { color: var(--color-card-black); }
+
+.ds-card-back {
+  position: absolute;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card);
+}
+
+/* 힌트로 강조되는 카드 / 슬롯 */
+.ds-card-face--hint,
+.ds-card-back--hint {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+  animation: ds-hint-pulse 1.2s ease-in-out infinite;
+}
+.ds-pile-slot--hint {
+  border-color: var(--color-primary) !important;
+  border-width: 2px !important;
+  box-shadow: 0 0 0 3px rgba(218, 41, 28, 0.18);
+  animation: ds-hint-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ds-hint-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(218, 41, 28, 0.45); }
+  50% { box-shadow: 0 0 0 8px rgba(218, 41, 28, 0); }
+}
+
+/* =====================================================================
+ * Pile slot
+ * ===================================================================== */
+
+.ds-pile-slot {
+  position: relative;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-hairline);
+  background: transparent;
+}
+.ds-pile-slot--clickable { cursor: pointer; }
+.ds-pile-slot--no-border { border-color: transparent; }
+
+.ds-pile-slot__label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-text);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--color-body-muted);
+  opacity: 0.5;
+}
+
+.ds-pile-slot__stock-icon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  color: var(--color-body-muted);
+  opacity: 0.5;
+}
+
+/* =====================================================================
+ * Choice card (used in settings)
+ * ===================================================================== */
+
+.ds-choice-card {
+  position: relative;
+  background: var(--color-canvas-elevated);
+  color: var(--color-ink-on-canvas);
+  border: 1px solid var(--color-hairline);
+  border-radius: 0;
+  padding: 20px;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: transform 80ms ease, border-color 120ms ease;
+  font-family: var(--font-text);
+}
+.ds-choice-card:hover { border-color: var(--color-body-muted); }
+.ds-choice-card:active { transform: scale(0.99); }
+.ds-choice-card--selected {
+  border-width: 2px;
+  padding: 19px;
+  border-color: var(--color-primary);
+}
+
+.ds-choice-card__badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: var(--color-primary);
+  color: #fff;
+  padding: 4px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+}
+
+.ds-choice-card__preview {
+  margin-bottom: 20px;
+}
+
+.ds-choice-card__title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  margin: 4px 0 6px;
+}
+
+/* =====================================================================
+ * Form input + field
+ * ===================================================================== */
+
+.ds-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  background: var(--color-canvas-elevated);
+  color: var(--color-ink-on-canvas);
+  border: 1px solid var(--color-hairline);
+  border-radius: 0;
+  font-family: var(--font-text);
+  font-size: 15px;
+  letter-spacing: -0.2px;
+  outline: none;
+  transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+  box-sizing: border-box;
+}
+.ds-input::placeholder {
+  color: var(--color-body-muted);
+  opacity: 0.7;
+}
+.ds-input:hover {
+  border-color: var(--color-body-muted);
+}
+.ds-input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px rgba(218, 41, 28, 0.18);
+}
+.ds-input--error {
+  border-color: var(--color-primary);
+}
+
+.ds-field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--font-text);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--color-body-muted);
+}
+
+.ds-field-error {
+  margin-top: 6px;
+  font-family: var(--font-text);
+  font-size: 12px;
+  color: var(--color-primary);
+}
+
+/* =====================================================================
+ * Auth card (login / signup centered card)
+ * ===================================================================== */
+
+.ds-auth-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.ds-auth-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--color-canvas-elevated);
+  border: 1px solid var(--color-hairline);
+  padding: 32px;
+}
+@media (min-width: 480px) {
+  .ds-auth-card { padding: 40px; }
+}
+
+/* =====================================================================
+ * Tetris
+ * ===================================================================== */
+
+.ds-tetris-board {
+  display: grid;
+  background: #0a0a0c;
+  padding: 4px;
+  border: 1px solid var(--color-hairline);
+  gap: 1px;
+}
+
+.ds-tetris-cell {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.ds-tetris-cell--filled {
+  /* background 은 inline 으로 색이 들어옴 */
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+.ds-tetris-cell--ghost {
+  background: transparent !important;
+  border: 1px dashed rgba(255, 255, 255, 0.35);
+}
+
+/* =====================================================================
+ * Win overlay
+ * ===================================================================== */
+
+.ds-win-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.ds-win-overlay__panel {
+  background: rgba(218, 41, 28, 0.94);
+  padding: 32px 48px;
+  border-radius: 0;
+  min-width: 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ds-win-overlay__panel .ds-eyebrow,
+.ds-win-overlay__panel .ds-display-md {
+  color: #fff;
+}
+.ds-win-overlay__panel .ds-eyebrow { opacity: 0.85; }
+
+/* =====================================================================
+ * Theme preview swatch (used inside ChoiceCard)
+ * ===================================================================== */
+
+.ds-theme-preview {
+  position: relative;
+  height: 84px;
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  padding: 10px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+.ds-theme-preview__card {
+  width: 32px;
+  height: 46px;
+  border-radius: 4px;
+  box-shadow: 1px 2px 6px rgba(0, 0, 0, 0.35);
+  margin-right: 8px;
+}
+.ds-theme-preview__pill {
+  height: 22px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+}
+
+/* =====================================================================
+ * Card design preview (3 fanned mini backs)
+ * ===================================================================== */
+
+.ds-design-preview {
+  display: flex;
+  align-items: center;
+  height: 84px;
+}
+.ds-design-preview__card {
+  width: 48px;
+  height: 68px;
+  border-radius: 4px;
+  box-shadow: 2px 4px 12px rgba(0, 0, 0, 0.3);
+}
+.ds-design-preview__card + .ds-design-preview__card {
+  margin-left: -16px;
+}
