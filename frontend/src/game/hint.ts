@@ -1,5 +1,12 @@
 import type { Card, GameState, PileId } from './types';
-import { autoFoundationTarget, canMove } from './logic';
+import {
+  autoFoundationTarget,
+  canMove,
+  findCard,
+  getPile,
+  rankLabel,
+  suitSymbol,
+} from './logic';
 
 export type Hint =
   | { kind: 'move'; sourceCardId: string; target: PileId }
@@ -85,4 +92,47 @@ export function findHint(state: GameState): Hint {
   if (state.waste.length > 0 && state.recyclesLeft > 0) return { kind: 'stock' };
 
   return { kind: 'none' };
+}
+
+
+function cardLabel(card: Card): string {
+  return `${rankLabel(card.rank)}${suitSymbol(card.suit)}`;
+}
+
+
+/** 힌트를 사람이 읽기 좋은 한 줄 한국어로 풀어 쓴다. */
+export function describeHint(state: GameState, hint: Hint): string {
+  if (hint.kind === 'none') {
+    return '지금은 둘 수 있는 수가 없습니다. 새 게임을 시작하거나 되돌리기를 사용해 보세요.';
+  }
+  if (hint.kind === 'stock') {
+    if (state.stock.length === 0) {
+      return `스톡이 비었어요. 다시 채워서(순환) 새 카드를 보세요 — 남은 횟수 ${state.recyclesLeft === Infinity ? '무제한' : state.recyclesLeft}.`;
+    }
+    return '스톡에서 카드를 뽑아 새 패를 확인해 보세요.';
+  }
+
+  // 이동 힌트
+  const found = findCard(state, hint.sourceCardId);
+  if (!found) return '강조된 카드를 강조된 자리로 옮겨 보세요.';
+  const source = getPile(state, found.pile);
+  const movingCard = source[found.index];
+  const sourceLabel = cardLabel(movingCard);
+  const stackCount = source.length - found.index;
+  const stackSuffix = stackCount > 1 ? ` (그 아래 ${stackCount - 1}장 같이)` : '';
+
+  let targetLabel: string;
+  if (hint.target.kind === 'foundation') {
+    const fpile = state.foundations[hint.target.index];
+    const ftop = fpile[fpile.length - 1];
+    targetLabel = ftop
+      ? `파운데이션 ${suitSymbol(ftop.suit)} (${cardLabel(ftop)} 위)`
+      : '빈 파운데이션';
+  } else {
+    const tcol = state.tableau[hint.target.index];
+    const ttop = tcol[tcol.length - 1];
+    targetLabel = ttop ? `${cardLabel(ttop)} 위` : `빈 ${hint.target.index + 1}번 컬럼`;
+  }
+
+  return `${sourceLabel}${stackSuffix} 를 ${targetLabel} 로 옮겨 보세요.`;
 }
