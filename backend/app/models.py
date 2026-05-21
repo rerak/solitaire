@@ -65,13 +65,16 @@ class Game(Base):
     completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
     __table_args__ = (
-        # 한 유저는 하루에 일일 챌린지 한 번만 — 부분 유니크 인덱스
+        # 한 유저는 하루에 일일 챌린지 한 번만 — 부분 유니크 인덱스.
+        # SQLite 와 Postgres 가 boolean 리터럴이 달라서(0/1 vs TRUE/FALSE)
+        # 두 dialect 의 where 절을 모두 지정한다. 사용 안 되는 쪽은 자동으로 무시됨.
         Index(
             "ux_games_user_daily_date",
             "user_id",
             "daily_date",
             unique=True,
             sqlite_where=text("is_daily = 1"),
+            postgresql_where=text("is_daily = TRUE"),
         ),
     )
 
