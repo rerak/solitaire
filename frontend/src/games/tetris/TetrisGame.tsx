@@ -1,0 +1,447 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { completeTetrisGame, type GameCompleteResponse } from '../../api/games';
+import { Button } from '../../components/Button';
+import { Eyebrow } from '../../components/Badge';
+import { PageHeader } from '../../components/PageHeader';
+import { PIECES } from './pieces';
+import {
+  createGame,
+  ghostY,
+  hardDrop,
+  softDrop,
+  speedMultiplier,
+  speedTierOf,
+  stepDown,
+  tickInterval,
+  togglePause,
+  tryMove,
+  tryRotate,
+} from './logic';
+import type { Cell, GameState, TetrominoType } from './types';
+import { BOARD_COLS, BOARD_ROWS } from './types';
+
+
+type Props = {
+  onEndGame: () => void;
+};
+
+
+/**
+ * 셀 한 칸의 픽셀 크기. 모바일 / 좁은 화면에선 좀 더 작게.
+ */
+const CELL_DESKTOP = 26;
+const CELL_MOBILE = 18;
+
+function useCellSize(): number {
+  const [size, setSize] = useState(CELL_DESKTOP);
+  useEffect(() => {
+    const compute = () => setSize(window.innerWidth < 640 ? CELL_MOBILE : CELL_DESKTOP);
+    compute();
+    window.addEventListener('resize', compute);
+    return () => window.removeEventListener('resize', compute);
+  }, []);
+  return size;
+}
+
+
+export function TetrisGame({ onEndGame }: Props) {
+  const [state, setState] = useState<GameState>(() => createGame());
+  const cell = useCellSize();
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  // 한 판당 시작 시간 — 게임오버 시 elapsed 초 계산용
+  const startedAtRef = useRef<number>(Date.now());
+  // 같은 게임을 두 번 보고하지 않도록 가드
+  const reportedRef = useRef<boolean>(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [savedInfo, setSavedInfo] = useState<{ best: boolean } | null>(null);
+
+  // 키보드 입력
+  useEffect(() => {
+    function handleKey(e: KeyboardEvent) {
+      const s = stateRef.current;
+      if (s.isGameOver) return;
+      // 일시정지 토글은 항상 허용
+      if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        setState(togglePause(s));
+        return;
+      }
+      if (s.isPaused) return;
+      switch (e.key) {
+        case 'ArrowLeft':
+          e.preventDefault();
+          setState(tryMove(s, -1, 0));
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          setState(tryMove(s, 1, 0));
+          break;
+        case 'ArrowDown':
+          e.preventDefault();
+          setState(softDrop(s));
+          break;
+        case 'ArrowUp':
+        case 'x':
+        case 'X':
+          e.preventDefault();
+          setState(tryRotate(s, 1));
+          break;
+        case 'z':
+        case 'Z':
+          e.preventDefault();
+          setState(tryRotate(s, -1));
+          break;
+        case ' ':
+          e.preventDefault();
+          setState(hardDrop(s));
+          break;
+      }
+    }
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, []);
+
+  // 점수 기반 속도 티어 — 500점마다 한 단계.
+  // 매 점수 변화마다 인터벌을 재시작하면 자주 끊기니, "티어" 단위로 변할 때만 의존성이 바뀌도록 한다.
+  const tier = speedTierOf(state.score);
+
+  // 중력
+  useEffect(() => {
+    if (state.isGameOver || state.isPaused) return;
+    const id = window.setInterval(
+      () => setState((s) => stepDown(s)),
+      tickInterval(state.level, tier),
+    );
+    return () => window.clearInterval(id);
+  }, [state.level, tier, state.isGameOver, state.isPaused]);
+
+  const handleRestart = useCallback(() => {
+    startedAtRef.current = Date.now();
+    reportedRef.current = false;
+    setReportError(null);
+    setSavedInfo(null);
+    setState(createGame());
+  }, []);
+
+  // 게임 오버 시 백엔드에 점수 보고 (한 번만)
+  useEffect(() => {
+    if (!state.isGameOver || reportedRef.current) return;
+    reportedRef.current = true;
+    const elapsed = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+    completeTetrisGame({
+      score: state.score,
+      lines: state.lines,
+      level: state.level,
+      duration_seconds: elapsed,
+    })
+      .then((resp: GameCompleteResponse) => {
+        const best = resp.stats.tetris.best_score;
+        setSavedInfo({ best: best !== null && state.score >= best });
+      })
+      .catch((err) => {
+        setReportError(err?.message ?? '결과 저장에 실패했습니다.');
+      });
+  }, [state.isGameOver, state.score, state.lines, state.level]);
+
+  const display = useMemo(() => composeDisplay(state), [state]);
+
+  return (
+    <div className="ds-page">
+      <div className="ds-page__inner" style={{ maxWidth: 720 }}>
+        <PageHeader
+          eyebrow="진행 중"
+          title="테트리스"
+          actions={
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => setState(togglePause(state))}
+                disabled={state.isGameOver}
+              >
+                {state.isPaused ? '계속하기' : '일시정지'}
+              </Button>
+              <Button variant="secondary" onClick={handleRestart}>
+                다시 시작
+              </Button>
+              <Button variant="primary" onClick={onEndGame}>
+                그만두기
+              </Button>
+            </>
+          }
+        />
+
+        <div className="flex flex-wrap items-start gap-6">
+          {/* 보드 */}
+          <div className="relative">
+            <Board cells={display} cellSize={cell} />
+
+            {state.isPaused && !state.isGameOver && (
+              <Overlay title="일시정지" subtitle="P 키로 계속" />
+            )}
+            {state.isGameOver && (
+              <Overlay
+                title="게임 오버"
+                subtitle={`최종 점수 ${state.score.toLocaleString('en-US')}`}
+                badge={
+                  reportError
+                    ? `저장 실패: ${reportError}`
+                    : savedInfo
+                      ? savedInfo.best
+                        ? '🏆 새 최고 점수'
+                        : '통계에 저장됨'
+                      : '저장 중…'
+                }
+                onAction={handleRestart}
+                actionLabel="다시 시작"
+              />
+            )}
+          </div>
+
+          {/* 사이드 정보 */}
+          <aside className="flex flex-col gap-4 min-w-[140px]">
+            <InfoBox label="점수" value={state.score.toLocaleString('en-US')} large />
+            <InfoBox label="레벨" value={String(state.level)} />
+            <InfoBox label="라인" value={String(state.lines)} />
+            <InfoBox
+              label="속도"
+              value={`${speedMultiplier(state.level, tier).toFixed(2)}×`}
+            />
+            <NextPreview type={state.next} />
+          </aside>
+        </div>
+
+        <p className="ds-caption mt-6">
+          ← → 좌우 · ↑ 회전 · ↓ 소프트 드롭 · Space 하드 드롭 · Z 반대 회전 · P 일시정지
+        </p>
+      </div>
+    </div>
+  );
+}
+
+
+// ---------- 렌더링 ----------
+
+function composeDisplay(state: GameState): (TetrominoType | { ghost: true; type: TetrominoType } | 0)[][] {
+  const out: (TetrominoType | { ghost: true; type: TetrominoType } | 0)[][] = state.board.map(
+    (row) => row.slice() as (TetrominoType | 0)[],
+  );
+
+  // ghost
+  if (!state.isGameOver && !state.isPaused) {
+    const gy = ghostY(state);
+    const shape = PIECES[state.current.type].shapes[state.current.rotation];
+    for (let dy = 0; dy < 4; dy++) {
+      for (let dx = 0; dx < 4; dx++) {
+        if (!shape[dy][dx]) continue;
+        const y = gy + dy;
+        const x = state.current.x + dx;
+        if (y >= 0 && y < BOARD_ROWS && x >= 0 && x < BOARD_COLS) {
+          if (out[y][x] === 0) out[y][x] = { ghost: true, type: state.current.type };
+        }
+      }
+    }
+  }
+
+  // current piece (덮어쓰기)
+  const shape = PIECES[state.current.type].shapes[state.current.rotation];
+  for (let dy = 0; dy < 4; dy++) {
+    for (let dx = 0; dx < 4; dx++) {
+      if (!shape[dy][dx]) continue;
+      const y = state.current.y + dy;
+      const x = state.current.x + dx;
+      if (y >= 0 && y < BOARD_ROWS && x >= 0 && x < BOARD_COLS) {
+        out[y][x] = state.current.type;
+      }
+    }
+  }
+  return out;
+}
+
+
+function Board({
+  cells,
+  cellSize,
+}: {
+  cells: (TetrominoType | { ghost: true; type: TetrominoType } | 0)[][];
+  cellSize: number;
+}) {
+  return (
+    <div
+      className="ds-tetris-board"
+      style={{
+        gridTemplateColumns: `repeat(${BOARD_COLS}, ${cellSize}px)`,
+        gridTemplateRows: `repeat(${BOARD_ROWS}, ${cellSize}px)`,
+      }}
+    >
+      {cells.flatMap((row, ry) =>
+        row.map((c, cx) => <TetrisCell key={`${ry}-${cx}`} cell={c} />),
+      )}
+    </div>
+  );
+}
+
+
+function TetrisCell({
+  cell,
+}: {
+  cell: TetrominoType | { ghost: true; type: TetrominoType } | 0;
+}) {
+  if (cell === 0) return <div className="ds-tetris-cell" />;
+  if (typeof cell === 'object' && 'ghost' in cell) {
+    return (
+      <div
+        className="ds-tetris-cell ds-tetris-cell--ghost"
+        style={{ borderColor: PIECES[cell.type].color }}
+      />
+    );
+  }
+  return (
+    <div
+      className="ds-tetris-cell ds-tetris-cell--filled"
+      style={{ background: PIECES[cell].color }}
+    />
+  );
+}
+
+
+function NextPreview({ type }: { type: TetrominoType }) {
+  const shape = PIECES[type].shapes[0];
+  const color = PIECES[type].color;
+  // 셀이 있는 행/열만 trim
+  const rows: number[] = [];
+  const cols: number[] = [];
+  for (let y = 0; y < 4; y++) {
+    for (let x = 0; x < 4; x++) {
+      if (shape[y][x]) {
+        rows.push(y);
+        cols.push(x);
+      }
+    }
+  }
+  const minR = Math.min(...rows);
+  const maxR = Math.max(...rows);
+  const minC = Math.min(...cols);
+  const maxC = Math.max(...cols);
+
+  const w = maxC - minC + 1;
+  const h = maxR - minR + 1;
+  const CELL = 16;
+
+  return (
+    <div
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: '1px solid var(--color-hairline)',
+        padding: 16,
+      }}
+    >
+      <Eyebrow>다음 조각</Eyebrow>
+      <div
+        className="mt-3 mx-auto"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(${w}, ${CELL}px)`,
+          gridTemplateRows: `repeat(${h}, ${CELL}px)`,
+          gap: 1,
+          width: w * CELL + (w - 1),
+        }}
+      >
+        {Array.from({ length: h }, (_, dy) =>
+          Array.from({ length: w }, (_, dx) => (
+            <div
+              key={`${dy}-${dx}`}
+              style={{
+                width: CELL,
+                height: CELL,
+                background: shape[minR + dy][minC + dx] ? color : 'transparent',
+              }}
+            />
+          )),
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+function InfoBox({
+  label,
+  value,
+  large,
+}: {
+  label: string;
+  value: string;
+  large?: boolean;
+}) {
+  return (
+    <div
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: '1px solid var(--color-hairline)',
+        padding: 16,
+      }}
+    >
+      <Eyebrow>{label}</Eyebrow>
+      <div
+        className="mt-1"
+        style={{
+          fontFamily: 'var(--font-display)',
+          fontSize: large ? 28 : 20,
+          fontWeight: 600,
+          letterSpacing: -0.5,
+          lineHeight: 1.1,
+          color: 'var(--color-ink-on-canvas)',
+        }}
+      >
+        {value}
+      </div>
+    </div>
+  );
+}
+
+
+function Overlay({
+  title,
+  subtitle,
+  badge,
+  onAction,
+  actionLabel,
+}: {
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  onAction?: () => void;
+  actionLabel?: string;
+}) {
+  return (
+    <div className="ds-win-overlay" style={{ position: 'absolute', inset: 0 }}>
+      <div className="ds-win-overlay__panel">
+        <Eyebrow>{title === '게임 오버' ? '레이스 종료' : '잠시 멈춤'}</Eyebrow>
+        <div className="ds-display-md" style={{ marginTop: 8 }}>
+          {title}
+        </div>
+        {subtitle && <div className="mt-2 text-white" style={{ opacity: 0.85 }}>{subtitle}</div>}
+        {badge && (
+          <div
+            className="mt-3 ds-eyebrow"
+            style={{ color: '#fff', opacity: 0.95, letterSpacing: 1.1 }}
+          >
+            {badge}
+          </div>
+        )}
+        {onAction && actionLabel && (
+          <Button variant="ghost-light" onClick={onAction} style={{ marginTop: 24 }}>
+            {actionLabel}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+// 사용하지 않는 import 정리
+const _unused: Cell = 0;
+void _unused;
