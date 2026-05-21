@@ -1,0 +1,228 @@
+"""
+게임 기록 / 통계 라우터.
+
+엔드포인트
+- POST /api/games/complete    한 판 완료 보고 (자동 도전과제 평가)
+- GET  /api/games/stats       내 통계 (솔리테어 + 테트리스 결합)
+- GET  /api/games/recent      최근 20판
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, HTTPException, status
+from sqlalchemy import desc, select
+
+from ..data.achievements import ACHIEVEMENT_BY_CODE
+from ..data.difficulty import is_valid_difficulty
+from ..deps import CurrentUser, DbSession
+from ..models import AchievementUnlock, Game
+from ..schemas import (
+    AchievementPublic,
+    CombinedStatsPublic,
+    DifficultyStatsPublic,
+    GameComplete,
+    GameCompleteResponse,
+    GamePublic,
+    SolitaireStatsPublic,
+    TetrisStatsPublic,
+)
+from ..services import achievements as achievement_svc
+from ..services import stats as stats_svc
+
+
+router = APIRouter(prefix="/api/games", tags=["games"])
+
+
+def _solitaire_to_public(s: stats_svc.UserStats) -> SolitaireStatsPublic:
+    return SolitaireStatsPublic(
+        total_games=s.total_games,
+        total_wins=s.total_wins,
+        win_rate=s.win_rate,
+        current_streak=s.current_streak,
+        best_streak=s.best_streak,
+        fastest_win_seconds=s.fastest_win_seconds,
+        by_difficulty=[
+            DifficultyStatsPublic(
+                difficulty=d.difficulty,
+                name=d.name,
+                games=d.games,
+                wins=d.wins,
+                win_rate=d.win_rate,
+                best_time_seconds=d.best_time_seconds,
+                best_moves=d.best_moves,
+            )
+            for d in s.by_difficulty
+        ],
+        daily_attempt_count=s.daily_attempt_count,
+        daily_won_count=s.daily_won_count,
+        daily_consecutive_days=s.daily_consecutive_days,
+    )
+
+
+def _tetris_to_public(t: stats_svc.TetrisStats) -> TetrisStatsPublic:
+    return TetrisStatsPublic(
+        total_games=t.total_games,
+        best_score=t.best_score,
+        average_score=t.average_score,
+        total_lines=t.total_lines,
+        highest_level=t.highest_level,
+        longest_duration_seconds=t.longest_duration_seconds,
+    )
+
+
+def _combined(db, user_id: int) -> CombinedStatsPublic:
+    sol = stats_svc.compute_user_stats(db, user_id)
+    tet = stats_svc.compute_tetris_stats(db, user_id)
+    return CombinedStatsPublic(
+        solitaire=_solitaire_to_public(sol),
+        tetris=_tetris_to_public(tet),
+    )
+
+
+@router.post("/complete", response_model=GameCompleteResponse, summary="게임 완료 보고")
+def complete_game(
+    payload: GameComplete,
+    user: CurrentUser,
+    db: DbSession,
+) -> GameCompleteResponse:
+    """한 판 종료 후 호출. game_type 에 따라 분기.
+
+    - 'solitaire': 기존 로직 (난이도/승패/일일챌린지) + 도전과제 평가
+    - 'tetris':    score/lines/level 저장. 도전과제 평가 안 함 (현재는 솔리테어 전용).
+    """
+    if payload.game_type == "solitaire":
+        game = _record_solitaire(payload, user, db)
+    elif payload.game_type == "tetris":
+        game = _record_tetris(payload, user, db)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"알 수 없는 게임 종류입니다: {payload.game_type}",
+        )
+
+    # 도전과제 평가 — 솔리테어 게임에서만 실행
+    newly: list = []
+    if payload.game_type == "solitaire":
+        sol = stats_svc.compute_user_stats(db, user.id)
+        won_diffs = stats_svc.compute_won_difficulties(db, user.id)
+        ach_stats = stats_svc.to_achievement_stats(sol, won_diffs)
+        newly = achievement_svc.evaluate_and_unlock(db, user.id, ach_stats)
+
+    db.commit()
+    db.refresh(game)
+
+    now = datetime.now(timezone.utc)
+    newly_public = [
+        AchievementPublic(
+            code=a.code,
+            name=a.name,
+            description=a.description,
+            group=a.group,
+            unlocked=True,
+            unlocked_at=now,
+        )
+        for a in newly
+    ]
+
+    return GameCompleteResponse(
+        game=GamePublic.model_validate(game),
+        stats=_combined(db, user.id),
+        newly_unlocked=newly_public,
+    )
+
+
+def _record_solitaire(payload: GameComplete, user, db) -> Game:
+    if not payload.difficulty or not is_valid_difficulty(payload.difficulty):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"알 수 없는 난이도입니다: {payload.difficulty}",
+        )
+    if payload.won is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="솔리테어 게임은 won 필드가 필요합니다.",
+        )
+
+    if payload.is_daily:
+        if payload.daily_date is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="일일 챌린지는 daily_date 가 필요합니다.",
+            )
+        existing = db.execute(
+            select(Game).where(
+                Game.user_id == user.id,
+                Game.is_daily.is_(True),
+                Game.daily_date == payload.daily_date,
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="오늘 일일 챌린지는 이미 시도하셨습니다.",
+            )
+
+    game = Game(
+        user_id=user.id,
+        game_type="solitaire",
+        difficulty=payload.difficulty,
+        won=payload.won,
+        moves=payload.moves or 0,
+        duration_seconds=payload.duration_seconds,
+        is_daily=payload.is_daily,
+        daily_date=payload.daily_date if payload.is_daily else None,
+        completed_at=datetime.now(timezone.utc),
+    )
+    db.add(game)
+    db.flush()
+    return game
+
+
+def _record_tetris(payload: GameComplete, user, db) -> Game:
+    if payload.score is None or payload.lines is None or payload.level is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="테트리스 게임은 score/lines/level 이 필요합니다.",
+        )
+
+    game = Game(
+        user_id=user.id,
+        game_type="tetris",
+        difficulty="standard",  # 테트리스는 난이도 미사용 — placeholder
+        won=False,
+        moves=0,
+        duration_seconds=payload.duration_seconds,
+        score=payload.score,
+        lines=payload.lines,
+        tetris_level=payload.level,
+        is_daily=False,
+        daily_date=None,
+        completed_at=datetime.now(timezone.utc),
+    )
+    db.add(game)
+    db.flush()
+    return game
+
+
+@router.get("/stats", response_model=CombinedStatsPublic, summary="내 통계 (게임별)")
+def get_stats(user: CurrentUser, db: DbSession) -> CombinedStatsPublic:
+    return _combined(db, user.id)
+
+
+@router.get("/recent", response_model=list[GamePublic], summary="최근 20판")
+def recent_games(user: CurrentUser, db: DbSession) -> list[GamePublic]:
+    rows = list(
+        db.scalars(
+            select(Game)
+            .where(Game.user_id == user.id)
+            .order_by(desc(Game.completed_at))
+            .limit(20)
+        )
+    )
+    return [GamePublic.model_validate(g) for g in rows]
+
+
+# 도전과제 카탈로그 로드 흔적
+_ = ACHIEVEMENT_BY_CODE
+_ = AchievementUnlock
