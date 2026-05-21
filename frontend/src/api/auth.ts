@@ -1,0 +1,33 @@
+import { apiRequest } from './client';
+
+export type UserPublic = {
+  id: number;
+  email: string;
+  created_at: string;
+};
+
+export type TokenResponse = {
+  access_token: string;
+  token_type: 'bearer';
+  user: UserPublic;
+};
+
+export function register(email: string, password: string): Promise<TokenResponse> {
+  return apiRequest<TokenResponse>('/api/auth/register', {
+    method: 'POST',
+    body: { email, password },
+    auth: false,
+  });
+}
+
+export function login(email: string, password: string): Promise<TokenResponse> {
+  return apiRequest<TokenResponse>('/api/auth/login', {
+    method: 'POST',
+    body: { email, password },
+    auth: false,
+  });
+}
+
+export function fetchMe(): Promise<UserPublic> {
+  return apiRequest<UserPublic>('/api/auth/me');
+}
