@@ -9,7 +9,7 @@ import {
   moveCard,
   newGame,
 } from '../game/logic';
-import { findHint, type Hint } from '../game/hint';
+import { describeHint, findHint, type Hint } from '../game/hint';
 import { getDifficulty, type Difficulty } from '../game/difficulty';
 import { completeGame, type GameCompleteResponse } from '../api/games';
 import { Button } from './Button';
@@ -22,8 +22,10 @@ import { WinOverlay } from './WinOverlay';
 const CARD_W_MAX = 80;
 const CARD_W_MIN = 40;
 const GAP_RATIO = 0.2;
-const TABLEAU_OFFSET_UP_RATIO = 0.18;
+const TABLEAU_OFFSET_UP_RATIO = 0.22;
 const TABLEAU_OFFSET_DOWN_RATIO = 0.07;
+// 작은 화면에서도 카드 코너(rank+suit)가 충분히 보이도록 픽셀 단위 최소값.
+const TABLEAU_OFFSET_UP_MIN_PX = 20;
 
 function useResponsiveCardWidth() {
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -60,6 +62,8 @@ export type GameStartOpts = {
   seed?: number;
   isDaily?: boolean;
   dailyDate?: string;
+  /** 사용자가 선택한 drawCount (난이도 기본을 덮어씀). */
+  drawCount?: 1 | 3;
 };
 
 type Props = {
@@ -77,7 +81,12 @@ function formatDuration(seconds: number): string {
 
 export function GameBoard({ design, startOpts, onEndGame }: Props) {
   const [state, setState] = useState<GameState>(() =>
-    newGame({ difficulty: startOpts.difficulty, seed: startOpts.seed, isDaily: !!startOpts.isDaily }),
+    newGame({
+      difficulty: startOpts.difficulty,
+      seed: startOpts.seed,
+      isDaily: !!startOpts.isDaily,
+      drawCount: startOpts.drawCount,
+    }),
   );
   const [history, setHistory] = useState<GameState[]>([]);
   const won = useMemo(() => isWon(state), [state]);
@@ -94,7 +103,10 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   const diffInfo = getDifficulty(state.difficulty);
   const cardH = Math.round(cardW * (112 / 80));
   const colGap = Math.max(6, Math.round(cardW * GAP_RATIO));
-  const upOffset = Math.round(cardH * TABLEAU_OFFSET_UP_RATIO);
+  const upOffset = Math.max(
+    TABLEAU_OFFSET_UP_MIN_PX,
+    Math.round(cardH * TABLEAU_OFFSET_UP_RATIO),
+  );
   const downOffset = Math.round(cardH * TABLEAU_OFFSET_DOWN_RATIO);
   const boardWidth = 7 * cardW + 6 * colGap;
   const wrapperMax = 7 * CARD_W_MAX + 6 * Math.round(CARD_W_MAX * GAP_RATIO);
@@ -118,23 +130,15 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   const handleHint = useCallback(() => {
     if (won) return;
     const result = findHint(state);
-    if (result.kind === 'none') {
-      setHint(null);
-      setHintMessage('가능한 수가 없습니다. 새 게임을 시작해 보세요.');
-    } else {
-      setHint(result);
-      setHintMessage(
-        result.kind === 'stock'
-          ? '스톡을 한 번 뽑아 보세요.'
-          : '강조된 카드를 강조된 자리로 옮겨 보세요.',
-      );
-    }
+    setHint(result.kind === 'none' ? null : result);
+    setHintMessage(describeHint(state, result));
     if (hintTimeoutRef.current !== null) window.clearTimeout(hintTimeoutRef.current);
+    // 메시지는 6초로 늘려 천천히 읽을 수 있게.
     hintTimeoutRef.current = window.setTimeout(() => {
       setHint(null);
       setHintMessage(null);
       hintTimeoutRef.current = null;
-    }, 4000);
+    }, 6000);
   }, [state, won]);
 
   useEffect(() => () => {
@@ -204,7 +208,12 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
     setWinResp(null);
     setReportError(null);
     setState(
-      newGame({ difficulty: startOpts.difficulty, isDaily: !!startOpts.isDaily, seed: startOpts.seed }),
+      newGame({
+        difficulty: startOpts.difficulty,
+        isDaily: !!startOpts.isDaily,
+        seed: startOpts.seed,
+        drawCount: startOpts.drawCount,
+      }),
     );
   }
 

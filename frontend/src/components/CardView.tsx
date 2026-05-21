@@ -181,14 +181,17 @@ function Corner({
   position: 'top-left' | 'bottom-right';
 }) {
   const isBottom = position === 'bottom-right';
+  // Tableau 에서 카드가 겹쳤을 때 위 카드의 가려진 부분만으로도 어떤 카드인지
+  // 알 수 있게, rank 와 suit 를 가로로 배치 (예: "8♥").
+  // 세로 배치(rank 위, suit 아래)는 stack 가려질 때 suit 가 안 보임.
   return (
     <div
-      className={`absolute flex flex-col items-center leading-none ${
+      className={`absolute flex items-baseline leading-none ${
         isBottom ? 'rotate-180' : ''
       }`}
       style={{
         ...(isBottom ? { bottom: pad, right: pad } : { top: pad, left: pad }),
-        gap: 1,
+        gap: 2,
       }}
     >
       <span
