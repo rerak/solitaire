@@ -1,0 +1,453 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CardDesign } from '../themes';
+import type { GameState, PileId } from '../game/types';
+import {
+  autoFoundationTarget,
+  drawFromStock,
+  elapsedSeconds,
+  isWon,
+  moveCard,
+  newGame,
+} from '../game/logic';
+import { findHint, type Hint } from '../game/hint';
+import { getDifficulty, type Difficulty } from '../game/difficulty';
+import { completeGame, type GameCompleteResponse } from '../api/games';
+import { Button } from './Button';
+import { CardBack } from './CardBack';
+import { CardView } from './CardView';
+import { PageHeader } from './PageHeader';
+import { PileSlot } from './PileSlot';
+import { WinOverlay } from './WinOverlay';
+
+const CARD_W_MAX = 80;
+const CARD_W_MIN = 40;
+const GAP_RATIO = 0.2;
+const TABLEAU_OFFSET_UP_RATIO = 0.18;
+const TABLEAU_OFFSET_DOWN_RATIO = 0.07;
+
+function useResponsiveCardWidth() {
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [cardW, setCardW] = useState<number>(CARD_W_MAX);
+
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el) return;
+    const compute = (w: number) => {
+      const denom = 7 + 6 * GAP_RATIO;
+      const target = Math.max(CARD_W_MIN, Math.min(CARD_W_MAX, Math.floor(w / denom)));
+      setCardW(target);
+    };
+    compute(el.clientWidth);
+    const ro = new ResizeObserver(([entry]) => compute(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  return { wrapperRef, cardW };
+}
+
+function useTick(active: boolean): void {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const id = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => clearInterval(id);
+  }, [active]);
+}
+
+export type GameStartOpts = {
+  difficulty: Difficulty;
+  seed?: number;
+  isDaily?: boolean;
+  dailyDate?: string;
+};
+
+type Props = {
+  design: CardDesign;
+  startOpts: GameStartOpts;
+  /** 사용자가 "그만두기" 를 눌러 게임 화면을 나갈 때 호출 */
+  onEndGame: () => void;
+};
+
+function formatDuration(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+export function GameBoard({ design, startOpts, onEndGame }: Props) {
+  const [state, setState] = useState<GameState>(() =>
+    newGame({ difficulty: startOpts.difficulty, seed: startOpts.seed, isDaily: !!startOpts.isDaily }),
+  );
+  const [history, setHistory] = useState<GameState[]>([]);
+  const won = useMemo(() => isWon(state), [state]);
+  const [reported, setReported] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [winResp, setWinResp] = useState<GameCompleteResponse | null>(null);
+  const [hint, setHint] = useState<Hint | null>(null);
+  const [hintMessage, setHintMessage] = useState<string | null>(null);
+  const hintTimeoutRef = useRef<number | null>(null);
+
+  const { wrapperRef, cardW } = useResponsiveCardWidth();
+  useTick(!won);
+
+  const diffInfo = getDifficulty(state.difficulty);
+  const cardH = Math.round(cardW * (112 / 80));
+  const colGap = Math.max(6, Math.round(cardW * GAP_RATIO));
+  const upOffset = Math.round(cardH * TABLEAU_OFFSET_UP_RATIO);
+  const downOffset = Math.round(cardH * TABLEAU_OFFSET_DOWN_RATIO);
+  const boardWidth = 7 * cardW + 6 * colGap;
+  const wrapperMax = 7 * CARD_W_MAX + 6 * Math.round(CARD_W_MAX * GAP_RATIO);
+
+  // 카드/슬롯이 하이라이트 대상인지 빠르게 조회하기 위한 셋
+  const highlightedCardId =
+    hint?.kind === 'move' ? hint.sourceCardId : null;
+  const highlightedStock = hint?.kind === 'stock';
+  const highlightedTarget: PileId | null =
+    hint?.kind === 'move' ? hint.target : null;
+
+  function clearHint() {
+    if (hintTimeoutRef.current !== null) {
+      window.clearTimeout(hintTimeoutRef.current);
+      hintTimeoutRef.current = null;
+    }
+    setHint(null);
+    setHintMessage(null);
+  }
+
+  const handleHint = useCallback(() => {
+    if (won) return;
+    const result = findHint(state);
+    if (result.kind === 'none') {
+      setHint(null);
+      setHintMessage('가능한 수가 없습니다. 새 게임을 시작해 보세요.');
+    } else {
+      setHint(result);
+      setHintMessage(
+        result.kind === 'stock'
+          ? '스톡을 한 번 뽑아 보세요.'
+          : '강조된 카드를 강조된 자리로 옮겨 보세요.',
+      );
+    }
+    if (hintTimeoutRef.current !== null) window.clearTimeout(hintTimeoutRef.current);
+    hintTimeoutRef.current = window.setTimeout(() => {
+      setHint(null);
+      setHintMessage(null);
+      hintTimeoutRef.current = null;
+    }, 4000);
+  }, [state, won]);
+
+  useEffect(() => () => {
+    if (hintTimeoutRef.current !== null) window.clearTimeout(hintTimeoutRef.current);
+  }, []);
+
+  // 사용자가 어떤 동작을 하면 힌트는 자동으로 해제
+  function withClearHint<T extends unknown[]>(fn: (...args: T) => void) {
+    return (...args: T) => {
+      if (hint) clearHint();
+      fn(...args);
+    };
+  }
+
+  // 승리 시 자동 API 보고
+  useEffect(() => {
+    if (!won || reported) return;
+    setReported(true);
+    completeGame({
+      difficulty: state.difficulty,
+      won: true,
+      moves: state.moves,
+      duration_seconds: elapsedSeconds(state),
+      is_daily: state.isDaily,
+      daily_date: state.isDaily ? startOpts.dailyDate : undefined,
+    })
+      .then((resp) => setWinResp(resp))
+      .catch((err) => setReportError(err?.message ?? '결과 저장에 실패했습니다.'));
+  }, [won, reported, state, startOpts.dailyDate]);
+
+  function push(next: GameState) {
+    setHistory((h) => h.concat(state));
+    setState(next);
+  }
+
+  const handleStockClick = withClearHint(() => push(drawFromStock(state)));
+
+  function handleDragStart(e: React.DragEvent, cardId: string) {
+    e.dataTransfer.setData('text/card-id', cardId);
+    e.dataTransfer.effectAllowed = 'move';
+  }
+
+  function handleDragOver(e: React.DragEvent) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  }
+
+  const handleDrop = withClearHint((e: React.DragEvent, target: PileId) => {
+    e.preventDefault();
+    const cardId = e.dataTransfer.getData('text/card-id');
+    if (!cardId) return;
+    const next = moveCard(state, cardId, target);
+    if (next !== state) push(next);
+  });
+
+  const handleDoubleClick = withClearHint((cardId: string) => {
+    const target = autoFoundationTarget(state, cardId);
+    if (!target) return;
+    const next = moveCard(state, cardId, target);
+    if (next !== state) push(next);
+  });
+
+  function handleNewGame() {
+    clearHint();
+    setHistory([]);
+    setReported(false);
+    setWinResp(null);
+    setReportError(null);
+    setState(
+      newGame({ difficulty: startOpts.difficulty, isDaily: !!startOpts.isDaily, seed: startOpts.seed }),
+    );
+  }
+
+  function handleUndo() {
+    if (!history.length) return;
+    clearHint();
+    const prev = history[history.length - 1];
+    setHistory((h) => h.slice(0, -1));
+    setState(prev);
+  }
+
+  function isHighlightedTarget(target: PileId): boolean {
+    if (!highlightedTarget) return false;
+    if (highlightedTarget.kind !== target.kind) return false;
+    if ('index' in highlightedTarget && 'index' in target) {
+      return highlightedTarget.index === target.index;
+    }
+    return true;
+  }
+
+  const recycleLabel =
+    state.recyclesLeft === Infinity ? '∞' : `${state.recyclesLeft}회 남음`;
+
+  return (
+    <div className="ds-page">
+      <div ref={wrapperRef} className="ds-page__inner" style={{ maxWidth: wrapperMax }}>
+        <PageHeader
+          eyebrow={state.isDaily ? '일일 챌린지' : '진행 중'}
+          title={`${diffInfo.name} 게임`}
+          actions={
+            <>
+              <Button variant="secondary" onClick={handleHint} disabled={won}>
+                힌트
+              </Button>
+              <Button variant="secondary" onClick={handleUndo} disabled={!history.length || won}>
+                되돌리기
+              </Button>
+              <Button variant="secondary" onClick={handleNewGame}>
+                다시 시작
+              </Button>
+              <Button variant="primary" onClick={onEndGame}>
+                그만두기
+              </Button>
+            </>
+          }
+        />
+
+        {/* 상태 바 */}
+        <div
+          className="flex flex-wrap items-center gap-4 mb-4 p-3"
+          style={{
+            background: 'var(--color-canvas-elevated)',
+            border: '1px solid var(--color-hairline)',
+          }}
+        >
+          <StatusItem label="시간" value={formatDuration(elapsedSeconds(state))} />
+          <StatusItem label="이동" value={`${state.moves}수`} />
+          <StatusItem label={`Draw ${state.drawCount}`} value={`순환 ${recycleLabel}`} />
+          {state.isDaily && (
+            <span
+              className="ds-badge"
+              style={{ marginLeft: 'auto', background: 'var(--color-primary)' }}
+            >
+              일일 챌린지
+            </span>
+          )}
+        </div>
+
+        {hintMessage && (
+          <div
+            className="ds-caption mb-4 p-3"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              borderLeft: '3px solid var(--color-primary)',
+              color: 'var(--color-ink-on-canvas)',
+            }}
+          >
+            {hintMessage}
+          </div>
+        )}
+
+        <div className="relative" style={{ width: boardWidth }}>
+          {/* Top row */}
+          <div className="flex mb-6" style={{ gap: colGap }}>
+            <PileSlot
+              width={cardW}
+              height={cardH}
+              clickable
+              onClick={handleStockClick}
+              ariaLabel="스톡"
+              highlighted={highlightedStock}
+            >
+              {state.stock.length > 0 ? (
+                <CardBack
+                  width={cardW}
+                  height={cardH}
+                  back={design.back}
+                  highlighted={highlightedStock}
+                />
+              ) : (
+                <div className="ds-pile-slot__stock-icon">
+                  {state.recyclesLeft > 0 ? '↻' : '×'}
+                </div>
+              )}
+            </PileSlot>
+
+            <PileSlot width={cardW} height={cardH} ariaLabel="웨이스트">
+              {state.waste.length > 0 && (
+                <CardView
+                  card={state.waste[state.waste.length - 1]}
+                  design={design}
+                  cardW={cardW}
+                  draggable
+                  onDragStart={handleDragStart}
+                  onDoubleClick={handleDoubleClick}
+                  highlighted={
+                    highlightedCardId === state.waste[state.waste.length - 1].id
+                  }
+                />
+              )}
+            </PileSlot>
+
+            <div style={{ width: cardW }} />
+
+            {[0, 1, 2, 3].map((i) => {
+              const target: PileId = {
+                kind: 'foundation',
+                index: i as 0 | 1 | 2 | 3,
+              };
+              const pile = state.foundations[i];
+              const top = pile[pile.length - 1];
+              return (
+                <PileSlot
+                  key={i}
+                  width={cardW}
+                  height={cardH}
+                  highlighted={isHighlightedTarget(target)}
+                  onDragOver={handleDragOver}
+                  onDrop={(e) => handleDrop(e, target)}
+                >
+                  {top ? (
+                    <CardView
+                      card={top}
+                      design={design}
+                      cardW={cardW}
+                      draggable
+                      onDragStart={handleDragStart}
+                      onDoubleClick={handleDoubleClick}
+                      highlighted={highlightedCardId === top.id}
+                    />
+                  ) : (
+                    <div className="ds-pile-slot__label">A</div>
+                  )}
+                </PileSlot>
+              );
+            })}
+          </div>
+
+          {/* Tableau */}
+          <div className="flex" style={{ gap: colGap }}>
+            {state.tableau.map((col, i) => {
+              const target: PileId = {
+                kind: 'tableau',
+                index: i as 0 | 1 | 2 | 3 | 4 | 5 | 6,
+              };
+              const height = Math.max(
+                cardH,
+                col.reduce((acc, _c, idx) => {
+                  if (idx === 0) return cardH;
+                  const prev = col[idx - 1];
+                  return acc + (prev.faceUp ? upOffset : downOffset);
+                }, cardH),
+              );
+              let offset = 0;
+              return (
+                <PileSlot
+                  key={i}
+                  width={cardW}
+                  height={height}
+                  hideBorder={col.length > 0}
+                  highlighted={col.length === 0 && isHighlightedTarget(target)}
+                  onDragOver={handleDragOver}
+                  onDrop={(e) => handleDrop(e, target)}
+                >
+                  {col.map((card, idx) => {
+                    const top = offset;
+                    if (idx < col.length - 1) {
+                      offset += card.faceUp ? upOffset : downOffset;
+                    }
+                    // 비어 있지 않은 컬럼의 강조 표시 — 마지막 카드 위에 outline
+                    const isTopHighlighted =
+                      idx === col.length - 1 &&
+                      col.length > 0 &&
+                      isHighlightedTarget(target) &&
+                      highlightedCardId !== card.id;
+                    return (
+                      <CardView
+                        key={card.id}
+                        card={card}
+                        design={design}
+                        cardW={cardW}
+                        stackOffset={top}
+                        draggable={card.faceUp}
+                        onDragStart={handleDragStart}
+                        onDoubleClick={handleDoubleClick}
+                        highlighted={
+                          highlightedCardId === card.id || isTopHighlighted
+                        }
+                      />
+                    );
+                  })}
+                </PileSlot>
+              );
+            })}
+          </div>
+
+          {won && (
+            <WinOverlay
+              onPlayAgain={handleNewGame}
+              newlyUnlocked={winResp?.newly_unlocked.map((a) => a.name) ?? []}
+              durationSeconds={elapsedSeconds(state)}
+              moves={state.moves}
+              error={reportError}
+            />
+          )}
+        </div>
+
+        <p className="ds-caption" style={{ marginTop: 24 }}>
+          스톡을 클릭해서 카드를 뽑습니다. 카드를 드래그해 이동하고, 더블클릭하면 파운데이션으로 보냅니다.
+          막힐 때는 "힌트" 를 눌러 다음 한 수를 확인할 수 있습니다.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function StatusItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col leading-tight">
+      <span className="ds-eyebrow">{label}</span>
+      <span style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 600 }}>
+        {value}
+      </span>
+    </div>
+  );
+}

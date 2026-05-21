@@ -1,0 +1,203 @@
+import type { Card } from '../game/types';
+import { isRed, rankLabel, suitSymbol } from '../game/logic';
+import type { CardDesign, FaceVariant } from '../themes';
+import { CardBack } from './CardBack';
+
+type Props = {
+  card: Card;
+  design: CardDesign;
+  cardW: number;
+  onDragStart?: (e: React.DragEvent, cardId: string) => void;
+  onDoubleClick?: (cardId: string) => void;
+  draggable?: boolean;
+  stackOffset?: number;
+  /** 힌트 등으로 강조 표시 */
+  highlighted?: boolean;
+};
+
+export function CardView({
+  card,
+  design,
+  cardW,
+  onDragStart,
+  onDoubleClick,
+  draggable,
+  stackOffset = 0,
+  highlighted,
+}: Props) {
+  const cardH = Math.round(cardW * (112 / 80));
+
+  if (!card.faceUp) {
+    return (
+      <CardBack
+        width={cardW}
+        height={cardH}
+        back={design.back}
+        top={stackOffset}
+        highlighted={highlighted}
+      />
+    );
+  }
+
+  const red = isRed(card.suit);
+  const border = design.faceBorder;
+  const className = `ds-card-face ${highlighted ? 'ds-card-face--hint' : ''} cursor-grab active:cursor-grabbing`;
+
+  return (
+    <div
+      draggable={draggable}
+      onDragStart={(e) => onDragStart?.(e, card.id)}
+      onDoubleClick={() => onDoubleClick?.(card.id)}
+      className={className}
+      data-suit={red ? 'red' : 'black'}
+      data-card-id={card.id}
+      style={{
+        top: stackOffset,
+        width: cardW,
+        height: cardH,
+        borderColor: border ?? 'transparent',
+        borderStyle: border ? 'solid' : 'none',
+        borderWidth: border ? 1 : 0,
+      }}
+    >
+      <FaceContent card={card} face={design.face} cardW={cardW} />
+    </div>
+  );
+}
+
+function FaceContent({
+  card,
+  face,
+  cardW,
+}: {
+  card: Card;
+  face: FaceVariant;
+  cardW: number;
+}) {
+  const rank = rankLabel(card.rank);
+  const suit = suitSymbol(card.suit);
+  const cornerPad = Math.max(4, Math.round(cardW * 0.08));
+  const rankSize = Math.max(11, Math.round(cardW * 0.22));
+  const suitSmallSize = Math.max(10, Math.round(cardW * 0.18));
+  const centerSize = Math.max(20, Math.round(cardW * 0.46));
+
+  if (face === 'classic') {
+    return (
+      <>
+        <Corner
+          rank={rank}
+          suit={suit}
+          rankSize={rankSize}
+          suitSize={suitSmallSize}
+          pad={cornerPad}
+          position="top-left"
+        />
+        <div
+          className="absolute inset-0 flex items-center justify-center"
+          style={{ fontSize: centerSize, lineHeight: 1, opacity: 0.9 }}
+        >
+          {suit}
+        </div>
+        <Corner
+          rank={rank}
+          suit={suit}
+          rankSize={rankSize}
+          suitSize={suitSmallSize}
+          pad={cornerPad}
+          position="bottom-right"
+        />
+      </>
+    );
+  }
+
+  if (face === 'racing') {
+    const racingRank = Math.max(28, Math.round(cardW * 0.7));
+    return (
+      <>
+        <div
+          className="absolute"
+          style={{
+            top: cornerPad,
+            left: cornerPad,
+            fontSize: suitSmallSize,
+            lineHeight: 1,
+          }}
+        >
+          {suit}
+        </div>
+        <div
+          className="absolute inset-0 flex items-center justify-center"
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontSize: racingRank,
+            fontWeight: 700,
+            letterSpacing: -2,
+            lineHeight: 1,
+          }}
+        >
+          {rank}
+        </div>
+        <div
+          className="absolute rotate-180"
+          style={{
+            bottom: cornerPad,
+            right: cornerPad,
+            fontSize: suitSmallSize,
+            lineHeight: 1,
+          }}
+        >
+          {suit}
+        </div>
+      </>
+    );
+  }
+
+  // minimal — top-left only
+  return (
+    <Corner
+      rank={rank}
+      suit={suit}
+      rankSize={rankSize}
+      suitSize={suitSmallSize}
+      pad={cornerPad}
+      position="top-left"
+    />
+  );
+}
+
+function Corner({
+  rank,
+  suit,
+  rankSize,
+  suitSize,
+  pad,
+  position,
+}: {
+  rank: string;
+  suit: string;
+  rankSize: number;
+  suitSize: number;
+  pad: number;
+  position: 'top-left' | 'bottom-right';
+}) {
+  const isBottom = position === 'bottom-right';
+  return (
+    <div
+      className={`absolute flex flex-col items-center leading-none ${
+        isBottom ? 'rotate-180' : ''
+      }`}
+      style={{
+        ...(isBottom ? { bottom: pad, right: pad } : { top: pad, left: pad }),
+        gap: 1,
+      }}
+    >
+      <span
+        className="font-semibold tracking-tight"
+        style={{ fontSize: rankSize, lineHeight: 1 }}
+      >
+        {rank}
+      </span>
+      <span style={{ fontSize: suitSize, lineHeight: 1 }}>{suit}</span>
+    </div>
+  );
+}
