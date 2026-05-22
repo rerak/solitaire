@@ -1,0 +1,80 @@
+"""
+윷놀이 Room 매니저 — 인메모리.
+
+운영 환경에서 단일 워커 가정 (Render free tier 1 worker). 멀티 워커로
+확장하면 Redis pub/sub 같은 백엔드가 필요해진다.
+"""
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass, field
+from typing import Optional
+
+from fastapi import WebSocket
+
+from .logic import add_guest, new_room
+from .types import GameState, PlayerIdx
+
+
+@dataclass
+class Connection:
+    ws: WebSocket
+    player_idx: PlayerIdx
+
+
+@dataclass
+class Room:
+    state: GameState
+    connections: dict[PlayerIdx, Connection] = field(default_factory=dict)
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+    @property
+    def code(self) -> str:
+        return self.state.room_code
+
+    async def broadcast(self, message: dict) -> None:
+        """모든 연결된 플레이어에게 메시지 전송. 끊긴 연결은 무시."""
+        for conn in list(self.connections.values()):
+            try:
+                await conn.ws.send_json(message)
+            except Exception:
+                # 끊긴 연결은 disconnect 핸들러가 정리할 것
+                pass
+
+
+class RoomManager:
+    """모든 활성 방을 보관."""
+
+    def __init__(self) -> None:
+        self._rooms: dict[str, Room] = {}
+        self._lock = asyncio.Lock()
+
+    async def create_room(self, host_name: str) -> Room:
+        async with self._lock:
+            # 코드 중복 시 재시도 (확률적으로 극히 낮음)
+            for _ in range(8):
+                state = new_room(host_name)
+                if state.room_code not in self._rooms:
+                    room = Room(state=state)
+                    self._rooms[state.room_code] = room
+                    return room
+            raise RuntimeError("방 코드 생성 실패. 다시 시도해 주세요.")
+
+    async def join_room(self, code: str, guest_name: str) -> Optional[Room]:
+        async with self._lock:
+            room = self._rooms.get(code.upper())
+            if room is None:
+                return None
+            if not add_guest(room.state, guest_name):
+                return None  # 자리 다 참
+            return room
+
+    def get(self, code: str) -> Optional[Room]:
+        return self._rooms.get(code.upper())
+
+    def remove(self, code: str) -> None:
+        self._rooms.pop(code.upper(), None)
+
+
+# 모듈 단위 전역 매니저 (FastAPI 앱 라이프타임 동안 유지)
+manager = RoomManager()

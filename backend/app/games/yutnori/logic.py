@@ -1,0 +1,224 @@
+"""
+윷놀이 게임 로직 — 던지기, 이동, 잡기/업기, 승리 판정.
+
+서버 권한 모델: 클라이언트는 입력(throw 요청, move 요청)만 보내고
+실제 결과는 서버가 계산한다. 던지기는 서버가 random — 치팅 방지.
+"""
+from __future__ import annotations
+
+import random
+import secrets
+import string
+
+from . import board
+from .types import (
+    GameState,
+    Piece,
+    Player,
+    PlayerIdx,
+    YutThrow,
+    THROW_DISTANCE,
+    gives_extra_turn,
+)
+
+
+# ---------- 게임 생성 ----------
+
+def _generate_room_code() -> str:
+    """사람이 입력하기 쉬운 4자 영문 대문자 코드 (헷갈리는 글자 제외)."""
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # I, O, 0, 1 제거
+    return "".join(secrets.choice(alphabet) for _ in range(4))
+
+
+def new_room(host_name: str) -> GameState:
+    """호스트가 만든 새 방. 두 번째 플레이어를 기다리는 상태."""
+    code = _generate_room_code()
+    host = Player(
+        idx=0,
+        name=host_name or "Player 1",
+        pieces=[Piece(id=i, owner=0, position=board.START) for i in range(4)],
+    )
+    return GameState(
+        room_code=code,
+        players=[host],
+        current_player=0,
+        phase="waiting",
+    )
+
+
+def add_guest(state: GameState, guest_name: str) -> bool:
+    """게스트 참가. 자리가 차면 게임 시작 (phase=throw)."""
+    if len(state.players) >= 2:
+        return False
+    guest = Player(
+        idx=1,
+        name=guest_name or "Player 2",
+        pieces=[Piece(id=i, owner=1, position=board.START) for i in range(4)],
+    )
+    state.players.append(guest)
+    state.phase = "throw"
+    return True
+
+
+# ---------- 윷 던지기 ----------
+
+# 실제 윷가락 4개 던지기 확률 분포 (실측 근사):
+#   도(1): 약 25%   - 평1
+#   개(2): 약 37.5% - 평2
+#   걸(3): 약 25%   - 평3
+#   윷(4): 약 6.25% - 평4
+#   모(0): 약 6.25% - 평0 (모두 둥근면)
+# 단순히 4개 동전을 던지는 모델 = 6.25/25/37.5/25/6.25.
+# 빽도는 별도 확률 ~3% 로 가끔 등장 (특별한 윷가락 1개 표식)
+THROW_WEIGHTS: list[tuple[YutThrow, float]] = [
+    (YutThrow.MO, 0.06),
+    (YutThrow.DO, 0.23),
+    (YutThrow.GAE, 0.35),
+    (YutThrow.GEOL, 0.24),
+    (YutThrow.YUT, 0.06),
+    (YutThrow.BACK_DO, 0.06),
+]
+
+
+def throw_yut(rng: random.Random | None = None) -> YutThrow:
+    """무작위 윷 던지기."""
+    r = rng or random
+    return r.choices(
+        [t for t, _ in THROW_WEIGHTS],
+        weights=[w for _, w in THROW_WEIGHTS],
+    )[0]
+
+
+def perform_throw(state: GameState, rng: random.Random | None = None) -> YutThrow:
+    """
+    현재 플레이어의 턴에서 윷 한 번 던지기.
+    결과를 pending_throws 에 추가.
+    윷/모 가 나오면 phase 는 그대로 throw (한 번 더).
+    그 외엔 phase 를 move 로 — pending_throws 를 모두 소진해야 다음 턴.
+    """
+    if state.phase not in ("throw",):
+        raise ValueError("지금은 던질 수 없는 단계입니다.")
+    result = throw_yut(rng)
+    state.last_throw = result
+    state.pending_throws.append(result)
+    if not gives_extra_turn(result):
+        state.phase = "move"
+    return result
+
+
+# ---------- 말 이동 ----------
+
+def list_movable_pieces(state: GameState, distance: int) -> list[Piece]:
+    """현재 플레이어의 말 중 distance 만큼 이동 가능한 것들."""
+    p = state.players[state.current_player]
+    result = []
+    for piece in p.pieces:
+        if piece.finished:
+            continue
+        # 빽도(-1)는 START 위치에 있는 말엔 사용 불가 (단순화)
+        if distance < 0 and piece.position == board.START:
+            continue
+        result.append(piece)
+    return result
+
+
+def _pieces_at(state: GameState, pos: int) -> list[Piece]:
+    """해당 위치에 있는 모든 (완주 안 한) 말."""
+    if pos == board.GOAL:
+        return []
+    out = []
+    for pl in state.players:
+        for pc in pl.pieces:
+            if not pc.finished and pc.position == pos:
+                out.append(pc)
+    return out
+
+
+def move_piece(
+    state: GameState,
+    piece_id: int,
+    throw_idx: int,
+) -> tuple[bool, str]:
+    """
+    현재 플레이어의 piece_id 말을 pending_throws[throw_idx] 만큼 이동.
+
+    Returns:
+        (captured, message)
+        captured=True 면 잡기 발생 (한 번 더 던질 권리).
+    """
+    if state.phase != "move":
+        return False, "지금은 이동할 수 없는 단계입니다."
+    if throw_idx < 0 or throw_idx >= len(state.pending_throws):
+        return False, "잘못된 throw 선택입니다."
+
+    cur_player = state.players[state.current_player]
+    piece = next((p for p in cur_player.pieces if p.id == piece_id), None)
+    if piece is None or piece.finished:
+        return False, "이동할 수 없는 말입니다."
+
+    throw = state.pending_throws[throw_idx]
+    distance = THROW_DISTANCE[throw]
+    if distance < 0 and piece.position == board.START:
+        return False, "출발선에 있는 말은 빽도를 쓸 수 없습니다."
+
+    # 업기: 같은 위치에 자기 말들이 있으면 함께 이동
+    moving = [p for p in cur_player.pieces if p.position == piece.position and not p.finished]
+
+    # 경로 계산 (start 는 piece.position)
+    path = board.compute_path(piece.position, distance)
+    end_pos = path[-1]
+
+    # 잡기 검사: 도착 지점에 상대 말이 있으면 다 잡아서 START 로 보냄
+    captured = False
+    if end_pos != board.GOAL:
+        opponents_here = [p for p in _pieces_at(state, end_pos) if p.owner != cur_player.idx]
+        if opponents_here:
+            captured = True
+            for op in opponents_here:
+                op.position = board.START
+
+    # 이동 적용 (업힌 말 모두)
+    for m in moving:
+        if end_pos == board.GOAL:
+            m.position = board.GOAL
+            m.finished = True
+            cur_player.finished_count += 1
+        else:
+            m.position = end_pos
+
+    # 사용한 throw 제거
+    state.pending_throws.pop(throw_idx)
+
+    # 승리 판정
+    if cur_player.finished_count >= 4:
+        state.winner = cur_player.idx
+        state.phase = "finished"
+        return captured, "승리!"
+
+    # 잡으면 한 번 더 던질 권리
+    if captured:
+        state.phase = "throw"
+        return captured, "상대 말을 잡았습니다. 한 번 더 던지세요."
+
+    # 아직 사용 안 한 throw 가 남았으면 계속 move 단계
+    if state.pending_throws:
+        return False, "추가 이동을 진행하세요."
+
+    # throw 다 썼으면 다음 플레이어
+    state.current_player = (state.current_player + 1) % len(state.players)  # type: ignore[assignment]
+    state.phase = "throw"
+    state.last_throw = None
+    return False, "다음 플레이어 차례."
+
+
+def end_turn_skip(state: GameState) -> None:
+    """
+    이동 가능한 말이 하나도 없을 때(예: 빽도 + 모든 말이 출발선) 사용자가
+    수동으로 throw 를 버리고 턴 넘기기.
+    """
+    if state.phase != "move":
+        return
+    state.pending_throws.clear()
+    state.current_player = (state.current_player + 1) % len(state.players)  # type: ignore[assignment]
+    state.phase = "throw"
+    state.last_throw = None

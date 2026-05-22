@@ -1,0 +1,327 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '../../components/Button';
+import { Eyebrow } from '../../components/Badge';
+import { PageHeader } from '../../components/PageHeader';
+import { YutnoriSocket } from '../../ws/yutnoriSocket';
+import { YutnoriBoard } from './YutnoriBoard';
+import {
+  THROW_DISTANCE,
+  THROW_LABEL,
+  type GameState,
+  type Piece,
+  type PlayerIdx,
+  type YutThrow,
+} from './types';
+
+
+type Props = {
+  roomCode: string;
+  playerIdx: PlayerIdx;
+  displayName: string;
+  onLeave: () => void;
+};
+
+
+export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props) {
+  const [state, setState] = useState<GameState | null>(null);
+  const [lastThrow, setLastThrow] = useState<{ thrower: PlayerIdx; throw: YutThrow } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [opponentLeft, setOpponentLeft] = useState(false);
+  const [selectedThrowIdx, setSelectedThrowIdx] = useState<number | null>(null);
+  const sockRef = useRef<YutnoriSocket | null>(null);
+
+  useEffect(() => {
+    const sock = new YutnoriSocket(roomCode, playerIdx, {
+      onState: (s) => {
+        setState(s);
+        setOpponentLeft(false);
+        // 새 throw 가 들어오면 선택 초기화
+        if (s.pending_throws.length === 0) setSelectedThrowIdx(null);
+      },
+      onYutResult: (thrower, throw_) => {
+        setLastThrow({ thrower, throw: throw_ });
+        window.setTimeout(() => setLastThrow(null), 1800);
+      },
+      onError: (msg) => {
+        setError(msg);
+        window.setTimeout(() => setError(null), 3000);
+      },
+      onOpponentLeft: () => setOpponentLeft(true),
+    });
+    sock.connect();
+    sockRef.current = sock;
+    return () => sock.close();
+  }, [roomCode, playerIdx]);
+
+  const myTurn = !!state && state.current_player === playerIdx && state.phase !== 'finished';
+  const waiting = !state || state.players.length < 2 || state.phase === 'waiting';
+
+  const selectablePieceIds = useMemo(() => {
+    if (!state || !myTurn || state.phase !== 'move' || selectedThrowIdx === null) return new Set<string>();
+    const throwUsed = state.pending_throws[selectedThrowIdx];
+    if (!throwUsed) return new Set<string>();
+    const distance = THROW_DISTANCE[throwUsed];
+    const me = state.players[playerIdx];
+    const ids = new Set<string>();
+    for (const p of me.pieces) {
+      if (p.finished) continue;
+      // 빽도: 출발선 위 말은 안 됨 (단순화)
+      if (distance < 0 && p.position === 20) continue;
+      ids.add(`${p.owner}-${p.id}`);
+    }
+    return ids;
+  }, [state, myTurn, selectedThrowIdx, playerIdx]);
+
+  function handleThrow() {
+    sockRef.current?.throw_();
+  }
+
+  function handlePieceClick(p: Piece) {
+    if (selectedThrowIdx === null) return;
+    sockRef.current?.move(p.id, selectedThrowIdx);
+    setSelectedThrowIdx(null);
+  }
+
+  function handleSkip() {
+    sockRef.current?.skipTurn();
+    setSelectedThrowIdx(null);
+  }
+
+  function copyCodeToClipboard() {
+    navigator.clipboard?.writeText(roomCode).catch(() => {});
+  }
+
+  return (
+    <div className="ds-page">
+      <div className="ds-page__inner" style={{ maxWidth: 980 }}>
+        <PageHeader
+          eyebrow={`방 ${roomCode}`}
+          title="윷놀이 멀티"
+          actions={
+            <>
+              <Button variant="secondary" onClick={copyCodeToClipboard}>
+                코드 복사
+              </Button>
+              <Button variant="primary" onClick={onLeave}>
+                나가기
+              </Button>
+            </>
+          }
+        />
+
+        {error && (
+          <div className="ds-field-error mb-4" role="alert">
+            {error}
+          </div>
+        )}
+
+        {opponentLeft && (
+          <div
+            className="ds-caption mb-4 p-3"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              borderLeft: '3px solid var(--color-primary)',
+            }}
+          >
+            상대방이 나갔습니다. 새 게임을 시작하려면 나가서 다른 방을 만들어 주세요.
+          </div>
+        )}
+
+        {waiting && (
+          <div
+            className="p-6 mb-6 text-center"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              border: '1px solid var(--color-hairline)',
+            }}
+          >
+            <Eyebrow>대기 중</Eyebrow>
+            <h2 className="ds-display-sm mt-2 mb-2">상대 플레이어를 기다리는 중…</h2>
+            <p className="ds-caption">
+              친구에게 방 코드 <strong>{roomCode}</strong> 를 알려주세요.
+            </p>
+          </div>
+        )}
+
+        {state && state.players.length >= 2 && (
+          <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
+            {/* 보드 */}
+            <YutnoriBoard
+              state={state}
+              selectablePieceIds={selectablePieceIds}
+              onPieceClick={handlePieceClick}
+            />
+
+            {/* 사이드: 플레이어 정보 + 액션 */}
+            <aside className="flex flex-col gap-4">
+              {state.players.map((p) => (
+                <PlayerCard
+                  key={p.idx}
+                  name={p.name + (p.idx === playerIdx ? ' (나)' : '')}
+                  color={p.idx === 0 ? '#da291c' : '#2997ff'}
+                  finished={p.finished_count}
+                  isCurrent={state.current_player === p.idx && state.phase !== 'finished'}
+                />
+              ))}
+
+              <PhasePanel
+                state={state}
+                myTurn={myTurn}
+                lastThrow={lastThrow}
+                selectedThrowIdx={selectedThrowIdx}
+                onSelectThrow={setSelectedThrowIdx}
+                onThrow={handleThrow}
+                onSkip={handleSkip}
+              />
+
+              {state.winner !== null && (
+                <div
+                  className="p-4 text-center"
+                  style={{
+                    background: 'var(--color-primary)',
+                    color: '#fff',
+                  }}
+                >
+                  <div className="ds-eyebrow" style={{ color: '#fff', opacity: 0.85 }}>
+                    결과
+                  </div>
+                  <div className="ds-display-sm mt-1">
+                    {state.winner === playerIdx ? '🏆 승리!' : `${state.players[state.winner].name} 승리`}
+                  </div>
+                </div>
+              )}
+            </aside>
+          </div>
+        )}
+
+        <p className="ds-caption mt-6">
+          내 차례에 "윷 던지기" → 결과를 클릭해 선택 → 보드의 내 말을 클릭해 이동.
+          이동할 말이 없으면 "턴 넘기기" 로 윷을 버릴 수 있습니다. 같은 말끼리는 자동으로 업혀
+          이동하고, 상대 말을 잡으면 한 번 더 던질 수 있습니다.{' '}
+          <strong>{displayName}</strong> 님이 플레이 중.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+
+function PlayerCard({
+  name,
+  color,
+  finished,
+  isCurrent,
+}: {
+  name: string;
+  color: string;
+  finished: number;
+  isCurrent: boolean;
+}) {
+  return (
+    <div
+      className="p-3"
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: isCurrent ? `2px solid ${color}` : '1px solid var(--color-hairline)',
+        padding: isCurrent ? 11 : 12,
+      }}
+    >
+      <div className="flex items-center gap-2">
+        <span style={{ display: 'inline-block', width: 12, height: 12, background: color, borderRadius: 9999 }} />
+        <span style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 600 }}>
+          {name}
+        </span>
+        {isCurrent && <span className="ds-badge ml-auto">차례</span>}
+      </div>
+      <div className="ds-caption mt-2">완주 {finished} / 4</div>
+    </div>
+  );
+}
+
+
+function PhasePanel({
+  state,
+  myTurn,
+  lastThrow,
+  selectedThrowIdx,
+  onSelectThrow,
+  onThrow,
+  onSkip,
+}: {
+  state: GameState;
+  myTurn: boolean;
+  lastThrow: { thrower: PlayerIdx; throw: YutThrow } | null;
+  selectedThrowIdx: number | null;
+  onSelectThrow: (idx: number) => void;
+  onThrow: () => void;
+  onSkip: () => void;
+}) {
+  if (state.phase === 'finished') return null;
+
+  return (
+    <div
+      className="p-4"
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: '1px solid var(--color-hairline)',
+      }}
+    >
+      <Eyebrow>{myTurn ? '내 차례' : '상대 차례'}</Eyebrow>
+
+      {lastThrow && (
+        <div
+          className="ds-display-sm mt-2"
+          style={{ color: 'var(--color-primary)' }}
+        >
+          {THROW_LABEL[lastThrow.throw]} ({lastThrow.thrower === 0 ? '플레이어 1' : '플레이어 2'})
+        </div>
+      )}
+
+      {state.phase === 'throw' && myTurn && (
+        <Button variant="primary" onClick={onThrow} className="w-full mt-3">
+          윷 던지기
+        </Button>
+      )}
+
+      {state.phase === 'move' && state.pending_throws.length > 0 && (
+        <div className="mt-3">
+          <div className="ds-eyebrow mb-2">남은 결과 (클릭해 선택)</div>
+          <div className="flex flex-wrap gap-2">
+            {state.pending_throws.map((t, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => myTurn && onSelectThrow(i)}
+                disabled={!myTurn}
+                className="ds-btn ds-btn--secondary"
+                style={{
+                  height: 32,
+                  padding: '6px 12px',
+                  borderColor: selectedThrowIdx === i ? 'var(--color-primary)' : undefined,
+                  borderWidth: selectedThrowIdx === i ? 2 : 1,
+                }}
+              >
+                {THROW_LABEL[t]} ({THROW_DISTANCE[t] > 0 ? '+' : ''}{THROW_DISTANCE[t]})
+              </button>
+            ))}
+          </div>
+          {myTurn && (
+            <Button
+              variant="secondary"
+              onClick={onSkip}
+              className="w-full mt-3"
+            >
+              이동 불가 → 턴 넘기기
+            </Button>
+          )}
+        </div>
+      )}
+
+      {!myTurn && (
+        <p className="ds-caption mt-2">
+          상대가 행동하면 자동으로 보드가 업데이트됩니다.
+        </p>
+      )}
+    </div>
+  );
+}

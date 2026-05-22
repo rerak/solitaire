@@ -22,6 +22,7 @@ from .routers import auth as auth_router
 from .routers import daily as daily_router
 from .routers import games as games_router
 from .routers import meta as meta_router
+from .routers import yutnori as yutnori_router
 
 
 @asynccontextmanager
@@ -59,3 +60,5 @@ app.include_router(games_router.router)
 app.include_router(achievements_router.router)
 app.include_router(daily_router.router)
 app.include_router(meta_router.router)
+app.include_router(yutnori_router.router)
+app.include_router(yutnori_router.ws_router)
