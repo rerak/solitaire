@@ -406,7 +406,7 @@ function PhasePanel({
     >
       <Eyebrow>{myTurn ? '내 차례' : '상대 차례'}</Eyebrow>
 
-      {state.turn_deadline_epoch !== null && state.phase !== 'finished' && (
+      {state.turn_deadline_epoch !== null && (
         <TurnCountdown deadlineEpoch={state.turn_deadline_epoch} myTurn={myTurn} />
       )}
 
