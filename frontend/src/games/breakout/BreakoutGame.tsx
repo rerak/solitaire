@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
+import { signalPet } from '../../shared/components/petEvents';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
@@ -52,6 +53,17 @@ export function BreakoutGame({ onEndGame }: Props) {
   const [hudTick, setHudTick] = useState(0);
   const [reportError, setReportError] = useState<string | null>(null);
   const [bestInfo, setBestInfo] = useState<{ best: boolean } | null>(null);
+  // 펫이 너무 자주 dance 하지 않도록 — 5개 깰 때마다 한 번
+  const lastDancedAtRef = useRef(0);
+
+  // 벽돌 깨기 콤보 시 펫이 즐거워함 (HUD tick 시점에 체크)
+  useEffect(() => {
+    const broken = stateRef.current.bricksBroken;
+    if (broken - lastDancedAtRef.current >= 5) {
+      lastDancedAtRef.current = broken;
+      signalPet('dance');
+    }
+  }, [hudTick]);
 
   // ====== 입력 ======
   // 마우스: canvas 위치 추적. 키보드: 좌우 키, 스페이스 (launch/pause).
@@ -165,6 +177,7 @@ export function BreakoutGame({ onEndGame }: Props) {
     if (phase !== 'won' && phase !== 'lost') return;
     if (reportedRef.current) return;
     reportedRef.current = true;
+    signalPet(phase === 'won' ? 'cheer' : 'sad');
     const s = stateRef.current;
     const elapsed = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
     completeBreakoutGame({

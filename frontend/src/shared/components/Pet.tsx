@@ -1,25 +1,42 @@
 /**
- * 데스크탑 펫 — 정거장의 마스코트 고양이 "냥봇".
+ * 데스크탑 펫 "냥봇" — 화면 하단을 천천히 걸어다니는 마스코트.
  *
- * 모든 인증 페이지에 항상 표시. 봉고캣 영감:
- *  - 키를 누르면 앞발이 아래로 내려와 두드리는 모션
- *  - 마우스 움직이면 동공이 커서 방향으로 살짝 따라감
- *  - 클릭하면 잠깐 동공이 커짐 (놀란 표정)
- *  - 가만히 있으면 천천히 숨 쉬는 듯 scale up/down
- *  - 가끔 깜빡임
+ * 행동:
+ *  - 기본: 좌→우, 우→좌로 천천히 걷다가 가끔 멈춰서 두리번거림
+ *  - 키보드: 봉고캣 모션 (앞발 두드림)
+ *  - 마우스 이동: 동공이 커서 방향 추적
+ *  - 클릭: 통통 튀어오름
+ *  - 게임 이벤트(`window.dispatchEvent(new CustomEvent('pet:cheer'))` 등):
+ *      cheer: 환호 (점프 + 흔들)
+ *      sad: 시무룩 (slouch)
+ *      dance: 가볍게 흔들흔들
+ *      look: 위 올려다봄 (윷 던질 때 등)
  *
- * 사용자 레벨에 따라 액세서리:
- *  - Lv 1-4: 기본
- *  - Lv 5-9: 마법 모자
- *  - Lv 10+: 왕관
+ * 레이어:
+ *  - .ds-pet         (위치 — fixed bottom, left 가 JS 로 바뀜)
+ *  - .ds-pet__face   (방향 — scaleX 로 좌우 뒤집기)
+ *  - .ds-pet__body   (애니메이션 — mode 별 다른 CSS animation)
+ *  - <svg>           (그림 + 동공/눈꺼풀/모자 ref 조작)
  */
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 
-const TAP_DURATION_MS = 220;
-const ALERT_DURATION_MS = 420;
-const BLINK_MIN_MS = 3000;
-const BLINK_MAX_MS = 7000;
+type PetMode = 'walk' | 'pause' | 'cheer' | 'sad' | 'dance' | 'look';
+
+const WALK_SPEED = 55; // px/sec
+const PAUSE_MIN_MS = 1200;
+const PAUSE_MAX_MS = 3600;
+const REACTION_DURATIONS: Record<PetMode, number> = {
+  cheer: 2000,
+  sad: 2200,
+  dance: 1400,
+  look: 1500,
+  walk: 0,
+  pause: 0,
+};
+const MARGIN = 80; // 화면 좌우 끝에서 최소 떨어질 거리
+const BLINK_MIN_MS = 3500;
+const BLINK_MAX_MS = 8000;
 const EYE_RANGE_PX = 2.5;
 
 export function Pet() {
@@ -27,21 +44,88 @@ export function Pet() {
   const containerRef = useRef<HTMLDivElement>(null);
   const pupilLRef = useRef<SVGEllipseElement>(null);
   const pupilRRef = useRef<SVGEllipseElement>(null);
-  const [tapping, setTapping] = useState(false);
-  const [alerted, setAlerted] = useState(false);
-  const [blinking, setBlinking] = useState(false);
 
-  // 마우스 위치에 따라 동공 살짝 이동 (rAF 로 throttle)
+  const [mode, setMode] = useState<PetMode>('walk');
+  const [tapping, setTapping] = useState(false);
+  const [blinking, setBlinking] = useState(false);
+  const [facing, setFacing] = useState<1 | -1>(1);
+  // x 는 setState 로 너무 자주 호출하지 않게 ref + useState pair.
+  const xRef = useRef<number>(typeof window === 'undefined' ? 100 : window.innerWidth / 2);
+  const [x, setX] = useState(xRef.current);
+
+  // ===== 걷기 / 일시정지 상태머신 =====
+  useEffect(() => {
+    let raf = 0;
+    let lastT = performance.now();
+    let pauseUntil = 0;
+    let targetX = xRef.current;
+
+    function pickNewTarget() {
+      const vw = window.innerWidth;
+      const min = MARGIN;
+      const max = vw - MARGIN;
+      // 새 목표는 현재 위치에서 충분히 떨어진 곳
+      let candidate = min + Math.random() * (max - min);
+      if (Math.abs(candidate - xRef.current) < 120) {
+        candidate = candidate < vw / 2 ? max - 80 : min + 80;
+      }
+      targetX = candidate;
+      setFacing(targetX > xRef.current ? 1 : -1);
+    }
+
+    pickNewTarget();
+
+    function tick(t: number) {
+      const dt = Math.min(0.05, (t - lastT) / 1000);
+      lastT = t;
+
+      // 리액션 중에는 멈춤. 'walk'/'pause' 에서만 이동.
+      const reacting =
+        mode === 'cheer' || mode === 'sad' || mode === 'dance' || mode === 'look';
+
+      if (mode === 'walk' && !reacting) {
+        const dir = Math.sign(targetX - xRef.current);
+        const step = WALK_SPEED * dt * dir;
+        xRef.current += step;
+        if (Math.abs(xRef.current - targetX) < 4 || dir === 0) {
+          // 도착 → 잠깐 쉼
+          xRef.current = targetX;
+          pauseUntil = t + PAUSE_MIN_MS + Math.random() * (PAUSE_MAX_MS - PAUSE_MIN_MS);
+          setMode('pause');
+        }
+        setX(xRef.current);
+      } else if (mode === 'pause') {
+        if (t >= pauseUntil) {
+          pickNewTarget();
+          setMode('walk');
+        }
+      }
+      // 화면 크기 변경 대응 — 위치가 viewport 밖이면 안쪽으로 끌어옴
+      const vw = window.innerWidth;
+      if (xRef.current < MARGIN / 2) {
+        xRef.current = MARGIN / 2;
+        setX(xRef.current);
+      } else if (xRef.current > vw - MARGIN / 2) {
+        xRef.current = vw - MARGIN / 2;
+        setX(xRef.current);
+      }
+
+      raf = requestAnimationFrame(tick);
+    }
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [mode]);
+
+  // ===== 동공 마우스 추적 =====
   useEffect(() => {
     let raf = 0;
     let mx = window.innerWidth / 2;
     let my = window.innerHeight / 2;
-
     function onMove(e: MouseEvent) {
       mx = e.clientX;
       my = e.clientY;
     }
-    function tick() {
+    function loop() {
       const el = containerRef.current;
       if (el) {
         const r = el.getBoundingClientRect();
@@ -49,15 +133,15 @@ export function Pet() {
         const cy = r.top + r.height / 2;
         const dx = mx - cx;
         const dy = my - cy;
-        const dist = Math.hypot(dx, dy) || 1;
-        const tx = (dx / dist) * Math.min(EYE_RANGE_PX, dist * 0.012);
-        const ty = (dy / dist) * Math.min(EYE_RANGE_PX, dist * 0.012);
+        const d = Math.hypot(dx, dy) || 1;
+        const tx = (dx / d) * Math.min(EYE_RANGE_PX, d * 0.012);
+        const ty = (dy / d) * Math.min(EYE_RANGE_PX, d * 0.012);
         if (pupilLRef.current) pupilLRef.current.setAttribute('transform', `translate(${tx} ${ty})`);
         if (pupilRRef.current) pupilRRef.current.setAttribute('transform', `translate(${tx} ${ty})`);
       }
-      raf = requestAnimationFrame(tick);
+      raf = requestAnimationFrame(loop);
     }
-    raf = requestAnimationFrame(tick);
+    raf = requestAnimationFrame(loop);
     window.addEventListener('mousemove', onMove);
     return () => {
       cancelAnimationFrame(raf);
@@ -65,15 +149,14 @@ export function Pet() {
     };
   }, []);
 
-  // 키 누르면 앞발 두드림
+  // ===== 키보드 두드림 =====
   useEffect(() => {
     let timer = 0;
     function onKey(e: KeyboardEvent) {
-      // 입력 필드에서의 타이핑도 두드림 — 직관적이고 봉고캣 본질.
       if (e.repeat) return;
       setTapping(true);
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => setTapping(false), TAP_DURATION_MS);
+      timer = window.setTimeout(() => setTapping(false), 220);
     }
     window.addEventListener('keydown', onKey);
     return () => {
@@ -82,22 +165,7 @@ export function Pet() {
     };
   }, []);
 
-  // 클릭 시 놀란 표정
-  useEffect(() => {
-    let timer = 0;
-    function onClick() {
-      setAlerted(true);
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setAlerted(false), ALERT_DURATION_MS);
-    }
-    window.addEventListener('click', onClick);
-    return () => {
-      window.removeEventListener('click', onClick);
-      window.clearTimeout(timer);
-    };
-  }, []);
-
-  // 가끔 깜빡임 — 3~7초마다 랜덤
+  // ===== 깜빡임 =====
   useEffect(() => {
     let timer = 0;
     function schedule() {
@@ -107,11 +175,36 @@ export function Pet() {
         window.setTimeout(() => {
           setBlinking(false);
           schedule();
-        }, 150);
+        }, 160);
       }, delay);
     }
     schedule();
     return () => window.clearTimeout(timer);
+  }, []);
+
+  // ===== 게임 이벤트 수신 =====
+  useEffect(() => {
+    let revertTimer = 0;
+    function handle(reactionMode: PetMode) {
+      setMode(reactionMode);
+      window.clearTimeout(revertTimer);
+      revertTimer = window.setTimeout(() => setMode('walk'), REACTION_DURATIONS[reactionMode]);
+    }
+    const handlers: Record<string, () => void> = {
+      'pet:cheer': () => handle('cheer'),
+      'pet:sad': () => handle('sad'),
+      'pet:dance': () => handle('dance'),
+      'pet:look': () => handle('look'),
+    };
+    Object.entries(handlers).forEach(([k, fn]) =>
+      window.addEventListener(k, fn as EventListener),
+    );
+    return () => {
+      Object.entries(handlers).forEach(([k, fn]) =>
+        window.removeEventListener(k, fn as EventListener),
+      );
+      window.clearTimeout(revertTimer);
+    };
   }, []);
 
   const level = user?.progression?.level ?? 1;
@@ -120,111 +213,174 @@ export function Pet() {
   return (
     <div
       ref={containerRef}
-      className={[
-        'ds-pet',
-        tapping ? 'ds-pet--tap' : '',
-        alerted ? 'ds-pet--alert' : '',
-        blinking ? 'ds-pet--blink' : '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      className="ds-pet"
+      style={{ left: x }}
       aria-hidden="true"
       title={`Lv ${level} 냥봇`}
     >
-      <svg
-        viewBox="0 0 80 100"
-        width="80"
-        height="100"
-        className="ds-pet__svg"
-      >
-        {/* Body */}
-        <ellipse
-          cx="40"
-          cy="68"
-          rx="20"
-          ry="16"
-          fill="#fef3c7"
-          stroke="#7c2d12"
-          strokeWidth="1.5"
-        />
-        {/* Paws — 'tap' 클래스가 위치 변경 */}
-        <g className="ds-pet__paws">
-          <ellipse
-            className="ds-pet__paw ds-pet__paw--l"
-            cx="26"
-            cy="76"
-            rx="6"
-            ry="3.5"
-            fill="#fef3c7"
-            stroke="#7c2d12"
-            strokeWidth="1.5"
-          />
-          <ellipse
-            className="ds-pet__paw ds-pet__paw--r"
-            cx="54"
-            cy="76"
-            rx="6"
-            ry="3.5"
-            fill="#fef3c7"
-            stroke="#7c2d12"
-            strokeWidth="1.5"
-          />
-        </g>
-        {/* Head */}
-        <circle cx="40" cy="32" r="22" fill="#fef3c7" stroke="#7c2d12" strokeWidth="1.5" />
-        {/* Ears */}
-        <path d="M22 20 L18 6 L34 14 Z" fill="#fef3c7" stroke="#7c2d12" strokeWidth="1.5" />
-        <path d="M58 20 L62 6 L46 14 Z" fill="#fef3c7" stroke="#7c2d12" strokeWidth="1.5" />
-        {/* Inner ear */}
-        <path d="M24 17 L23 11 L30 15 Z" fill="#f9a8d4" />
-        <path d="M56 17 L57 11 L50 15 Z" fill="#f9a8d4" />
-        {/* Whiskers */}
-        <line x1="14" y1="34" x2="24" y2="34" stroke="#7c2d12" strokeWidth="0.8" strokeLinecap="round" />
-        <line x1="14" y1="38" x2="24" y2="38" stroke="#7c2d12" strokeWidth="0.8" strokeLinecap="round" />
-        <line x1="56" y1="34" x2="66" y2="34" stroke="#7c2d12" strokeWidth="0.8" strokeLinecap="round" />
-        <line x1="56" y1="38" x2="66" y2="38" stroke="#7c2d12" strokeWidth="0.8" strokeLinecap="round" />
-        {/* Eyes (sclera) */}
-        <ellipse cx="32" cy="32" rx="3" ry="4" fill="#ffffff" stroke="#7c2d12" strokeWidth="1" />
-        <ellipse cx="48" cy="32" rx="3" ry="4" fill="#ffffff" stroke="#7c2d12" strokeWidth="1" />
-        {/* Pupils — JS 로 이동 */}
-        <ellipse ref={pupilLRef} cx="32" cy="32" rx="1.5" ry="2.5" fill="#0c0a1a" />
-        <ellipse ref={pupilRRef} cx="48" cy="32" rx="1.5" ry="2.5" fill="#0c0a1a" />
-        {/* Blink lid — 깜빡일 때 노출 */}
-        <g className="ds-pet__lids">
-          <rect x="28" y="28" width="8" height="8" fill="#fef3c7" />
-          <rect x="44" y="28" width="8" height="8" fill="#fef3c7" />
-          <line x1="29" y1="32" x2="35" y2="32" stroke="#7c2d12" strokeWidth="1" strokeLinecap="round" />
-          <line x1="45" y1="32" x2="51" y2="32" stroke="#7c2d12" strokeWidth="1" strokeLinecap="round" />
-        </g>
-        {/* Nose */}
-        <path d="M40 40 L37 43 L43 43 Z" fill="#f472b6" stroke="#7c2d12" strokeWidth="0.8" />
-        {/* Mouth */}
-        <path d="M36 46 Q40 49 44 46" stroke="#7c2d12" fill="none" strokeWidth="1.4" strokeLinecap="round" />
-        {/* Accessory — 액세서리 */}
-        {accessory === 'wizard' && (
-          <g className="ds-pet__hat">
-            <path d="M22 12 L40 -10 L58 12 Z" fill="#a855f7" stroke="#5b21b6" strokeWidth="1.5" />
-            <circle cx="32" cy="2" r="1.5" fill="#fde047" />
-            <circle cx="46" cy="-2" r="1.2" fill="#22d3ee" />
-            <circle cx="40" cy="-6" r="1" fill="#f472b6" />
-            <ellipse cx="40" cy="13" rx="22" ry="3" fill="#a855f7" stroke="#5b21b6" strokeWidth="1.5" />
-          </g>
-        )}
-        {accessory === 'crown' && (
-          <g className="ds-pet__hat">
-            <path
-              d="M20 8 L24 -2 L30 6 L34 -6 L40 4 L46 -6 L50 6 L56 -2 L60 8 Z"
-              fill="#fbbf24"
-              stroke="#92400e"
+      <div className="ds-pet__face" style={{ transform: `scaleX(${facing})` }}>
+        <div
+          className={[
+            'ds-pet__body',
+            tapping ? 'ds-pet__body--tap' : '',
+            blinking ? 'ds-pet__body--blink' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          data-mode={mode}
+        >
+          <svg viewBox="0 0 80 100" width="80" height="100" className="ds-pet__svg">
+            {/* Body */}
+            <ellipse
+              cx="40"
+              cy="68"
+              rx="20"
+              ry="16"
+              fill="#fef3c7"
+              stroke="#7c2d12"
               strokeWidth="1.5"
             />
-            <rect x="20" y="8" width="40" height="5" fill="#fbbf24" stroke="#92400e" strokeWidth="1.5" />
-            <circle cx="40" cy="10" r="1.5" fill="#dc2626" />
-            <circle cx="28" cy="10" r="1" fill="#22d3ee" />
-            <circle cx="52" cy="10" r="1" fill="#22d3ee" />
-          </g>
-        )}
-      </svg>
+            {/* Tail — 살랑살랑 */}
+            <path
+              className="ds-pet__tail"
+              d="M58 70 Q72 64 70 50 Q68 44 74 42"
+              stroke="#7c2d12"
+              strokeWidth="3"
+              fill="none"
+              strokeLinecap="round"
+            />
+            {/* Paws */}
+            <g className="ds-pet__paws">
+              <ellipse
+                className="ds-pet__paw ds-pet__paw--l"
+                cx="26"
+                cy="76"
+                rx="6"
+                ry="3.5"
+                fill="#fef3c7"
+                stroke="#7c2d12"
+                strokeWidth="1.5"
+              />
+              <ellipse
+                className="ds-pet__paw ds-pet__paw--r"
+                cx="54"
+                cy="76"
+                rx="6"
+                ry="3.5"
+                fill="#fef3c7"
+                stroke="#7c2d12"
+                strokeWidth="1.5"
+              />
+            </g>
+            {/* Head — look 모드에서 살짝 위로 */}
+            <g className="ds-pet__head">
+              <circle cx="40" cy="32" r="22" fill="#fef3c7" stroke="#7c2d12" strokeWidth="1.5" />
+              <path d="M22 20 L18 6 L34 14 Z" fill="#fef3c7" stroke="#7c2d12" strokeWidth="1.5" />
+              <path d="M58 20 L62 6 L46 14 Z" fill="#fef3c7" stroke="#7c2d12" strokeWidth="1.5" />
+              <path d="M24 17 L23 11 L30 15 Z" fill="#f9a8d4" />
+              <path d="M56 17 L57 11 L50 15 Z" fill="#f9a8d4" />
+              <line x1="14" y1="34" x2="24" y2="34" stroke="#7c2d12" strokeWidth="0.8" strokeLinecap="round" />
+              <line x1="14" y1="38" x2="24" y2="38" stroke="#7c2d12" strokeWidth="0.8" strokeLinecap="round" />
+              <line x1="56" y1="34" x2="66" y2="34" stroke="#7c2d12" strokeWidth="0.8" strokeLinecap="round" />
+              <line x1="56" y1="38" x2="66" y2="38" stroke="#7c2d12" strokeWidth="0.8" strokeLinecap="round" />
+              <ellipse cx="32" cy="32" rx="3" ry="4" fill="#ffffff" stroke="#7c2d12" strokeWidth="1" />
+              <ellipse cx="48" cy="32" rx="3" ry="4" fill="#ffffff" stroke="#7c2d12" strokeWidth="1" />
+              <ellipse ref={pupilLRef} cx="32" cy="32" rx="1.5" ry="2.5" fill="#0c0a1a" />
+              <ellipse ref={pupilRRef} cx="48" cy="32" rx="1.5" ry="2.5" fill="#0c0a1a" />
+              {/* Blink lids */}
+              <g className="ds-pet__lids">
+                <rect x="28" y="28" width="8" height="8" fill="#fef3c7" />
+                <rect x="44" y="28" width="8" height="8" fill="#fef3c7" />
+                <line
+                  x1="29"
+                  y1="32"
+                  x2="35"
+                  y2="32"
+                  stroke="#7c2d12"
+                  strokeWidth="1"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1="45"
+                  y1="32"
+                  x2="51"
+                  y2="32"
+                  stroke="#7c2d12"
+                  strokeWidth="1"
+                  strokeLinecap="round"
+                />
+              </g>
+              <path d="M40 40 L37 43 L43 43 Z" fill="#f472b6" stroke="#7c2d12" strokeWidth="0.8" />
+              {/* Mouth — sad 모드에서 ︶ → ︵ 로 뒤집힘 (CSS 로 rotate) */}
+              <path
+                className="ds-pet__mouth"
+                d="M36 46 Q40 49 44 46"
+                stroke="#7c2d12"
+                fill="none"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+              {/* Accessory */}
+              {accessory === 'wizard' && (
+                <g className="ds-pet__hat">
+                  <path
+                    d="M22 12 L40 -10 L58 12 Z"
+                    fill="#a855f7"
+                    stroke="#5b21b6"
+                    strokeWidth="1.5"
+                  />
+                  <circle cx="32" cy="2" r="1.5" fill="#fde047" />
+                  <circle cx="46" cy="-2" r="1.2" fill="#22d3ee" />
+                  <circle cx="40" cy="-6" r="1" fill="#f472b6" />
+                  <ellipse
+                    cx="40"
+                    cy="13"
+                    rx="22"
+                    ry="3"
+                    fill="#a855f7"
+                    stroke="#5b21b6"
+                    strokeWidth="1.5"
+                  />
+                </g>
+              )}
+              {accessory === 'crown' && (
+                <g className="ds-pet__hat">
+                  <path
+                    d="M20 8 L24 -2 L30 6 L34 -6 L40 4 L46 -6 L50 6 L56 -2 L60 8 Z"
+                    fill="#fbbf24"
+                    stroke="#92400e"
+                    strokeWidth="1.5"
+                  />
+                  <rect
+                    x="20"
+                    y="8"
+                    width="40"
+                    height="5"
+                    fill="#fbbf24"
+                    stroke="#92400e"
+                    strokeWidth="1.5"
+                  />
+                  <circle cx="40" cy="10" r="1.5" fill="#dc2626" />
+                  <circle cx="28" cy="10" r="1" fill="#22d3ee" />
+                  <circle cx="52" cy="10" r="1" fill="#22d3ee" />
+                </g>
+              )}
+            </g>
+            {/* Cheer 모드 — 머리 위 ✨ 텍스트 */}
+            <text className="ds-pet__emote ds-pet__emote--cheer" x="40" y="-4" textAnchor="middle" fontSize="14">
+              ✨
+            </text>
+            {/* Sad 모드 — 머리 위 ... */}
+            <text className="ds-pet__emote ds-pet__emote--sad" x="56" y="14" textAnchor="middle" fontSize="14">
+              💧
+            </text>
+            {/* Look — 위쪽 ? */}
+            <text className="ds-pet__emote ds-pet__emote--look" x="56" y="14" textAnchor="middle" fontSize="14">
+              ?
+            </text>
+          </svg>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
+import { signalPet } from '../../shared/components/petEvents';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
@@ -151,6 +152,7 @@ export function FreeCellGame({ design, onEndGame }: Props) {
   useEffect(() => {
     if (!won || reported) return;
     setReported(true);
+    signalPet('cheer');
     completeFreeCellGame({
       won: true,
       moves: state.moves,

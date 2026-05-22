@@ -3,6 +3,7 @@ import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
 import { useAuth } from '../../shared/auth/AuthContext';
+import { signalPet } from '../../shared/components/petEvents';
 import { YutnoriSocket } from './socket';
 import { saveActiveYutnoriRoom, clearActiveYutnoriRoom } from './session';
 import { YutnoriBoard } from './YutnoriBoard';
@@ -40,7 +41,13 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
     saveActiveYutnoriRoom({ roomCode, playerIdx, displayName });
     const sock = new YutnoriSocket(roomCode, playerIdx, user?.id ?? 0, {
       onState: (s) => {
-        setState(s);
+        setState((prev) => {
+          // 게임 종료 순간에 한 번만 펫이 환호/시무룩
+          if (prev && prev.phase !== 'finished' && s.phase === 'finished') {
+            signalPet(s.winner === playerIdx ? 'cheer' : 'sad');
+          }
+          return s;
+        });
         setOpponentLeft(false);
         setReconnecting(null);
         // 새 throw 가 들어오면 선택 초기화
@@ -127,6 +134,7 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
 
   function handleThrow() {
     setThrowing(true);
+    signalPet('look'); // 윷 던지는 동안 펫이 위 올려다봄
     sockRef.current?.throw_();
     // 안전 장치: 서버 응답이 오지 않으면 3초 후 강제 해제
     if (throwingTimer.current !== null) window.clearTimeout(throwingTimer.current);

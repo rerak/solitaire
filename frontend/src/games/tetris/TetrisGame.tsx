@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
+import { signalPet } from '../../shared/components/petEvents';
 import { completeTetrisGame } from './api';
 import type { GameCompleteResponse } from '../../shared/api/games';
 import { Button } from '../../shared/components/Button';
@@ -127,10 +128,21 @@ export function TetrisGame({ onEndGame }: Props) {
     setState(createGame());
   }, []);
 
+  // 라인 클리어 시 펫이 dance — 직전 lines 와 비교
+  const prevLinesRef = useRef(state.lines);
+  useEffect(() => {
+    if (state.lines > prevLinesRef.current && !state.isGameOver) {
+      signalPet('dance');
+    }
+    prevLinesRef.current = state.lines;
+  }, [state.lines, state.isGameOver]);
+
   // 게임 오버 시 백엔드에 점수 보고 (한 번만)
   useEffect(() => {
     if (!state.isGameOver || reportedRef.current) return;
     reportedRef.current = true;
+    // 점수 0 이면 시무룩, 그 외엔 환호
+    signalPet(state.score > 100 ? 'cheer' : 'sad');
     const elapsed = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
     completeTetrisGame({
       score: state.score,

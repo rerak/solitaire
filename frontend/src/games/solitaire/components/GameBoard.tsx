@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../shared/auth/AuthContext';
+import { signalPet } from '../../../shared/components/petEvents';
 import type { CardDesign } from '../../../shared/cards/designs';
 import type { GameState, PileId } from '../types';
 import {
@@ -234,6 +235,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   useEffect(() => {
     if (!won || reported) return;
     setReported(true);
+    signalPet('cheer');
     completeSolitaireGame({
       difficulty: state.difficulty,
       won: true,
