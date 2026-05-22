@@ -972,8 +972,39 @@ body {
              ds-pet-breathe 3.6s ease-in-out infinite;
 }
 @keyframes ds-pet-walk {
-  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
-  50% { transform: translateY(-3px) rotate(1.5deg); }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+
+/* === 다리 트로트 사이클 (대각선 페어가 함께 움직임) ===
+ * 페어 A: 앞-근거리 + 뒤-원거리
+ * 페어 B: 앞-원거리 + 뒤-근거리
+ * 다리는 fill-box origin top 으로 윗부분을 축으로 살짝 회전 */
+.ds-pet__leg {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  transition: transform 110ms cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+.ds-pet__body[data-mode='walk'] .ds-pet__leg--front-near,
+.ds-pet__body[data-mode='walk'] .ds-pet__leg--rear-far {
+  animation: ds-pet-leg-a 0.42s ease-in-out infinite;
+}
+.ds-pet__body[data-mode='walk'] .ds-pet__leg--front-far,
+.ds-pet__body[data-mode='walk'] .ds-pet__leg--rear-near {
+  animation: ds-pet-leg-b 0.42s ease-in-out infinite;
+}
+@keyframes ds-pet-leg-a {
+  0%, 100% { transform: rotate(-18deg) translateY(-1px); }
+  50% { transform: rotate(18deg) translateY(0); }
+}
+@keyframes ds-pet-leg-b {
+  0%, 100% { transform: rotate(18deg) translateY(0); }
+  50% { transform: rotate(-18deg) translateY(-1px); }
+}
+
+/* 키 입력 시: 앞-근거리 다리가 살짝 더 들림 */
+.ds-pet__body--tap .ds-pet__leg--front-near {
+  transform: rotate(-28deg) translateY(-2px);
 }
 
 .ds-pet__body[data-mode='cheer'] {
@@ -1023,32 +1054,22 @@ body {
 
 /* === 보조 표정/꼬리/모자/이모트 === */
 
-.ds-pet__lids {
+.ds-pet__lid {
   opacity: 0;
   transition: opacity 80ms ease;
 }
-.ds-pet__body--blink .ds-pet__lids {
+.ds-pet__body--blink .ds-pet__lid {
   opacity: 1;
 }
 
-.ds-pet__paw {
-  transition: transform 110ms cubic-bezier(0.18, 0.89, 0.32, 1.28);
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.ds-pet__paw--l { transform: translateY(-2px) rotate(-3deg); }
-.ds-pet__paw--r { transform: translateY(-2px) rotate(3deg); }
-.ds-pet__body--tap .ds-pet__paw--l { transform: translateY(5px) rotate(-8deg); }
-.ds-pet__body--tap .ds-pet__paw--r { transform: translateY(5px) rotate(8deg); }
-
 .ds-pet__tail {
   transform-box: fill-box;
-  transform-origin: left center;
+  transform-origin: 100% 100%;
   animation: ds-pet-tail 1.4s ease-in-out infinite;
 }
 @keyframes ds-pet-tail {
-  0%, 100% { transform: rotate(-6deg); }
-  50% { transform: rotate(6deg); }
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(8deg); }
 }
 .ds-pet__body[data-mode='cheer'] .ds-pet__tail,
 .ds-pet__body[data-mode='dance'] .ds-pet__tail {
@@ -1088,6 +1109,14 @@ body {
 }
 .ds-pet__body[data-mode='look'] .ds-pet__emote--look {
   opacity: 1;
+}
+.ds-pet__body[data-mode='dance'] .ds-pet__emote--dance {
+  opacity: 1;
+  animation: ds-pet-emote-dance 0.42s ease-in-out infinite;
+}
+@keyframes ds-pet-emote-dance {
+  0%, 100% { transform: translateY(0) rotate(-10deg); }
+  50% { transform: translateY(-4px) rotate(10deg); }
 }
 
 @media (max-width: 640px) {
