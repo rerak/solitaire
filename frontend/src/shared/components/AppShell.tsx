@@ -6,6 +6,7 @@ type Props = {
   onNavigate: (key: NavKey) => void;
   gameInProgress?: boolean;
   onResumeGame?: () => void;
+  onGoHome?: () => void;
   children: ReactNode;
 };
 
@@ -14,7 +15,14 @@ type Props = {
  *
  * 모바일(<768px)에서는 사이드바가 상단 가로 바로 자동 전환된다 (index.css 미디어 쿼리).
  */
-export function AppShell({ active, onNavigate, gameInProgress, onResumeGame, children }: Props) {
+export function AppShell({
+  active,
+  onNavigate,
+  gameInProgress,
+  onResumeGame,
+  onGoHome,
+  children,
+}: Props) {
   return (
     <div className="ds-shell">
       <Sidebar
@@ -22,6 +30,7 @@ export function AppShell({ active, onNavigate, gameInProgress, onResumeGame, chi
         onNavigate={onNavigate}
         gameInProgress={gameInProgress}
         onResumeGame={onResumeGame}
+        onGoHome={onGoHome}
       />
       <main className="ds-shell__main">{children}</main>
     </div>

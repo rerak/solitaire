@@ -1,5 +1,5 @@
 import { useAuth } from '../auth/AuthContext';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 export type NavKey = 'lobby' | 'stats' | 'achievements' | 'settings';
 
@@ -22,28 +22,53 @@ type Props = {
   /** 게임 진행 중일 때 표시되는 "현재 게임으로" 링크 */
   gameInProgress?: boolean;
   onResumeGame?: () => void;
+  /** 브랜드 로고 클릭 시 게임 허브로 — App 이 view 와 game 상태를 모두 리셋. */
+  onGoHome?: () => void;
 };
 
-export function Sidebar({ active, onNavigate, gameInProgress, onResumeGame }: Props) {
+export function Sidebar({
+  active,
+  onNavigate,
+  gameInProgress,
+  onResumeGame,
+  onGoHome,
+}: Props) {
   const { user, logout } = useAuth();
+  const [logoBroken, setLogoBroken] = useState(false);
 
   return (
     <aside className="ds-sidebar">
-      <div className="ds-sidebar__brand">
-        <div className="ds-eyebrow">Modena × Cupertino</div>
-        <div
-          className="mt-1"
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: 17,
-            fontWeight: 600,
-            letterSpacing: -0.3,
-            lineHeight: 1.2,
-          }}
-        >
-          클론다이크 솔리테어
-        </div>
-      </div>
+      <button
+        type="button"
+        onClick={onGoHome}
+        className="ds-sidebar__brand-button"
+        aria-label="Rerak Game Land — 게임 허브로"
+      >
+        {!logoBroken ? (
+          <img
+            src="/logo.png"
+            alt="Rerak Game Land"
+            className="ds-sidebar__logo"
+            onError={() => setLogoBroken(true)}
+          />
+        ) : (
+          <span className="ds-sidebar__brand-text">
+            <span className="ds-eyebrow">Rerak Game Land</span>
+            <span
+              className="mt-1"
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: 17,
+                fontWeight: 600,
+                letterSpacing: -0.3,
+                lineHeight: 1.2,
+              }}
+            >
+              게임 모음
+            </span>
+          </span>
+        )}
+      </button>
 
       <nav className="ds-sidebar__nav" aria-label="주요 메뉴">
         {NAV.map((item) => (

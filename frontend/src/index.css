@@ -309,6 +309,44 @@ body {
   margin-bottom: 32px;
 }
 
+/* 클릭 가능한 브랜드 영역 — 로고 또는 fallback 텍스트를 감싸는 버튼. */
+.ds-sidebar__brand-button {
+  display: block;
+  width: 100%;
+  margin: 0 0 32px 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.ds-sidebar__brand-button:hover {
+  opacity: 0.85;
+}
+.ds-sidebar__brand-button:active {
+  transform: scale(0.98);
+}
+.ds-sidebar__brand-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.ds-sidebar__logo {
+  display: block;
+  width: 100%;
+  max-width: 200px;
+  height: auto;
+  object-fit: contain;
+}
+
+.ds-sidebar__brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
 .ds-sidebar__nav {
   display: flex;
   flex-direction: column;
@@ -407,6 +445,16 @@ body {
   .ds-sidebar__brand {
     margin-bottom: 0;
     flex-shrink: 0;
+  }
+  /* 모바일 상단 바에서는 로고가 너무 크지 않게 — 높이 고정. */
+  .ds-sidebar__brand-button {
+    margin-bottom: 0;
+    flex-shrink: 0;
+    width: auto;
+  }
+  .ds-sidebar__logo {
+    max-width: 120px;
+    max-height: 40px;
   }
   .ds-sidebar__nav {
     flex-direction: row;

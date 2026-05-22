@@ -121,6 +121,10 @@ function AppContent() {
       onNavigate={setView}
       gameInProgress={!!game && view !== 'lobby'}
       onResumeGame={() => setView('lobby')}
+      onGoHome={() => {
+        setView('lobby');
+        setGame(null);
+      }}
     >
       {renderView()}
     </AppShell>
