@@ -117,6 +117,128 @@
   --color-card-black: #1f2d24;
 }
 
+/* === Space themes — 모두 다크 + 네온, 허브에서 동적 우주 배경 === */
+
+/* Nebula 보라 — 기본 우주 정거장 (보라 + 시안 + 핑크) */
+[data-theme='space-nebula'] {
+  --color-primary: #a855f7;
+  --color-primary-active: #8b3fd1;
+  --color-primary-focus: #c084fc;
+  --color-accent: #22d3ee;
+
+  --color-canvas: #0a0a14;
+  --color-canvas-elevated: #13131e;
+  --color-canvas-card: #ffffff;
+
+  --color-ink-on-canvas: #f5f5ff;
+  --color-ink-on-card: #1d1d1f;
+  --color-body-muted: #8b8baa;
+  --color-body-muted-soft: #b8b8d4;
+
+  --color-hairline: #2a2a3e;
+
+  --hub-sky-1: rgba(76, 29, 149, 0.45);
+  --hub-sky-2: rgba(6, 182, 212, 0.18);
+  --hub-sky-base-1: #0a0a14;
+  --hub-sky-base-2: #050510;
+  --hub-sky-base-3: #02020a;
+  --hub-orb-1: #a855f7;
+  --hub-orb-2: #06b6d4;
+  --hub-orb-3: #ec4899;
+  --hub-grid-1: rgba(34, 211, 238, 0.55);
+  --hub-grid-2: rgba(168, 85, 247, 0.45);
+}
+
+/* Cosmic Sunset — 주황·진홍·노랑이 흐르는 우주 일몰 */
+[data-theme='space-sunset'] {
+  --color-primary: #fb923c;
+  --color-primary-active: #ea580c;
+  --color-primary-focus: #fdba74;
+  --color-accent: #facc15;
+
+  --color-canvas: #150708;
+  --color-canvas-elevated: #1f0e10;
+  --color-canvas-card: #ffffff;
+
+  --color-ink-on-canvas: #fef3c7;
+  --color-ink-on-card: #1d1d1f;
+  --color-body-muted: #b08a78;
+  --color-body-muted-soft: #d4b8a6;
+
+  --color-hairline: #3a1d20;
+
+  --hub-sky-1: rgba(220, 38, 38, 0.38);
+  --hub-sky-2: rgba(250, 204, 21, 0.16);
+  --hub-sky-base-1: #150708;
+  --hub-sky-base-2: #0c0306;
+  --hub-sky-base-3: #050103;
+  --hub-orb-1: #fb923c;
+  --hub-orb-2: #dc2626;
+  --hub-orb-3: #facc15;
+  --hub-grid-1: rgba(251, 146, 60, 0.55);
+  --hub-grid-2: rgba(220, 38, 38, 0.45);
+}
+
+/* Aurora 오로라 — 에메랄드·시안·바이올렛이 흐르는 오로라 정거장 */
+[data-theme='space-aurora'] {
+  --color-primary: #10b981;
+  --color-primary-active: #059669;
+  --color-primary-focus: #34d399;
+  --color-accent: #22d3ee;
+
+  --color-canvas: #04140e;
+  --color-canvas-elevated: #0a1f17;
+  --color-canvas-card: #ffffff;
+
+  --color-ink-on-canvas: #ecfdf5;
+  --color-ink-on-card: #1d1d1f;
+  --color-body-muted: #7ba896;
+  --color-body-muted-soft: #b0d4c2;
+
+  --color-hairline: #143527;
+
+  --hub-sky-1: rgba(16, 185, 129, 0.4);
+  --hub-sky-2: rgba(168, 85, 247, 0.18);
+  --hub-sky-base-1: #04140e;
+  --hub-sky-base-2: #020a07;
+  --hub-sky-base-3: #010604;
+  --hub-orb-1: #10b981;
+  --hub-orb-2: #06b6d4;
+  --hub-orb-3: #a855f7;
+  --hub-grid-1: rgba(16, 185, 129, 0.55);
+  --hub-grid-2: rgba(34, 211, 238, 0.45);
+}
+
+/* Plasma 핑크 — 핑크·마젠타·시안이 박동하는 네온 플라즈마 */
+[data-theme='space-plasma'] {
+  --color-primary: #ec4899;
+  --color-primary-active: #db2777;
+  --color-primary-focus: #f472b6;
+  --color-accent: #a855f7;
+
+  --color-canvas: #0e0612;
+  --color-canvas-elevated: #180a1c;
+  --color-canvas-card: #ffffff;
+
+  --color-ink-on-canvas: #fdf4ff;
+  --color-ink-on-card: #1d1d1f;
+  --color-body-muted: #a884b0;
+  --color-body-muted-soft: #d8b8e0;
+
+  --color-hairline: #2a1530;
+
+  --hub-sky-1: rgba(236, 72, 153, 0.4);
+  --hub-sky-2: rgba(168, 85, 247, 0.22);
+  --hub-sky-base-1: #0e0612;
+  --hub-sky-base-2: #07030a;
+  --hub-sky-base-3: #040106;
+  --hub-orb-1: #ec4899;
+  --hub-orb-2: #a855f7;
+  --hub-orb-3: #22d3ee;
+  --hub-grid-1: rgba(236, 72, 153, 0.55);
+  --hub-grid-2: rgba(168, 85, 247, 0.5);
+}
+
 /* =====================================================================
  * Base
  * ===================================================================== */
@@ -408,6 +530,79 @@ body {
   font-size: 13px;
 }
 
+/* === 우주 테마에서의 사이드바 — 정거장 콘솔 느낌 === */
+
+[data-theme^='space-'] .ds-sidebar {
+  /* 허브 배경과 자연스럽게 이어지는 반투명 글래스 + 네온 보더. */
+  background:
+    linear-gradient(180deg,
+      var(--color-canvas-elevated) 0%,
+      var(--color-canvas) 100%);
+  border-right: 1px solid var(--hub-orb-1, var(--color-primary));
+  box-shadow:
+    1px 0 0 rgba(255, 255, 255, 0.03),
+    8px 0 32px -16px var(--hub-orb-1, var(--color-primary)),
+    inset 0 60px 80px -40px var(--hub-orb-1, var(--color-primary));
+  position: fixed;
+  overflow: hidden;
+}
+
+/* 사이드바 상단에 살짝 떠다니는 발광 — 허브의 orb 와 같은 색. */
+[data-theme^='space-'] .ds-sidebar::before {
+  content: '';
+  position: absolute;
+  top: -80px;
+  left: -40px;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--hub-orb-1) 0%, transparent 70%);
+  filter: blur(40px);
+  opacity: 0.5;
+  animation: ds-hub-orb-pulse 7s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+/* 하단에 시안/세컨더리 발광. */
+[data-theme^='space-'] .ds-sidebar::after {
+  content: '';
+  position: absolute;
+  bottom: -100px;
+  right: -60px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--hub-orb-2) 0%, transparent 70%);
+  filter: blur(50px);
+  opacity: 0.35;
+  animation: ds-hub-orb-pulse 9s ease-in-out infinite alternate;
+  animation-delay: -2s;
+  pointer-events: none;
+}
+
+/* 내용은 발광 위에 올라가야 보임 */
+[data-theme^='space-'] .ds-sidebar > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 활성 네비 항목 — 네온 글로우 강조 */
+[data-theme^='space-'] .ds-nav-item--active {
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  border-left-color: var(--color-primary);
+  box-shadow:
+    inset 3px 0 0 var(--color-primary),
+    inset 0 0 20px -10px var(--color-primary),
+    0 0 12px -2px var(--color-primary);
+  text-shadow: 0 0 10px var(--color-primary);
+}
+
+[data-theme^='space-'] .ds-nav-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+}
+
 .ds-nav-dot {
   width: 8px;
   height: 8px;
@@ -539,6 +734,33 @@ body {
 }
 
 /* =====================================================================
+ * Keycap — 키보드 단축키 시각화 (게임 컨트롤 안내용)
+ * ===================================================================== */
+
+.ds-keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  background: linear-gradient(180deg, #2a2a36 0%, #18181f 100%);
+  color: #f1f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  font-family: var(--font-display, system-ui);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+  user-select: none;
+  white-space: nowrap;
+}
+
+/* =====================================================================
  * Game Hub — 우주 정거장 / 아케이드 룸 동적 배경
  * ===================================================================== */
 
@@ -564,13 +786,28 @@ body {
   z-index: 0;
 }
 
+/* 허브 배경에 쓰이는 색은 모두 CSS 변수 — 테마가 갈아치울 수 있도록.
+ * 기본 팔레트는 우주 정거장 보라/시안. */
+:root {
+  --hub-sky-1: rgba(76, 29, 149, 0.45);
+  --hub-sky-2: rgba(6, 182, 212, 0.18);
+  --hub-sky-base-1: #0a0a14;
+  --hub-sky-base-2: #050510;
+  --hub-sky-base-3: #02020a;
+  --hub-orb-1: #a855f7;
+  --hub-orb-2: #06b6d4;
+  --hub-orb-3: #ec4899;
+  --hub-grid-1: rgba(34, 211, 238, 0.55);
+  --hub-grid-2: rgba(168, 85, 247, 0.45);
+}
+
 .ds-hub-bg__sky {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse at 50% 30%, rgba(76, 29, 149, 0.45) 0%, transparent 55%),
-    radial-gradient(ellipse at 80% 80%, rgba(6, 182, 212, 0.18) 0%, transparent 50%),
-    linear-gradient(180deg, #0a0a14 0%, #050510 60%, #02020a 100%);
+    radial-gradient(ellipse at 50% 30%, var(--hub-sky-1) 0%, transparent 55%),
+    radial-gradient(ellipse at 80% 80%, var(--hub-sky-2) 0%, transparent 50%),
+    linear-gradient(180deg, var(--hub-sky-base-1) 0%, var(--hub-sky-base-2) 60%, var(--hub-sky-base-3) 100%);
 }
 
 /* 모서리에서 빛나는 거대한 발광 오브 — 정거장 외부의 행성/네뷸라 느낌. */
@@ -586,12 +823,12 @@ body {
 .ds-hub-bg__orb--tr {
   top: -140px;
   right: -140px;
-  background: radial-gradient(circle, #a855f7 0%, transparent 70%);
+  background: radial-gradient(circle, var(--hub-orb-1) 0%, transparent 70%);
 }
 .ds-hub-bg__orb--bl {
   bottom: -160px;
   left: -160px;
-  background: radial-gradient(circle, #06b6d4 0%, transparent 70%);
+  background: radial-gradient(circle, var(--hub-orb-2) 0%, transparent 70%);
   animation-delay: -3.5s;
 }
 .ds-hub-bg__orb--mid {
@@ -599,7 +836,7 @@ body {
   left: 60%;
   width: 260px;
   height: 260px;
-  background: radial-gradient(circle, #ec4899 0%, transparent 70%);
+  background: radial-gradient(circle, var(--hub-orb-3) 0%, transparent 70%);
   opacity: 0.22;
   animation-duration: 9s;
   animation-delay: -1.5s;
@@ -659,13 +896,13 @@ body {
     repeating-linear-gradient(
       90deg,
       transparent 0 79px,
-      rgba(34, 211, 238, 0.55) 79px 80px
+      var(--hub-grid-1) 79px 80px
     ),
     /* 가로 라인 */
     repeating-linear-gradient(
       0deg,
       transparent 0 49px,
-      rgba(168, 85, 247, 0.45) 49px 50px
+      var(--hub-grid-2) 49px 50px
     );
   transform: perspective(600px) rotateX(62deg);
   transform-origin: 50% 100%;
@@ -1147,6 +1384,41 @@ body {
   font-weight: 700;
   letter-spacing: 1.1px;
   text-transform: uppercase;
+}
+
+/* =====================================================================
+ * Space theme preview — 미니 허브 배경 미리보기
+ * ===================================================================== */
+
+.ds-space-preview {
+  position: relative;
+  height: 84px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.ds-space-preview__orb {
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  filter: blur(12px);
+  opacity: 0.7;
+  animation: ds-hub-orb-pulse 5s ease-in-out infinite alternate;
+}
+.ds-space-preview__orb--small {
+  width: 28px;
+  height: 28px;
+  opacity: 0.5;
+  animation-delay: -2s;
+}
+.ds-space-preview__star {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.8);
+  animation: ds-hub-twinkle 3s ease-in-out infinite;
 }
 
 /* =====================================================================

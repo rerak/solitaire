@@ -46,18 +46,39 @@ export function SettingsPage({
         <PageHeader eyebrow="설정" title="사용자 맞춤" />
 
         <Section
-          eyebrow="테마"
+          eyebrow="클래식 테마"
           title="테이블과 타이포그래피"
-          tagline="테마를 고르면 인터페이스 전체의 색상과 글꼴이 한 번에 바뀝니다."
+          tagline="기본 4종 테마 — 인터페이스 전체의 색상과 글꼴이 한 번에 바뀝니다."
         >
           <div className="ds-grid">
-            {THEMES.map((theme) => (
+            {THEMES.filter((t) => t.category === 'classic').map((theme) => (
               <ChoiceCard
                 key={theme.id}
                 selected={theme.id === themeId}
                 onSelect={() => onThemeChange(theme.id)}
                 preview={<ThemePreview theme={theme} />}
                 eyebrow="테마"
+                title={theme.name}
+                tagline={theme.tagline}
+                accent={theme.preview.primary}
+              />
+            ))}
+          </div>
+        </Section>
+
+        <Section
+          eyebrow="우주 테마"
+          title="동적 우주 정거장"
+          tagline="게임 허브에서 행성·오로라·플라즈마가 천천히 일렁이는 배경. 사이드바도 색깔에 맞춰 발광합니다."
+        >
+          <div className="ds-grid">
+            {THEMES.filter((t) => t.category === 'space').map((theme) => (
+              <ChoiceCard
+                key={theme.id}
+                selected={theme.id === themeId}
+                onSelect={() => onThemeChange(theme.id)}
+                preview={<SpaceThemePreview theme={theme} />}
+                eyebrow="우주"
                 title={theme.name}
                 tagline={theme.tagline}
                 accent={theme.preview.primary}
@@ -144,6 +165,44 @@ function ThemePreview({ theme }: { theme: Theme }) {
       >
         버튼
       </div>
+    </div>
+  );
+}
+
+/** 우주 테마 미리보기 — 미니어처 허브 배경 (orb 3개 + 별). */
+function SpaceThemePreview({ theme }: { theme: Theme }) {
+  const orbs = theme.hubOrbs ?? ['#a855f7', '#06b6d4', '#ec4899'];
+  return (
+    <div
+      className="ds-space-preview"
+      style={{ background: theme.preview.canvas }}
+      aria-hidden="true"
+    >
+      <span
+        className="ds-space-preview__orb"
+        style={{ background: orbs[0], top: -10, left: -10 }}
+      />
+      <span
+        className="ds-space-preview__orb"
+        style={{ background: orbs[1], bottom: -14, right: -10 }}
+      />
+      <span
+        className="ds-space-preview__orb ds-space-preview__orb--small"
+        style={{ background: orbs[2], top: '35%', left: '55%' }}
+      />
+      {[
+        { x: 18, y: 22, d: 0 },
+        { x: 70, y: 16, d: 0.6 },
+        { x: 35, y: 60, d: 1.2 },
+        { x: 85, y: 50, d: 1.8 },
+        { x: 50, y: 38, d: 0.3 },
+      ].map((s, i) => (
+        <span
+          key={i}
+          className="ds-space-preview__star"
+          style={{ left: `${s.x}%`, top: `${s.y}%`, animationDelay: `${s.d}s` }}
+        />
+      ))}
     </div>
   );
 }

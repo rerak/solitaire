@@ -89,7 +89,7 @@ export function BreakoutGame({ onEndGame }: Props) {
     if (!c) return;
     const rect = c.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * FIELD_W;
-    inputRef.current.paddleX = x;
+    inputRef.current.paddleX = Math.max(0, Math.min(FIELD_W, x));
   }
 
   function handleCanvasClick() {
@@ -101,7 +101,7 @@ export function BreakoutGame({ onEndGame }: Props) {
     if (!c || e.touches.length === 0) return;
     const rect = c.getBoundingClientRect();
     const x = ((e.touches[0].clientX - rect.left) / rect.width) * FIELD_W;
-    inputRef.current.paddleX = x;
+    inputRef.current.paddleX = Math.max(0, Math.min(FIELD_W, x));
   }
 
   // ====== 게임 루프 ======
@@ -115,9 +115,16 @@ export function BreakoutGame({ onEndGame }: Props) {
       const s = stateRef.current;
       const now = performance.now();
 
-      // 키 기반 패들 이동 — 마우스가 있으면 마우스 우선이지만, 단순화 위해 합산.
-      if (keyHeldRef.current.left) inputRef.current.paddleX -= 480 * dt;
-      if (keyHeldRef.current.right) inputRef.current.paddleX += 480 * dt;
+      // 키 기반 패들 이동. paddleX 자체를 [0, FIELD_W] 로 즉시 clamp 해서
+      // 벽에 박은 채로 키를 계속 누르고 있어도 값이 무한 누적되지 않도록.
+      // 이렇게 안 하면 다시 방향 바꿀 때 한참 후에야 패들이 움직임.
+      if (keyHeldRef.current.left || keyHeldRef.current.right) {
+        const dx = (keyHeldRef.current.right ? 1 : 0) - (keyHeldRef.current.left ? 1 : 0);
+        inputRef.current.paddleX = Math.max(
+          0,
+          Math.min(FIELD_W, inputRef.current.paddleX + dx * 540 * dt),
+        );
+      }
 
       // 일시정지 요청
       if (inputRef.current.pauseRequested) {
@@ -269,13 +276,128 @@ export function BreakoutGame({ onEndGame }: Props) {
           )}
         </div>
 
-        <p className="ds-caption mt-4">
-          마우스 또는 ←→ 키로 패들 조작. <strong>스페이스</strong> 키 / 클릭으로 공 발사 + 다음 스테이지.
-          <strong> P</strong> 키로 일시정지. 떨어지는 색 캡슐을 패들로 받으면 효과 발동 — 초록=확장 / 주황=축소 위험 /
-          분홍=목숨 / 보라=멀티볼 / 노랑=가속 / 파랑=레이저(자동발사).
-        </p>
+        <ShortcutsPanel />
+        <ItemsLegend />
       </div>
     </div>
+  );
+}
+
+// ====== 컨트롤 / 아이템 안내 ======
+
+function KeyCap({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
+  return (
+    <span
+      className="ds-keycap"
+      style={{
+        minWidth: wide ? 64 : 32,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+function ShortcutsPanel() {
+  return (
+    <section
+      className="mt-5 p-4"
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: '1px solid var(--color-hairline)',
+      }}
+    >
+      <div className="ds-eyebrow mb-3">조작</div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <ShortcutRow label="좌우 이동 (마우스로도 가능)">
+          <KeyCap>←</KeyCap>
+          <KeyCap>→</KeyCap>
+          <span className="ds-caption" style={{ marginLeft: 4 }}>
+            또는
+          </span>
+          <KeyCap>A</KeyCap>
+          <KeyCap>D</KeyCap>
+        </ShortcutRow>
+        <ShortcutRow label="공 발사 · 다음 스테이지">
+          <KeyCap wide>Space</KeyCap>
+          <span className="ds-caption" style={{ marginLeft: 4 }}>
+            또는
+          </span>
+          <KeyCap wide>Click</KeyCap>
+        </ShortcutRow>
+        <ShortcutRow label="일시정지">
+          <KeyCap>P</KeyCap>
+        </ShortcutRow>
+        <ShortcutRow label="레이저 (자동 발사)">
+          <span className="ds-caption">아이템 받으면 자동</span>
+        </ShortcutRow>
+      </div>
+    </section>
+  );
+}
+
+function ShortcutRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center gap-1.5">{children}</div>
+      <span className="ds-caption" style={{ marginLeft: 4 }}>
+        {label}
+      </span>
+    </div>
+  );
+}
+
+function ItemsLegend() {
+  const items: { color: string; glyph: string; name: string; note: string }[] = [
+    { color: '#22c55e', glyph: '↔', name: '확장', note: '패들 +50% 15초' },
+    { color: '#f97316', glyph: '><', name: '축소', note: '패들 -30% 10초 (위험)' },
+    { color: '#ec4899', glyph: '♥', name: '+1 목숨', note: '즉시' },
+    { color: '#a855f7', glyph: '✦', name: '멀티볼', note: '공 2개 추가' },
+    { color: '#facc15', glyph: '⚡', name: '가속', note: '공 속도 ×1.5 8초' },
+    { color: '#2997ff', glyph: '↑', name: '레이저', note: '10초 자동 발사' },
+  ];
+  return (
+    <section
+      className="mt-3 p-4"
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: '1px solid var(--color-hairline)',
+      }}
+    >
+      <div className="ds-eyebrow mb-3">아이템 (벽돌 깰 때 떨어짐)</div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((it) => (
+          <div key={it.name} className="flex items-center gap-3">
+            <span
+              aria-hidden
+              style={{
+                width: 28,
+                height: 28,
+                background: it.color,
+                color: '#0a0a0e',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: 'var(--font-display)',
+                fontWeight: 700,
+                fontSize: 14,
+                borderRadius: 4,
+                boxShadow: `0 0 12px ${it.color}66`,
+                flexShrink: 0,
+              }}
+            >
+              {it.glyph}
+            </span>
+            <div className="flex flex-col leading-tight">
+              <span style={{ fontWeight: 600, fontSize: 14 }}>{it.name}</span>
+              <span className="ds-caption" style={{ fontSize: 12 }}>
+                {it.note}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
