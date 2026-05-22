@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { completeTetrisGame } from './api';
 import type { GameCompleteResponse } from '../../shared/api/games';
 import { Button } from '../../shared/components/Button';
@@ -48,6 +49,7 @@ export function TetrisGame({ onEndGame }: Props) {
   const stateRef = useRef(state);
   stateRef.current = state;
 
+  const queryClient = useQueryClient();
   // 한 판당 시작 시간 — 게임오버 시 elapsed 초 계산용
   const startedAtRef = useRef<number>(Date.now());
   // 같은 게임을 두 번 보고하지 않도록 가드
@@ -137,11 +139,15 @@ export function TetrisGame({ onEndGame }: Props) {
       .then((resp: GameCompleteResponse) => {
         const best = resp.stats.tetris.best_score;
         setSavedInfo({ best: best !== null && state.score >= best });
+        // 통계 페이지가 즉시 최신 값을 반영하도록 cache 갱신 + 무효화.
+        queryClient.setQueryData(['stats'], resp.stats);
+        queryClient.invalidateQueries({ queryKey: ['stats'] });
+        queryClient.invalidateQueries({ queryKey: ['achievements'] });
       })
       .catch((err) => {
         setReportError(err?.message ?? '결과 저장에 실패했습니다.');
       });
-  }, [state.isGameOver, state.score, state.lines, state.level]);
+  }, [state.isGameOver, state.score, state.lines, state.level, queryClient]);
 
   const display = useMemo(() => composeDisplay(state), [state]);
 

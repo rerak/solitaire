@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { CardDesign } from '../cardDesigns';
 import type { GameState, PileId } from '../types';
 import {
@@ -88,6 +89,7 @@ function formatDuration(seconds: number): string {
 }
 
 export function GameBoard({ design, startOpts, onEndGame }: Props) {
+  const queryClient = useQueryClient();
   const [state, setState] = useState<GameState>(() =>
     newGame({
       difficulty: startOpts.difficulty,
@@ -238,9 +240,16 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
       is_daily: state.isDaily,
       daily_date: state.isDaily ? startOpts.dailyDate : undefined,
     })
-      .then((resp) => setWinResp(resp))
+      .then((resp) => {
+        setWinResp(resp);
+        // 응답에 새 stats 가 들어있으니 query cache 를 직접 갱신 + 무효화.
+        // 이렇게 하면 사용자가 통계 탭으로 가도 즉시 최신 값이 보임.
+        queryClient.setQueryData(['stats'], resp.stats);
+        queryClient.invalidateQueries({ queryKey: ['stats'] });
+        queryClient.invalidateQueries({ queryKey: ['achievements'] });
+      })
       .catch((err) => setReportError(err?.message ?? '결과 저장에 실패했습니다.'));
-  }, [won, reported, state, startOpts.dailyDate]);
+  }, [won, reported, state, startOpts.dailyDate, queryClient]);
 
   function push(next: GameState) {
     setHistory((h) => h.concat(state));
