@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from ...games.breakout.stats import BreakoutStats
+from ...games.freecell.stats import FreeCellStats
 from ...games.solitaire.stats import UserStats
 from ...games.tetris.stats import TetrisStats
 from ...games.yutnori.stats import YutnoriStats
@@ -13,6 +14,7 @@ def to_achievement_stats(
     tetris: TetrisStats,
     yutnori: YutnoriStats,
     breakout: BreakoutStats,
+    freecell: FreeCellStats,
     won_difficulties: set[str],
 ) -> AchievementStats:
     return AchievementStats(
@@ -40,4 +42,9 @@ def to_achievement_stats(
         breakout_best_score=breakout.best_score,
         breakout_total_bricks=breakout.total_bricks,
         breakout_total_items=breakout.total_items,
+        # freecell
+        freecell_total_games=freecell.total_games,
+        freecell_total_wins=freecell.total_wins,
+        freecell_fastest_win_seconds=freecell.fastest_win_seconds,
+        freecell_best_moves=freecell.best_moves,
     )

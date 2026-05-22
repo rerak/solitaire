@@ -12,7 +12,7 @@ import { PageHeader } from './PageHeader';
  * 게임 안에서 group 별 sub-heading 으로 정리해 보여준다.
  */
 
-type GameKey = 'solitaire' | 'tetris' | 'breakout' | 'yutnori' | 'other';
+type GameKey = 'solitaire' | 'freecell' | 'tetris' | 'breakout' | 'yutnori' | 'other';
 
 const GROUP_TO_GAME: Record<string, GameKey> = {
   wins: 'solitaire',
@@ -20,6 +20,7 @@ const GROUP_TO_GAME: Record<string, GameKey> = {
   speed: 'solitaire',
   difficulty: 'solitaire',
   daily: 'solitaire',
+  freecell: 'freecell',
   tetris: 'tetris',
   breakout: 'breakout',
   yutnori: 'yutnori',
@@ -28,13 +29,21 @@ const GROUP_TO_GAME: Record<string, GameKey> = {
 
 const GAME_LABEL: Record<GameKey, string> = {
   solitaire: '솔리테어',
+  freecell: 'FreeCell',
   tetris: '테트리스',
   breakout: '벽돌깨기',
   yutnori: '윷놀이',
   other: '기타',
 };
 
-const GAME_ORDER: GameKey[] = ['solitaire', 'tetris', 'breakout', 'yutnori', 'other'];
+const GAME_ORDER: GameKey[] = [
+  'solitaire',
+  'freecell',
+  'tetris',
+  'breakout',
+  'yutnori',
+  'other',
+];
 
 const SUBGROUP_LABEL: Record<string, string> = {
   wins: '누적 승수',
@@ -42,6 +51,7 @@ const SUBGROUP_LABEL: Record<string, string> = {
   speed: '스피드',
   difficulty: '난이도',
   daily: '일일 챌린지',
+  freecell: '클리어 기록',
   tetris: '점수와 라인',
   breakout: '점수와 아이템',
   yutnori: '대전 기록',
@@ -54,6 +64,7 @@ const SUBGROUP_ORDER: Record<string, number> = {
   speed: 2,
   difficulty: 3,
   daily: 4,
+  freecell: 0,
   tetris: 0,
   breakout: 0,
   yutnori: 0,

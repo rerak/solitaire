@@ -156,8 +156,9 @@ def complete_game(
     tet = tetris_stats.compute_tetris_stats(db, user.id)
     yut = yutnori_stats.compute_yutnori_stats(db, user.id)
     brk = breakout_stats.compute_breakout_stats(db, user.id)
+    fcl = freecell_stats.compute_freecell_stats(db, user.id)
     won_diffs = solitaire_stats.compute_won_difficulties(db, user.id)
-    ach_stats = to_achievement_stats(sol, tet, yut, brk, won_diffs)
+    ach_stats = to_achievement_stats(sol, tet, yut, brk, fcl, won_diffs)
     newly = achievement_svc.evaluate_and_unlock(db, user.id, ach_stats)
 
     db.commit()

@@ -45,6 +45,12 @@ class AchievementStats:
     breakout_total_bricks: int
     breakout_total_items: int
 
+    # --- FreeCell ---
+    freecell_total_games: int
+    freecell_total_wins: int
+    freecell_fastest_win_seconds: int | None
+    freecell_best_moves: int | None
+
 
 @dataclass(frozen=True)
 class Achievement:
@@ -259,6 +265,40 @@ ACHIEVEMENTS: Final[list[Achievement]] = [
         check=lambda s: s.breakout_total_items >= 50,
         group="breakout",
         sort_order=73,
+    ),
+    # --- FreeCell ---
+    Achievement(
+        code="freecell_first_win",
+        name="첫 프리셀 클리어",
+        description="FreeCell 한 판을 성공적으로 끝까지 풀기.",
+        check=lambda s: s.freecell_total_wins >= 1,
+        group="freecell",
+        sort_order=80,
+    ),
+    Achievement(
+        code="freecell_win_10",
+        name="10승 - 자유의 달인",
+        description="FreeCell 누적 10승.",
+        check=lambda s: s.freecell_total_wins >= 10,
+        group="freecell",
+        sort_order=81,
+    ),
+    Achievement(
+        code="freecell_speedrun",
+        name="번개 같은 손",
+        description="FreeCell 을 3분 이내에 클리어.",
+        check=lambda s: s.freecell_fastest_win_seconds is not None
+        and s.freecell_fastest_win_seconds <= 180,
+        group="freecell",
+        sort_order=82,
+    ),
+    Achievement(
+        code="freecell_efficient",
+        name="효율의 미학",
+        description="100수 이내로 FreeCell 클리어.",
+        check=lambda s: s.freecell_best_moves is not None and s.freecell_best_moves <= 100,
+        group="freecell",
+        sort_order=83,
     ),
 ]
 
