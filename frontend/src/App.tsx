@@ -61,7 +61,7 @@ function loadCustomBack(): CustomCardBack {
 }
 
 function AppContent() {
-  const { user, loading } = useAuth();
+  const { user, loading, isGuest } = useAuth();
   const [view, setView] = useState<View>('lobby');
   const [game, setGame] = useState<GameView>(null);
   const [themeId, setThemeId] = useState<string>(() => {
@@ -90,8 +90,14 @@ function AppContent() {
 
   // 로그인 후 진행 중이던 윷놀이 방이 있으면 자동 재입장.
   // 방이 이미 사라졌으면 (서버 재시작 / 완주) localStorage 도 정리.
+  // 게스트는 윷놀이 멀티가 막혀있으니 자동 재입장 시도도 건너뜀 — 이전 세션의
+  // 흔적이 남아있으면 그냥 정리만 한다.
   useEffect(() => {
     if (!user) return;
+    if (isGuest) {
+      clearActiveYutnoriRoom();
+      return;
+    }
     const saved = loadActiveYutnoriRoom();
     if (!saved) return;
     let cancelled = false;
@@ -112,7 +118,7 @@ function AppContent() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, isGuest]);
 
   if (loading) {
     return (

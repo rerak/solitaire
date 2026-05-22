@@ -117,11 +117,14 @@ export function guestMockResponse(path: string, method: string): unknown | null 
       accessory: 'none',
     };
   }
-  // 일일 챌린지 — 응답 안 함 (UI 가 fallback 처리)
-  if (path.startsWith('/api/solitaire/daily')) {
+  // 일일 챌린지 — 게스트는 시도 가능하지만 저장 안 됨. 결정적 seed 한 개.
+  if (path === '/api/daily') {
+    const today = new Date().toISOString().slice(0, 10);
+    // 날짜 문자열을 결정적 seed 로 — 같은 날엔 같은 보드.
+    const seed = Array.from(today).reduce((a, c) => a * 31 + c.charCodeAt(0), 7);
     return {
-      date: new Date().toISOString().slice(0, 10),
-      seed: 0,
+      date: today,
+      seed: Math.abs(seed) % 1_000_000,
       difficulty: 'normal',
       attempted: false,
       won: false,
