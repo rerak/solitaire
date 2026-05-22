@@ -1,0 +1,384 @@
+/**
+ * 벽돌깨기 게임 로직 — 물리/충돌/아이템 효과.
+ *
+ * 순수 함수 위주 + 상태 mutate 는 step() 내부에서만. 컴포넌트는 step 호출 결과만 반영.
+ */
+import { buildBricksForLevel } from './levels';
+import {
+  BALL_BASE_SPEED,
+  BALL_R,
+  BRICK_H,
+  BRICK_W,
+  FIELD_H,
+  FIELD_W,
+  ITEM_DROP_CHANCE,
+  ITEM_FALL_SPEED,
+  ITEM_H,
+  ITEM_TYPES,
+  ITEM_W,
+  MAX_LEVEL,
+  PADDLE_BASE_W,
+  PADDLE_H,
+  PADDLE_Y,
+  STARTING_LIVES,
+  type Ball,
+  type Brick,
+  type GameState,
+  type Item,
+  type ItemType,
+  type Paddle,
+} from './types';
+
+export function createGame(level = 1): GameState {
+  const paddle: Paddle = { x: FIELD_W / 2, w: PADDLE_BASE_W };
+  const balls: Ball[] = [makeStuckBall(paddle)];
+  return {
+    level,
+    score: 0,
+    lives: STARTING_LIVES,
+    bricksBroken: 0,
+    itemsCollected: 0,
+    paddle,
+    balls,
+    bricks: buildBricksForLevel(level),
+    items: [],
+    lasers: [],
+    effects: { paddleSize: null, ballSpeed: null, laser: null },
+    running: true,
+    paused: false,
+    phase: 'playing',
+    combo: 0,
+  };
+}
+
+function makeStuckBall(paddle: Paddle): Ball {
+  return {
+    x: paddle.x,
+    y: PADDLE_Y - BALL_R,
+    vx: 0,
+    vy: 0,
+    stuck: true,
+  };
+}
+
+/** 패들에 붙어있는 공을 위쪽으로 발사. */
+export function launchStuckBalls(state: GameState, levelSpeedScale = 1): void {
+  const speed = BALL_BASE_SPEED * levelSpeedScale * effectMultiplier(state.effects.ballSpeed);
+  for (const b of state.balls) {
+    if (!b.stuck) continue;
+    // 살짝 비스듬히 위로
+    const angle = (-Math.PI / 2) + (Math.random() - 0.5) * 0.6;
+    b.vx = Math.cos(angle) * speed;
+    b.vy = Math.sin(angle) * speed;
+    b.stuck = false;
+  }
+}
+
+function effectMultiplier(eff: { multiplier: number; expires: number } | null): number {
+  if (!eff) return 1;
+  return eff.multiplier;
+}
+
+/** 시간 만료된 효과를 정리. paddle 사이즈는 base 로 복귀. */
+export function expireEffects(state: GameState, now: number): void {
+  if (state.effects.paddleSize && state.effects.paddleSize.expires <= now) {
+    state.effects.paddleSize = null;
+    state.paddle.w = PADDLE_BASE_W;
+  }
+  if (state.effects.ballSpeed && state.effects.ballSpeed.expires <= now) {
+    state.effects.ballSpeed = null;
+  }
+  if (state.effects.laser && state.effects.laser.expires <= now) {
+    state.effects.laser = null;
+  }
+}
+
+/**
+ * 한 프레임 진행. dt 는 초 단위.
+ *
+ * @param input.paddleX 마우스/키보드로 목표하는 패들 중심 x. clamp 는 내부에서.
+ */
+export function step(
+  state: GameState,
+  dt: number,
+  input: { paddleX: number },
+  now: number,
+): void {
+  if (state.paused || state.phase !== 'playing') return;
+
+  expireEffects(state, now);
+
+  // 패들 위치 — 즉시 따라감 (가속도 모델 없이). 화면 밖 clamp.
+  state.paddle.x = clamp(input.paddleX, state.paddle.w / 2, FIELD_W - state.paddle.w / 2);
+
+  // 패들에 붙은 공은 패들 따라감.
+  for (const b of state.balls) {
+    if (b.stuck) {
+      b.x = state.paddle.x;
+      b.y = PADDLE_Y - BALL_R - 1;
+    }
+  }
+
+  // 공 이동 + 충돌
+  for (const b of state.balls) {
+    if (b.stuck) continue;
+    moveBall(state, b, dt);
+  }
+  // 잃은 공 제거
+  state.balls = state.balls.filter((b) => b.y - BALL_R < FIELD_H);
+
+  // 공이 모두 사라졌으면 라이프 차감, 새 공 부여
+  if (state.balls.length === 0) {
+    state.lives -= 1;
+    state.combo = 0;
+    if (state.lives <= 0) {
+      state.phase = 'lost';
+      return;
+    }
+    state.balls.push(makeStuckBall(state.paddle));
+    state.paddle.w = PADDLE_BASE_W;
+    state.effects.paddleSize = null;
+  }
+
+  // 아이템 낙하 + 패들 캐치
+  state.items = state.items.filter((it) => {
+    it.y += ITEM_FALL_SPEED * dt;
+    if (it.y > FIELD_H) return false; // 놓침
+    if (paddleCatches(it, state.paddle)) {
+      applyItem(state, it.type, now);
+      state.itemsCollected += 1;
+      return false;
+    }
+    return true;
+  });
+
+  // 레이저 이동 + 벽돌 충돌
+  state.lasers = state.lasers.filter((l) => {
+    l.y -= 700 * dt;
+    if (l.y < 0) return false;
+    for (const br of state.bricks) {
+      if (l.x >= br.x && l.x <= br.x + BRICK_W && l.y >= br.y && l.y <= br.y + BRICK_H) {
+        damageBrick(state, br, now);
+        return false; // 레이저 소멸
+      }
+    }
+    return true;
+  });
+
+  // 죽은 벽돌 제거
+  state.bricks = state.bricks.filter((b) => b.hp > 0);
+
+  // 클리어 판정
+  if (state.bricks.length === 0) {
+    if (state.level >= MAX_LEVEL) {
+      state.phase = 'won';
+    } else {
+      state.phase = 'next';
+    }
+  }
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function moveBall(state: GameState, b: Ball, dt: number): void {
+  const speedMul = effectMultiplier(state.effects.ballSpeed);
+  // 효과 배율은 현재 vx,vy 의 크기에 곱한 후 정규화 — 매 프레임 다시 곱해지지 않도록
+  // base 속도를 가정하고 length 만 조정.
+  const len = Math.hypot(b.vx, b.vy);
+  if (len > 0) {
+    const target = BALL_BASE_SPEED * speedMul;
+    if (Math.abs(len - target) > 1) {
+      const k = target / len;
+      b.vx *= k;
+      b.vy *= k;
+    }
+  }
+
+  b.x += b.vx * dt;
+  b.y += b.vy * dt;
+
+  // 벽 충돌
+  if (b.x < BALL_R) {
+    b.x = BALL_R;
+    b.vx = Math.abs(b.vx);
+  } else if (b.x > FIELD_W - BALL_R) {
+    b.x = FIELD_W - BALL_R;
+    b.vx = -Math.abs(b.vx);
+  }
+  if (b.y < BALL_R) {
+    b.y = BALL_R;
+    b.vy = Math.abs(b.vy);
+  }
+
+  // 패들 충돌 — 위쪽으로 튕김. 패들 가로 위치에 따라 vx 보정 (각도 변화).
+  if (
+    b.vy > 0 &&
+    b.y + BALL_R >= PADDLE_Y &&
+    b.y - BALL_R <= PADDLE_Y + PADDLE_H &&
+    b.x >= state.paddle.x - state.paddle.w / 2 - BALL_R &&
+    b.x <= state.paddle.x + state.paddle.w / 2 + BALL_R
+  ) {
+    b.y = PADDLE_Y - BALL_R;
+    const rel = (b.x - state.paddle.x) / (state.paddle.w / 2); // -1..1
+    const speed = Math.hypot(b.vx, b.vy);
+    // 패들의 어느 부분에 맞았느냐로 새 각도 결정. 중앙 60도, 양 끝 75도 까지.
+    const angle = (-Math.PI / 2) + clamp(rel, -1, 1) * (Math.PI / 3);
+    b.vx = Math.cos(angle) * speed;
+    b.vy = Math.sin(angle) * speed;
+    state.combo = 0;
+  }
+
+  // 벽돌 충돌 — 가장 가까운 벽돌 한 개만 처리 (한 프레임에 여러 충돌 방지).
+  let hit: { brick: Brick; nx: number; ny: number } | null = null;
+  for (const br of state.bricks) {
+    if (br.hp <= 0) continue;
+    const cx = clamp(b.x, br.x, br.x + BRICK_W);
+    const cy = clamp(b.y, br.y, br.y + BRICK_H);
+    const dx = b.x - cx;
+    const dy = b.y - cy;
+    if (dx * dx + dy * dy < BALL_R * BALL_R) {
+      hit = { brick: br, nx: dx, ny: dy };
+      break;
+    }
+  }
+  if (hit) {
+    const { brick, nx, ny } = hit;
+    // 충돌면 결정 — x 변위가 더 크면 좌/우, 아니면 상/하.
+    if (Math.abs(nx) > Math.abs(ny)) b.vx = -b.vx;
+    else b.vy = -b.vy;
+    damageBrick(state, brick, performance.now());
+  }
+}
+
+function paddleCatches(it: Item, paddle: Paddle): boolean {
+  const left = paddle.x - paddle.w / 2;
+  const right = paddle.x + paddle.w / 2;
+  const itemRight = it.x + ITEM_W;
+  const itemBottom = it.y + ITEM_H;
+  return (
+    itemBottom >= PADDLE_Y &&
+    it.y <= PADDLE_Y + PADDLE_H &&
+    itemRight >= left &&
+    it.x <= right
+  );
+}
+
+function damageBrick(state: GameState, br: Brick, now: number): void {
+  br.hp -= 1;
+  if (br.hp <= 0) {
+    state.bricksBroken += 1;
+    state.combo += 1;
+    const comboBonus = Math.max(0, state.combo - 1) * 5;
+    state.score += br.score + comboBonus;
+    // 아이템 드롭
+    if (Math.random() < ITEM_DROP_CHANCE) {
+      const type = ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)];
+      state.items.push({
+        type,
+        x: br.x + BRICK_W / 2 - ITEM_W / 2,
+        y: br.y + BRICK_H / 2,
+      });
+    }
+  }
+  // ignore now param — 자리표시
+  void now;
+}
+
+export function applyItem(state: GameState, type: ItemType, now: number): void {
+  switch (type) {
+    case 'grow':
+      state.effects.paddleSize = { multiplier: 1.5, expires: now + 15_000 };
+      state.paddle.w = PADDLE_BASE_W * 1.5;
+      break;
+    case 'shrink':
+      state.effects.paddleSize = { multiplier: 0.7, expires: now + 10_000 };
+      state.paddle.w = PADDLE_BASE_W * 0.7;
+      break;
+    case 'life':
+      state.lives += 1;
+      break;
+    case 'multi': {
+      // 활성 공(stuck 아닌) 들 중 첫 번째를 기준으로 추가 공 2개 — 작은 각도 변경.
+      const src = state.balls.find((b) => !b.stuck);
+      if (!src) break;
+      const speed = Math.hypot(src.vx, src.vy);
+      const base = Math.atan2(src.vy, src.vx);
+      for (const da of [-0.35, 0.35]) {
+        const a = base + da;
+        state.balls.push({
+          x: src.x,
+          y: src.y,
+          vx: Math.cos(a) * speed,
+          vy: Math.sin(a) * speed,
+          stuck: false,
+        });
+      }
+      break;
+    }
+    case 'fast':
+      state.effects.ballSpeed = { multiplier: 1.5, expires: now + 8_000 };
+      break;
+    case 'laser':
+      state.effects.laser = { expires: now + 10_000, lastShot: 0 };
+      break;
+  }
+}
+
+/** 레이저 활성 중일 때 일정 간격으로 발사 — 호출 측이 user input 이나 매 tick 에 호출. */
+export function maybeShootLaser(state: GameState, now: number): void {
+  const laser = state.effects.laser;
+  if (!laser) return;
+  if (now - laser.lastShot < 280) return; // 발사 간격 (ms)
+  laser.lastShot = now;
+  const offset = state.paddle.w * 0.35;
+  state.lasers.push({ x: state.paddle.x - offset, y: PADDLE_Y });
+  state.lasers.push({ x: state.paddle.x + offset, y: PADDLE_Y });
+}
+
+export function advanceLevel(state: GameState): GameState {
+  if (state.phase !== 'next') return state;
+  return {
+    ...createGame(state.level + 1),
+    // 누적값 보존
+    score: state.score,
+    lives: state.lives,
+    bricksBroken: state.bricksBroken,
+    itemsCollected: state.itemsCollected,
+  };
+}
+
+/** 현재 효과의 남은 시간(초) — HUD 표시용. */
+export function effectsSummary(
+  effects: GameState['effects'],
+  now: number,
+): { label: string; secondsLeft: number; color: string }[] {
+  const out: { label: string; secondsLeft: number; color: string }[] = [];
+  if (effects.paddleSize) {
+    const left = Math.max(0, Math.ceil((effects.paddleSize.expires - now) / 1000));
+    out.push({
+      label: effects.paddleSize.multiplier > 1 ? '확장' : '축소',
+      secondsLeft: left,
+      color: effects.paddleSize.multiplier > 1 ? '#22c55e' : '#f97316',
+    });
+  }
+  if (effects.ballSpeed) {
+    out.push({
+      label: '가속',
+      secondsLeft: Math.max(0, Math.ceil((effects.ballSpeed.expires - now) / 1000)),
+      color: '#facc15',
+    });
+  }
+  if (effects.laser) {
+    out.push({
+      label: '레이저',
+      secondsLeft: Math.max(0, Math.ceil((effects.laser.expires - now) / 1000)),
+      color: '#2997ff',
+    });
+  }
+  return out;
+}
+
+// 호환성을 위해 남겨둔 helper 였으나 현재 사용처가 없어 제거.
+// 필요 시 effects 객체의 .expires > now 직접 비교.

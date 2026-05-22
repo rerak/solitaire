@@ -1,0 +1,137 @@
+/**
+ * 벽돌깨기 — 도메인 타입.
+ *
+ * 좌표계: 800x600 논리 픽셀. 캔버스가 디바이스 픽셀에 맞춰 스케일 적용.
+ */
+
+export const FIELD_W = 800;
+export const FIELD_H = 600;
+
+export const PADDLE_Y = FIELD_H - 40;
+export const PADDLE_BASE_W = 110;
+export const PADDLE_H = 14;
+
+export const BALL_R = 8;
+export const BALL_BASE_SPEED = 360; // px/sec, level 1 기준
+
+export const ITEM_W = 24;
+export const ITEM_H = 24;
+export const ITEM_FALL_SPEED = 110;
+export const ITEM_DROP_CHANCE = 0.18; // 벽돌 깰 때 아이템 드롭 확률
+
+export const BRICK_W = 64;
+export const BRICK_H = 22;
+export const BRICK_GAP = 4;
+export const BRICK_TOP = 60;
+
+export type ItemType =
+  | 'grow' // 패들 길이 +50%, 15초
+  | 'shrink' // 패들 길이 -30%, 10초 (위험 아이템)
+  | 'life' // 즉시 목숨 +1
+  | 'multi' // 공 2개 추가
+  | 'fast' // 공 속도 1.5배, 8초
+  | 'laser'; // 패들에서 발사, 10초
+
+export const ITEM_LABEL: Record<ItemType, string> = {
+  grow: '확장',
+  shrink: '축소',
+  life: '+1',
+  multi: '멀티',
+  fast: '가속',
+  laser: '레이저',
+};
+
+export const ITEM_COLOR: Record<ItemType, string> = {
+  grow: '#22c55e',
+  shrink: '#f97316', // 위험 — 주황
+  life: '#ec4899',
+  multi: '#a855f7',
+  fast: '#facc15',
+  laser: '#2997ff',
+};
+
+export const ITEM_GLYPH: Record<ItemType, string> = {
+  grow: '↔',
+  shrink: '><',
+  life: '♥',
+  multi: '✦',
+  fast: '⚡',
+  laser: '↑',
+};
+
+/** 모든 아이템에 동일 확률 — 위험 아이템도 포함. */
+export const ITEM_TYPES: ItemType[] = ['grow', 'shrink', 'life', 'multi', 'fast', 'laser'];
+
+export type Ball = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** true 면 패들에 붙어 launch 대기 중. */
+  stuck: boolean;
+};
+
+export type Paddle = {
+  /** 패들 중심 x. */
+  x: number;
+  /** 현재 너비 (확장/축소 효과로 변동). */
+  w: number;
+};
+
+export type Brick = {
+  /** 좌상단 x */
+  x: number;
+  /** 좌상단 y */
+  y: number;
+  /** 남은 체력 (1이면 한 방, 2면 두 방). */
+  hp: number;
+  /** 최대 체력 — 시각적 강도 표현용. */
+  maxHp: number;
+  color: string;
+  /** 점수 (깼을 때 추가). 보통 maxHp * 10. */
+  score: number;
+};
+
+export type Item = {
+  type: ItemType;
+  x: number;
+  y: number;
+};
+
+export type Laser = {
+  x: number;
+  y: number;
+};
+
+export type ActiveEffects = {
+  /** 패들 사이즈 효과 — 끝나면 base 크기로 복귀. expires: epoch ms. */
+  paddleSize: { multiplier: number; expires: number } | null;
+  /** 공 속도 배율 효과. */
+  ballSpeed: { multiplier: number; expires: number } | null;
+  /** 레이저 활성. expires 까지 발사 가능. */
+  laser: { expires: number; lastShot: number } | null;
+};
+
+export type GameState = {
+  level: number; // 1-based, 현재 스테이지
+  score: number;
+  lives: number;
+  bricksBroken: number;
+  itemsCollected: number;
+  paddle: Paddle;
+  balls: Ball[];
+  bricks: Brick[];
+  items: Item[];
+  lasers: Laser[];
+  effects: ActiveEffects;
+  /** true 면 게임 진행, false 면 일시정지/대기. */
+  running: boolean;
+  paused: boolean;
+  /** 'playing' | 'won' | 'lost' | 'next' (스테이지 클리어 대기) */
+  phase: 'playing' | 'won' | 'lost' | 'next';
+  /** 콤보(연속 벽돌 깨기) — 패들 부딪힐 때마다 리셋. 점수 보너스용. */
+  combo: number;
+};
+
+export const MAX_LEVEL = 3;
+export const STARTING_LIVES = 3;

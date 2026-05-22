@@ -1,0 +1,489 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button } from '../../shared/components/Button';
+import { Eyebrow } from '../../shared/components/Badge';
+import { PageHeader } from '../../shared/components/PageHeader';
+import { completeBreakoutGame } from './api';
+import {
+  advanceLevel,
+  createGame,
+  effectsSummary,
+  launchStuckBalls,
+  maybeShootLaser,
+  step,
+} from './logic';
+import {
+  BALL_R,
+  BRICK_H,
+  BRICK_W,
+  FIELD_H,
+  FIELD_W,
+  ITEM_COLOR,
+  ITEM_GLYPH,
+  ITEM_H,
+  ITEM_LABEL,
+  ITEM_W,
+  PADDLE_H,
+  PADDLE_Y,
+  type GameState,
+  type ItemType,
+} from './types';
+
+type Props = {
+  onEndGame: () => void;
+};
+
+export function BreakoutGame({ onEndGame }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stateRef = useRef<GameState>(createGame(1));
+  const inputRef = useRef<{ paddleX: number; launchRequested: boolean; pauseRequested: boolean }>({
+    paddleX: FIELD_W / 2,
+    launchRequested: false,
+    pauseRequested: false,
+  });
+  const startedAtRef = useRef<number>(Date.now());
+  const reportedRef = useRef<boolean>(false);
+  const queryClient = useQueryClient();
+
+  // React 가 다시 그리도록 트리거하는 가벼운 tick. 캔버스는 ref 로 그리고
+  // HUD 만 60Hz 갱신.
+  const [hudTick, setHudTick] = useState(0);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [bestInfo, setBestInfo] = useState<{ best: boolean } | null>(null);
+
+  // ====== 입력 ======
+  // 마우스: canvas 위치 추적. 키보드: 좌우 키, 스페이스 (launch/pause).
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.repeat) return;
+      const k = e.key.toLowerCase();
+      if (k === ' ' || k === 'enter') {
+        e.preventDefault();
+        inputRef.current.launchRequested = true;
+      } else if (k === 'p') {
+        e.preventDefault();
+        inputRef.current.pauseRequested = true;
+      } else if (k === 'arrowleft' || k === 'a') {
+        keyHeldRef.current.left = true;
+      } else if (k === 'arrowright' || k === 'd') {
+        keyHeldRef.current.right = true;
+      }
+    }
+    function onKeyUp(e: KeyboardEvent) {
+      const k = e.key.toLowerCase();
+      if (k === 'arrowleft' || k === 'a') keyHeldRef.current.left = false;
+      if (k === 'arrowright' || k === 'd') keyHeldRef.current.right = false;
+    }
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
+
+  const keyHeldRef = useRef({ left: false, right: false });
+
+  function handleCanvasMouseMove(e: React.MouseEvent<HTMLCanvasElement>) {
+    const c = canvasRef.current;
+    if (!c) return;
+    const rect = c.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * FIELD_W;
+    inputRef.current.paddleX = x;
+  }
+
+  function handleCanvasClick() {
+    inputRef.current.launchRequested = true;
+  }
+
+  function handleCanvasTouchMove(e: React.TouchEvent<HTMLCanvasElement>) {
+    const c = canvasRef.current;
+    if (!c || e.touches.length === 0) return;
+    const rect = c.getBoundingClientRect();
+    const x = ((e.touches[0].clientX - rect.left) / rect.width) * FIELD_W;
+    inputRef.current.paddleX = x;
+  }
+
+  // ====== 게임 루프 ======
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+
+    function loop(t: number) {
+      const dt = Math.min(0.05, (t - last) / 1000); // 50ms 클램프 (탭 비활성 후 점프 방지)
+      last = t;
+      const s = stateRef.current;
+      const now = performance.now();
+
+      // 키 기반 패들 이동 — 마우스가 있으면 마우스 우선이지만, 단순화 위해 합산.
+      if (keyHeldRef.current.left) inputRef.current.paddleX -= 480 * dt;
+      if (keyHeldRef.current.right) inputRef.current.paddleX += 480 * dt;
+
+      // 일시정지 요청
+      if (inputRef.current.pauseRequested) {
+        if (s.phase === 'playing') s.paused = !s.paused;
+        inputRef.current.pauseRequested = false;
+      }
+
+      // launch / next 단계 진행 / 재시작 등 요청 처리
+      if (inputRef.current.launchRequested) {
+        inputRef.current.launchRequested = false;
+        if (s.phase === 'playing') {
+          launchStuckBalls(s, 1 + (s.level - 1) * 0.1);
+        } else if (s.phase === 'next') {
+          stateRef.current = advanceLevel(s);
+        }
+        // 레이저는 launch 키와 별도지만, 같은 키(space)로 작동시키면 부담 — 자동발사로 처리
+      }
+
+      // 레이저 자동 발사
+      maybeShootLaser(s, now);
+
+      step(s, dt, { paddleX: inputRef.current.paddleX }, now);
+
+      drawGame(canvasRef.current, s, now);
+
+      setHudTick((v) => (v + 1) % 1024);
+      raf = requestAnimationFrame(loop);
+    }
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // ====== 게임 끝 시 결과 저장 ======
+  const phase = stateRef.current.phase;
+  useEffect(() => {
+    if (phase !== 'won' && phase !== 'lost') return;
+    if (reportedRef.current) return;
+    reportedRef.current = true;
+    const s = stateRef.current;
+    const elapsed = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+    completeBreakoutGame({
+      score: s.score,
+      bricks_broken: s.bricksBroken,
+      level: s.level,
+      won: phase === 'won',
+      duration_seconds: elapsed,
+      items_collected: s.itemsCollected,
+    })
+      .then((resp) => {
+        const best = resp.stats.breakout?.best_score;
+        setBestInfo({ best: best != null && s.score >= best });
+        queryClient.setQueryData(['stats'], resp.stats);
+        queryClient.invalidateQueries({ queryKey: ['stats'] });
+        queryClient.invalidateQueries({ queryKey: ['achievements'] });
+      })
+      .catch((err: { message?: string }) => {
+        setReportError(err?.message ?? '결과 저장에 실패했습니다.');
+      });
+  }, [phase, queryClient]);
+
+  const handleRestart = useCallback(() => {
+    stateRef.current = createGame(1);
+    startedAtRef.current = Date.now();
+    reportedRef.current = false;
+    setReportError(null);
+    setBestInfo(null);
+  }, []);
+
+  const s = stateRef.current;
+  const effects = useMemo(
+    () => effectsSummary(s.effects, performance.now()),
+    // hudTick 으로 갱신 트리거
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hudTick],
+  );
+
+  return (
+    <div className="ds-page">
+      <div className="ds-page__inner" style={{ maxWidth: 980 }}>
+        <PageHeader
+          eyebrow={`스테이지 ${s.level} / 3`}
+          title="벽돌깨기"
+          actions={
+            <>
+              <Button variant="secondary" onClick={handleRestart}>
+                다시 시작
+              </Button>
+              <Button variant="primary" onClick={onEndGame}>
+                그만두기
+              </Button>
+            </>
+          }
+        />
+
+        {/* 상태 바 */}
+        <div
+          className="flex flex-wrap items-center gap-4 mb-4 p-3"
+          style={{
+            background: 'var(--color-canvas-elevated)',
+            border: '1px solid var(--color-hairline)',
+          }}
+        >
+          <StatusItem label="점수" value={s.score.toLocaleString('en-US')} />
+          <StatusItem label="목숨" value={'♥'.repeat(Math.max(0, s.lives))} />
+          <StatusItem label="벽돌" value={`${s.bricksBroken}`} />
+          <StatusItem label="아이템" value={`${s.itemsCollected}`} />
+          {s.combo >= 2 && <StatusItem label="콤보" value={`×${s.combo}`} />}
+          {effects.length > 0 && (
+            <div className="flex items-center gap-2 ml-auto flex-wrap">
+              {effects.map((e, i) => (
+                <span
+                  key={i}
+                  className="ds-badge"
+                  style={{
+                    background: e.color,
+                    color: '#fff',
+                  }}
+                >
+                  {e.label} {e.secondsLeft}s
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 캔버스 */}
+        <div style={{ position: 'relative' }}>
+          <canvas
+            ref={canvasRef}
+            width={FIELD_W}
+            height={FIELD_H}
+            onMouseMove={handleCanvasMouseMove}
+            onClick={handleCanvasClick}
+            onTouchMove={handleCanvasTouchMove}
+            style={{
+              display: 'block',
+              width: '100%',
+              maxWidth: FIELD_W,
+              height: 'auto',
+              aspectRatio: `${FIELD_W} / ${FIELD_H}`,
+              background: '#0a0a0e',
+              border: '1px solid var(--color-hairline)',
+              cursor: 'none',
+              touchAction: 'none',
+            }}
+          />
+          {(s.phase === 'lost' || s.phase === 'won' || s.paused || s.phase === 'next') && (
+            <Overlay phase={s.phase} state={s} onRestart={handleRestart} bestInfo={bestInfo} error={reportError} />
+          )}
+        </div>
+
+        <p className="ds-caption mt-4">
+          마우스 또는 ←→ 키로 패들 조작. <strong>스페이스</strong> 키 / 클릭으로 공 발사 + 다음 스테이지.
+          <strong> P</strong> 키로 일시정지. 떨어지는 색 캡슐을 패들로 받으면 효과 발동 — 초록=확장 / 주황=축소 위험 /
+          분홍=목숨 / 보라=멀티볼 / 노랑=가속 / 파랑=레이저(자동발사).
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function StatusItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col leading-tight">
+      <span className="ds-eyebrow">{label}</span>
+      <span
+        style={{
+          fontFamily: 'var(--font-display)',
+          fontSize: 16,
+          fontWeight: 600,
+          color: 'var(--color-ink-on-canvas)',
+        }}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function Overlay({
+  phase,
+  state,
+  onRestart,
+  bestInfo,
+  error,
+}: {
+  phase: GameState['phase'] | 'paused';
+  state: GameState;
+  onRestart: () => void;
+  bestInfo: { best: boolean } | null;
+  error: string | null;
+}) {
+  const isPaused = state.paused && state.phase === 'playing';
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        background: 'rgba(0,0,0,0.55)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backdropFilter: 'blur(6px)',
+        WebkitBackdropFilter: 'blur(6px)',
+      }}
+    >
+      <div
+        style={{
+          background: 'var(--color-canvas-elevated)',
+          border: '1px solid var(--color-hairline)',
+          padding: '28px 40px',
+          textAlign: 'center',
+          minWidth: 280,
+        }}
+      >
+        {isPaused ? (
+          <>
+            <Eyebrow>일시정지</Eyebrow>
+            <div className="ds-display-sm mt-2">P 키를 다시 누르세요</div>
+          </>
+        ) : phase === 'next' ? (
+          <>
+            <Eyebrow>스테이지 클리어</Eyebrow>
+            <div className="ds-display-sm mt-2">다음 스테이지!</div>
+            <div className="ds-caption mt-3">
+              스페이스 키 또는 클릭으로 진행 — 누적 점수 {state.score.toLocaleString('en-US')}
+            </div>
+          </>
+        ) : phase === 'won' ? (
+          <>
+            <Eyebrow>레이스 우승</Eyebrow>
+            <div className="ds-display-md mt-2" style={{ color: 'var(--color-primary)' }}>
+              모두 클리어
+            </div>
+            <div className="ds-caption mt-3">
+              점수 {state.score.toLocaleString('en-US')} · 벽돌 {state.bricksBroken} · 아이템{' '}
+              {state.itemsCollected}
+            </div>
+            {bestInfo?.best && (
+              <div className="mt-2" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>
+                ✦ 신기록!
+              </div>
+            )}
+            {error && <div className="ds-field-error mt-3">{error}</div>}
+            <div className="mt-5">
+              <Button variant="primary" onClick={onRestart}>
+                다시 시작
+              </Button>
+            </div>
+          </>
+        ) : (
+          // lost
+          <>
+            <Eyebrow>게임 오버</Eyebrow>
+            <div className="ds-display-md mt-2">스테이지 {state.level}</div>
+            <div className="ds-caption mt-3">
+              점수 {state.score.toLocaleString('en-US')} · 벽돌 {state.bricksBroken}
+            </div>
+            {bestInfo?.best && (
+              <div className="mt-2" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>
+                ✦ 신기록!
+              </div>
+            )}
+            {error && <div className="ds-field-error mt-3">{error}</div>}
+            <div className="mt-5">
+              <Button variant="primary" onClick={onRestart}>
+                다시 시작
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+// ====== 캔버스 그리기 ======
+
+function drawGame(canvas: HTMLCanvasElement | null, s: GameState, now: number): void {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  ctx.clearRect(0, 0, FIELD_W, FIELD_H);
+
+  // 배경 그라데이션 살짝
+  const bg = ctx.createLinearGradient(0, 0, 0, FIELD_H);
+  bg.addColorStop(0, '#0a0a0e');
+  bg.addColorStop(1, '#13131a');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, FIELD_W, FIELD_H);
+
+  // 벽돌
+  for (const br of s.bricks) {
+    const alpha = 0.65 + 0.35 * (br.hp / br.maxHp);
+    ctx.fillStyle = withAlpha(br.color, alpha);
+    ctx.fillRect(br.x, br.y, BRICK_W, BRICK_H);
+    // 하이라이트
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillRect(br.x, br.y, BRICK_W, 3);
+  }
+
+  // 아이템
+  for (const it of s.items) {
+    drawItem(ctx, it.type, it.x, it.y);
+  }
+
+  // 레이저
+  ctx.fillStyle = '#fde047';
+  for (const l of s.lasers) {
+    ctx.fillRect(l.x - 1, l.y - 10, 2, 10);
+  }
+
+  // 패들 — 효과 색
+  let paddleColor = '#e5e7eb';
+  if (s.effects.paddleSize) {
+    paddleColor = s.effects.paddleSize.multiplier > 1 ? '#22c55e' : '#f97316';
+  }
+  if (s.effects.laser) paddleColor = '#2997ff';
+  ctx.fillStyle = paddleColor;
+  ctx.fillRect(s.paddle.x - s.paddle.w / 2, PADDLE_Y, s.paddle.w, PADDLE_H);
+  // 하이라이트
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillRect(s.paddle.x - s.paddle.w / 2, PADDLE_Y, s.paddle.w, 3);
+
+  // 공
+  for (const b of s.balls) {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
+    ctx.fill();
+    if (s.effects.ballSpeed) {
+      // 공 빛나는 효과
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.6)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, BALL_R + 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // 일시정지 / 게임 오버 시 캔버스에 별도 표시는 React 오버레이가 처리.
+
+  void now;
+}
+
+function drawItem(ctx: CanvasRenderingContext2D, type: ItemType, x: number, y: number): void {
+  ctx.fillStyle = ITEM_COLOR[type];
+  ctx.fillRect(x, y, ITEM_W, ITEM_H);
+  // 텍스트
+  ctx.fillStyle = '#0a0a0e';
+  ctx.font = '600 14px var(--font-display, system-ui)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(ITEM_GLYPH[type], x + ITEM_W / 2, y + ITEM_H / 2 + 1);
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  ctx.fillRect(x, y, ITEM_W, 2);
+  // label 은 너무 작아 안 그림. ITEM_LABEL 은 stats/legend 용으로만.
+  void ITEM_LABEL;
+}
+
+function withAlpha(hex: string, alpha: number): string {
+  // 단순화 — 6자리 hex 가정.
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}

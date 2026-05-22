@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import desc, select
 
+from ..games.breakout import stats as breakout_stats
 from ..games.solitaire import stats as solitaire_stats
 from ..games.solitaire.difficulty import is_valid_difficulty
 from ..games.tetris import stats as tetris_stats
@@ -22,6 +23,7 @@ from ..shared.deps import CurrentUser, DbSession
 from ..shared.models import AchievementUnlock, Game
 from ..shared.schemas import (
     AchievementPublic,
+    BreakoutStatsPublic,
     CombinedStatsPublic,
     DifficultyStatsPublic,
     GameComplete,
@@ -84,14 +86,29 @@ def _yutnori_to_public(y: yutnori_stats.YutnoriStats) -> YutnoriStatsPublic:
     )
 
 
+def _breakout_to_public(b: breakout_stats.BreakoutStats) -> BreakoutStatsPublic:
+    return BreakoutStatsPublic(
+        total_games=b.total_games,
+        total_wins=b.total_wins,
+        best_score=b.best_score,
+        average_score=b.average_score,
+        total_bricks=b.total_bricks,
+        best_bricks=b.best_bricks,
+        highest_level=b.highest_level,
+        total_items=b.total_items,
+    )
+
+
 def _combined(db, user_id: int) -> CombinedStatsPublic:
     sol = solitaire_stats.compute_user_stats(db, user_id)
     tet = tetris_stats.compute_tetris_stats(db, user_id)
     yut = yutnori_stats.compute_yutnori_stats(db, user_id)
+    brk = breakout_stats.compute_breakout_stats(db, user_id)
     return CombinedStatsPublic(
         solitaire=_solitaire_to_public(sol),
         tetris=_tetris_to_public(tet),
         yutnori=_yutnori_to_public(yut),
+        breakout=_breakout_to_public(brk),
     )
 
 
@@ -110,18 +127,21 @@ def complete_game(
         game = _record_solitaire(payload, user, db)
     elif payload.game_type == "tetris":
         game = _record_tetris(payload, user, db)
+    elif payload.game_type == "breakout":
+        game = _record_breakout(payload, user, db)
     else:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"알 수 없는 게임 종류입니다: {payload.game_type}",
         )
 
-    # 도전과제 평가 — 어떤 게임이든 완료 시점에 세 게임 통계 모두로 평가
+    # 도전과제 평가 — 어떤 게임이든 완료 시점에 모든 게임 통계로 평가
     sol = solitaire_stats.compute_user_stats(db, user.id)
     tet = tetris_stats.compute_tetris_stats(db, user.id)
     yut = yutnori_stats.compute_yutnori_stats(db, user.id)
+    brk = breakout_stats.compute_breakout_stats(db, user.id)
     won_diffs = solitaire_stats.compute_won_difficulties(db, user.id)
-    ach_stats = to_achievement_stats(sol, tet, yut, won_diffs)
+    ach_stats = to_achievement_stats(sol, tet, yut, brk, won_diffs)
     newly = achievement_svc.evaluate_and_unlock(db, user.id, ach_stats)
 
     db.commit()
@@ -211,6 +231,32 @@ def _record_tetris(payload: GameComplete, user, db) -> Game:
         score=payload.score,
         lines=payload.lines,
         tetris_level=payload.level,
+        is_daily=False,
+        daily_date=None,
+        completed_at=datetime.now(UTC),
+    )
+    db.add(game)
+    db.flush()
+    return game
+
+
+def _record_breakout(payload: GameComplete, user, db) -> Game:
+    if payload.score is None or payload.lines is None or payload.level is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="벽돌깨기 게임은 score/lines/level 이 필요합니다.",
+        )
+    game = Game(
+        user_id=user.id,
+        game_type="breakout",
+        difficulty="standard",
+        won=bool(payload.won),
+        moves=0,
+        duration_seconds=payload.duration_seconds,
+        score=payload.score,
+        lines=payload.lines,  # 깬 벽돌 수
+        tetris_level=payload.level,  # 도달 스테이지 (필드 이름이 tetris_level 이지만 공용)
+        breakout_items_collected=payload.items_collected or 0,
         is_daily=False,
         daily_date=None,
         completed_at=datetime.now(UTC),

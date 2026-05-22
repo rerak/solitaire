@@ -77,6 +77,11 @@ class Game(Base):
     # 그 게임의 총 플레이어 수 (2/3/4)
     yutnori_player_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
+    # --- 벽돌깨기 ---
+    # 한 게임 동안 줍은 아이템 개수.
+    # 다른 컬럼은 공용으로 재활용: score=점수, lines=깬 벽돌 수, tetris_level=도달 스테이지.
+    breakout_items_collected: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
     # --- 공통 ---
     duration_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)

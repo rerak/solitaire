@@ -319,6 +319,8 @@ async def _record_yutnori_results(room) -> None:
 
         # 모든 인증 플레이어에 대해 도전과제 재평가 — yutnori_first_game,
         # yutnori_first_win, yutnori_win_5, yutnori_family_size 등이 여기서 잠금 해제.
+        from ...games.breakout import stats as breakout_stats
+
         for p in state.players:
             uid = room.user_ids.get(p.idx, 0)
             if not uid:
@@ -326,8 +328,9 @@ async def _record_yutnori_results(room) -> None:
             sol = solitaire_stats.compute_user_stats(db, uid)
             tet = tetris_stats.compute_tetris_stats(db, uid)
             yut = yutnori_stats.compute_yutnori_stats(db, uid)
+            brk = breakout_stats.compute_breakout_stats(db, uid)
             won_diffs = solitaire_stats.compute_won_difficulties(db, uid)
-            ach_stats = to_achievement_stats(sol, tet, yut, won_diffs)
+            ach_stats = to_achievement_stats(sol, tet, yut, brk, won_diffs)
             achievement_svc.evaluate_and_unlock(db, uid, ach_stats)
         db.commit()
     except Exception as e:  # noqa: BLE001

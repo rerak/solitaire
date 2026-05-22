@@ -1,6 +1,7 @@
 """게임 간 통계를 도전과제 평가용 단일 객체로 합치는 헬퍼."""
 from __future__ import annotations
 
+from ...games.breakout.stats import BreakoutStats
 from ...games.solitaire.stats import UserStats
 from ...games.tetris.stats import TetrisStats
 from ...games.yutnori.stats import YutnoriStats
@@ -11,6 +12,7 @@ def to_achievement_stats(
     solitaire: UserStats,
     tetris: TetrisStats,
     yutnori: YutnoriStats,
+    breakout: BreakoutStats,
     won_difficulties: set[str],
 ) -> AchievementStats:
     return AchievementStats(
@@ -32,4 +34,10 @@ def to_achievement_stats(
         yutnori_total_games=yutnori.total_games,
         yutnori_total_wins=yutnori.total_wins,
         yutnori_max_player_count_won=yutnori.max_player_count_won,
+        # breakout
+        breakout_total_games=breakout.total_games,
+        breakout_total_wins=breakout.total_wins,
+        breakout_best_score=breakout.best_score,
+        breakout_total_bricks=breakout.total_bricks,
+        breakout_total_items=breakout.total_items,
     )

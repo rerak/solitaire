@@ -38,6 +38,13 @@ class AchievementStats:
     yutnori_total_wins: int
     yutnori_max_player_count_won: int | None  # 이긴 게임 중 가장 인원 많았던 경기 인원수
 
+    # --- 벽돌깨기 ---
+    breakout_total_games: int
+    breakout_total_wins: int  # 모든 스테이지 클리어한 게임 수
+    breakout_best_score: int | None
+    breakout_total_bricks: int
+    breakout_total_items: int
+
 
 @dataclass(frozen=True)
 class Achievement:
@@ -219,6 +226,39 @@ ACHIEVEMENTS: Final[list[Achievement]] = [
         and s.yutnori_max_player_count_won >= 4,
         group="yutnori",
         sort_order=63,
+    ),
+    # --- 벽돌깨기 ---
+    Achievement(
+        code="breakout_first_game",
+        name="첫 발사",
+        description="벽돌깨기 한 판을 끝까지 플레이.",
+        check=lambda s: s.breakout_total_games >= 1,
+        group="breakout",
+        sort_order=70,
+    ),
+    Achievement(
+        code="breakout_score_1k",
+        name="천 점 돌파",
+        description="벽돌깨기 한 게임에서 1,000점 이상 획득.",
+        check=lambda s: s.breakout_best_score is not None and s.breakout_best_score >= 1000,
+        group="breakout",
+        sort_order=71,
+    ),
+    Achievement(
+        code="breakout_all_stages",
+        name="스테이지 마스터",
+        description="3 스테이지를 모두 클리어해 한 게임을 끝까지 깨세요.",
+        check=lambda s: s.breakout_total_wins >= 1,
+        group="breakout",
+        sort_order=72,
+    ),
+    Achievement(
+        code="breakout_item_hunter",
+        name="아이템 헌터",
+        description="누적 50개의 아이템을 줍기.",
+        check=lambda s: s.breakout_total_items >= 50,
+        group="breakout",
+        sort_order=73,
     ),
 ]
 

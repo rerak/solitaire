@@ -61,10 +61,22 @@ export type YutnoriStatsPublic = {
   best_player_count: number | null;
 };
 
+export type BreakoutStatsPublic = {
+  total_games: number;
+  total_wins: number;
+  best_score: number | null;
+  average_score: number;
+  total_bricks: number;
+  best_bricks: number | null;
+  highest_level: number | null;
+  total_items: number;
+};
+
 export type CombinedStatsPublic = {
   solitaire: SolitaireStatsPublic;
   tetris: TetrisStatsPublic;
   yutnori: YutnoriStatsPublic;
+  breakout: BreakoutStatsPublic;
 };
 
 export type AchievementPublic = {

@@ -12,7 +12,7 @@ import { PageHeader } from './PageHeader';
  * 게임 안에서 group 별 sub-heading 으로 정리해 보여준다.
  */
 
-type GameKey = 'solitaire' | 'tetris' | 'yutnori' | 'other';
+type GameKey = 'solitaire' | 'tetris' | 'breakout' | 'yutnori' | 'other';
 
 const GROUP_TO_GAME: Record<string, GameKey> = {
   wins: 'solitaire',
@@ -21,6 +21,7 @@ const GROUP_TO_GAME: Record<string, GameKey> = {
   difficulty: 'solitaire',
   daily: 'solitaire',
   tetris: 'tetris',
+  breakout: 'breakout',
   yutnori: 'yutnori',
   general: 'other',
 };
@@ -28,11 +29,12 @@ const GROUP_TO_GAME: Record<string, GameKey> = {
 const GAME_LABEL: Record<GameKey, string> = {
   solitaire: '솔리테어',
   tetris: '테트리스',
+  breakout: '벽돌깨기',
   yutnori: '윷놀이',
   other: '기타',
 };
 
-const GAME_ORDER: GameKey[] = ['solitaire', 'tetris', 'yutnori', 'other'];
+const GAME_ORDER: GameKey[] = ['solitaire', 'tetris', 'breakout', 'yutnori', 'other'];
 
 const SUBGROUP_LABEL: Record<string, string> = {
   wins: '누적 승수',
@@ -41,6 +43,7 @@ const SUBGROUP_LABEL: Record<string, string> = {
   difficulty: '난이도',
   daily: '일일 챌린지',
   tetris: '점수와 라인',
+  breakout: '점수와 아이템',
   yutnori: '대전 기록',
   general: '기타',
 };
@@ -52,6 +55,7 @@ const SUBGROUP_ORDER: Record<string, number> = {
   difficulty: 3,
   daily: 4,
   tetris: 0,
+  breakout: 0,
   yutnori: 0,
   general: 99,
 };

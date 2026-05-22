@@ -57,7 +57,7 @@ class GameComplete(BaseModel):
     game_type 에 따라 필요한 필드가 다르다 — 라우터에서 분기 검증한다.
     """
 
-    game_type: str = Field(description="solitaire | tetris")
+    game_type: str = Field(description="solitaire | tetris | breakout")
     duration_seconds: int = Field(ge=0)
 
     # --- 솔리테어 전용 (game_type == 'solitaire' 일 때 필수) ---
@@ -67,10 +67,13 @@ class GameComplete(BaseModel):
     is_daily: bool = False
     daily_date: date | None = None
 
-    # --- 테트리스 전용 ---
+    # --- 테트리스 / 벽돌깨기 공용 (점수·라인·레벨) ---
     score: int | None = Field(default=None, ge=0)
     lines: int | None = Field(default=None, ge=0)
     level: int | None = Field(default=None, ge=1)
+
+    # --- 벽돌깨기 전용 ---
+    items_collected: int | None = Field(default=None, ge=0)
 
 
 class GamePublic(BaseModel):
@@ -89,6 +92,7 @@ class GamePublic(BaseModel):
     tetris_level: int | None
     yutnori_finished_pieces: int | None = None
     yutnori_player_count: int | None = None
+    breakout_items_collected: int | None = None
     completed_at: datetime
 
 
@@ -136,10 +140,22 @@ class YutnoriStatsPublic(BaseModel):
     best_player_count: int | None
 
 
+class BreakoutStatsPublic(BaseModel):
+    total_games: int
+    total_wins: int
+    best_score: int | None
+    average_score: float
+    total_bricks: int
+    best_bricks: int | None
+    highest_level: int | None
+    total_items: int
+
+
 class CombinedStatsPublic(BaseModel):
     solitaire: SolitaireStatsPublic
     tetris: TetrisStatsPublic
     yutnori: YutnoriStatsPublic
+    breakout: BreakoutStatsPublic
 
 
 # ----- 도전과제 -----

@@ -17,6 +17,7 @@ import {
   type CustomCardBack,
 } from './games/solitaire/cardDesigns';
 import { TetrisGame } from './games/tetris/TetrisGame';
+import { BreakoutGame } from './games/breakout/BreakoutGame';
 import { YutnoriGame } from './games/yutnori/YutnoriGame';
 import { YutnoriLobby } from './games/yutnori/YutnoriLobby';
 import { clearActiveYutnoriRoom, loadActiveYutnoriRoom } from './games/yutnori/session';
@@ -34,6 +35,7 @@ type GameView =
   | { kind: 'solitaire-lobby' }
   | { kind: 'solitaire-play'; opts: GameStartOpts }
   | { kind: 'tetris' }
+  | { kind: 'breakout' }
   | { kind: 'yutnori-lobby' }
   | { kind: 'yutnori-play'; roomCode: string; playerIdx: PlayerIdx; displayName: string };
 
@@ -153,6 +155,7 @@ function AppContent() {
           onPlaySolitaire={() => setGame({ kind: 'solitaire-lobby' })}
           onPlayTetris={() => setGame({ kind: 'tetris' })}
           onPlayYutnori={() => setGame({ kind: 'yutnori-lobby' })}
+          onPlayBreakout={() => setGame({ kind: 'breakout' })}
         />
       );
     }
@@ -175,6 +178,9 @@ function AppContent() {
     }
     if (game.kind === 'tetris') {
       return <TetrisGame onEndGame={() => setGame(null)} />;
+    }
+    if (game.kind === 'breakout') {
+      return <BreakoutGame onEndGame={() => setGame(null)} />;
     }
     if (game.kind === 'yutnori-lobby') {
       return (

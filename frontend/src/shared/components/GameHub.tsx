@@ -2,7 +2,7 @@ import { Eyebrow } from './Badge';
 import { PageHeader } from './PageHeader';
 
 type GameCardSpec = {
-  id: 'solitaire' | 'tetris' | 'yutnori';
+  id: 'solitaire' | 'tetris' | 'yutnori' | 'breakout';
   eyebrow: string;
   title: string;
   tagline: string;
@@ -14,9 +14,10 @@ type Props = {
   onPlaySolitaire: () => void;
   onPlayTetris: () => void;
   onPlayYutnori: () => void;
+  onPlayBreakout: () => void;
 };
 
-export function GameHub({ onPlaySolitaire, onPlayTetris, onPlayYutnori }: Props) {
+export function GameHub({ onPlaySolitaire, onPlayTetris, onPlayYutnori, onPlayBreakout }: Props) {
   const games: GameCardSpec[] = [
     {
       id: 'solitaire',
@@ -33,6 +34,14 @@ export function GameHub({ onPlaySolitaire, onPlayTetris, onPlayYutnori }: Props)
       tagline: '떨어지는 테트로미노로 줄을 채워 점수를 올리세요.',
       preview: <TetrisPreview />,
       onClick: onPlayTetris,
+    },
+    {
+      id: 'breakout',
+      eyebrow: '아케이드 · 1인',
+      title: '벽돌깨기',
+      tagline: '아이템이 떨어지는 3 스테이지 — 공을 튕겨 벽돌을 모두 부수세요.',
+      preview: <BreakoutPreview />,
+      onClick: onPlayBreakout,
     },
     {
       id: 'yutnori',
@@ -135,6 +144,73 @@ function TetrisPreview() {
           />
         );
       })}
+    </div>
+  );
+}
+
+function BreakoutPreview() {
+  // 작은 벽돌 격자 + 공 + 패들 미리보기.
+  return (
+    <div
+      style={{
+        position: 'relative',
+        height: 96,
+        width: 156,
+        background: '#0a0a0e',
+        border: '1px solid var(--color-hairline)',
+      }}
+    >
+      {/* 벽돌 행 */}
+      {(['#60a5fa', '#facc15', '#f97316'] as const).map((c, row) => (
+        <div
+          key={row}
+          style={{
+            position: 'absolute',
+            top: 8 + row * 12,
+            left: 8,
+            right: 8,
+            display: 'flex',
+            gap: 3,
+          }}
+        >
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              style={{
+                flex: 1,
+                height: 8,
+                background: c,
+                opacity: row === 1 && i === 2 ? 0.3 : 1,
+                borderRadius: 1,
+              }}
+            />
+          ))}
+        </div>
+      ))}
+      {/* 공 */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 70,
+          top: 64,
+          width: 8,
+          height: 8,
+          borderRadius: '50%',
+          background: '#ffffff',
+        }}
+      />
+      {/* 패들 */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 48,
+          bottom: 8,
+          width: 48,
+          height: 5,
+          background: '#22c55e',
+          borderRadius: 2,
+        }}
+      />
     </div>
   );
 }

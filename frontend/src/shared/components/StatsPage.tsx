@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   fetchStats,
+  type BreakoutStatsPublic,
   type SolitaireStatsPublic,
   type TetrisStatsPublic,
   type YutnoriStatsPublic,
@@ -49,6 +50,7 @@ export function StatsPage() {
           <>
             <SolitaireSection stats={stats.solitaire} />
             <TetrisSection stats={stats.tetris} />
+            <BreakoutSection stats={stats.breakout} />
             <YutnoriSection stats={stats.yutnori} />
           </>
         )}
@@ -131,6 +133,40 @@ function TetrisSection({ stats }: { stats: TetrisStatsPublic }) {
           <StatTile label="한 판 최대 라인" value={formatNumber(stats.best_lines)} />
           <StatTile label="최고 레벨" value={formatNumber(stats.highest_level)} />
           <StatTile label="최장 플레이" value={formatDuration(stats.longest_duration_seconds)} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function BreakoutSection({ stats }: { stats: BreakoutStatsPublic }) {
+  return (
+    <section className="ds-section">
+      <Eyebrow>벽돌깨기</Eyebrow>
+      <h2 className="ds-display-sm mt-2 mb-4">벽돌깨기 기록</h2>
+      {stats.total_games === 0 ? (
+        <div
+          className="ds-caption p-6"
+          style={{
+            background: 'var(--color-canvas-elevated)',
+            border: '1px solid var(--color-hairline)',
+          }}
+        >
+          아직 플레이한 게임이 없습니다. 한 판 끝내면 기록이 여기에 쌓입니다.
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile label="총 게임" value={String(stats.total_games)} />
+          <StatTile label="완전 클리어" value={String(stats.total_wins)} />
+          <StatTile label="최고 점수" value={formatNumber(stats.best_score)} />
+          <StatTile
+            label="평균 점수"
+            value={Math.round(stats.average_score).toLocaleString('en-US')}
+          />
+          <StatTile label="누적 벽돌" value={String(stats.total_bricks)} />
+          <StatTile label="한 판 최대 벽돌" value={formatNumber(stats.best_bricks)} />
+          <StatTile label="최고 스테이지" value={formatNumber(stats.highest_level)} />
+          <StatTile label="누적 아이템" value={String(stats.total_items)} />
         </div>
       )}
     </section>
