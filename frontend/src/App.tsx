@@ -4,6 +4,7 @@ import { AppShell } from './shared/components/AppShell';
 import { AuthGate } from './shared/components/AuthGate';
 import { GameHub } from './shared/components/GameHub';
 import { LevelUpToast } from './shared/components/LevelUpToast';
+import { Pet } from './shared/components/Pet';
 import { SettingsPage } from './shared/components/SettingsPage';
 import { StatsPage } from './shared/components/StatsPage';
 import type { NavKey } from './shared/components/Sidebar';
@@ -137,6 +138,7 @@ function AppContent() {
       >
         {renderView()}
       </AppShell>
+      <Pet />
       <LevelUpToast />
     </>
   );
