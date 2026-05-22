@@ -2578,8 +2578,8 @@ body {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
+  gap: 16px;
+  padding: 8px 16px;
   background: rgba(10, 5, 20, 0.7);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
@@ -2590,6 +2590,14 @@ body {
   text-transform: uppercase;
   color: rgba(229, 231, 235, 0.85);
   pointer-events: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100% - 24px);
+}
+.ds-hub3d__kbgroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .ds-hub3d__hint kbd {
   display: inline-block;
@@ -2602,4 +2610,65 @@ body {
   font-size: 10px;
   color: #fbeeff;
   text-align: center;
+}
+
+/* 포털 근접 시 프롬프트 — 화면 상단 중앙 */
+.ds-hub3d__portal-prompt {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 22px;
+  background: rgba(8, 4, 16, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid;
+  border-radius: 10px;
+  pointer-events: none;
+  animation: ds-hub3d-prompt-in 220ms ease-out;
+}
+.ds-hub3d__portal-name {
+  font-family: var(--font-title, 'Bebas Neue', sans-serif);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-shadow: 0 0 12px currentColor;
+}
+.ds-hub3d__portal-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: rgba(229, 231, 235, 0.9);
+}
+.ds-hub3d__portal-action kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 2px 6px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 4px;
+  font-family: var(--font-text, monospace);
+  font-size: 11px;
+  color: #ffffff;
+  text-align: center;
+}
+.ds-hub3d__portal-prompt--disabled {
+  opacity: 0.75;
+}
+@keyframes ds-hub3d-prompt-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }

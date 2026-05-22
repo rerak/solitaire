@@ -77,7 +77,14 @@ export function GameHub({
     <div className="ds-page ds-page--hub">
       <div className="ds-page__inner">
         <PageHeader eyebrow="게임 허브" title="플레이할 게임을 골라주세요" />
-        <Hub3D />
+        <Hub3D
+          onPlaySolitaire={onPlaySolitaire}
+          onPlayTetris={onPlayTetris}
+          onPlayYutnori={onPlayYutnori}
+          onPlayBreakout={onPlayBreakout}
+          onPlayFreeCell={onPlayFreeCell}
+          yutnoriDisabled={isGuest}
+        />
         <div className="grid gap-6 sm:grid-cols-2" style={{ marginTop: 32 }}>
           {games.map((g) => (
             <button
