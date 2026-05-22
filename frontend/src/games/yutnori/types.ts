@@ -56,6 +56,8 @@ export type GameState = {
   last_throw: YutThrow | null;
   winner: PlayerIdx | null;
   rematch_votes: PlayerIdx[];
+  /** 현재 플레이어가 액션해야 하는 마감 시각 (epoch seconds, 서버 시계). */
+  turn_deadline_epoch: number | null;
 };
 
 /** 2-4인 플레이어 색상 팔레트. 보드/사이드 카드에서 동일 색을 사용한다. */

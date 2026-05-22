@@ -9,6 +9,7 @@ from __future__ import annotations
 import random
 import secrets
 import string
+import time
 
 from . import board
 from .types import (
@@ -20,6 +21,18 @@ from .types import (
     THROW_DISTANCE,
     gives_extra_turn,
 )
+
+
+# 한 액션(던지기 또는 이동) 사이의 최대 허용 시간. 초과하면 AFK 패스.
+TURN_SECONDS = 45.0
+
+
+def _refresh_turn_deadline(state: GameState) -> None:
+    """진행 중인 단계면 deadline 을 지금부터 TURN_SECONDS 뒤로, 아니면 None."""
+    if state.phase in ("throw", "move"):
+        state.turn_deadline_epoch = time.time() + TURN_SECONDS
+    else:
+        state.turn_deadline_epoch = None
 
 
 # ---------- 게임 생성 ----------
@@ -66,6 +79,7 @@ def add_guest(state: GameState, guest_name: str) -> int | None:
     # 모든 자리가 차면 게임 시작
     if len(state.players) == state.max_players:
         state.phase = "throw"
+        _refresh_turn_deadline(state)
     return idx
 
 
@@ -85,6 +99,7 @@ def reset_game(state: GameState) -> None:
     state.winner = None
     state.rematch_votes.clear()
     state.stats_recorded = False
+    _refresh_turn_deadline(state)
 
 
 def vote_rematch(state: GameState, player_idx: PlayerIdx) -> bool:
@@ -143,6 +158,7 @@ def perform_throw(state: GameState, rng: random.Random | None = None) -> YutThro
     state.pending_throws.append(result)
     if not gives_extra_turn(result):
         state.phase = "move"
+    _refresh_turn_deadline(state)
     return result
 
 
@@ -233,21 +249,25 @@ def move_piece(
     if cur_player.finished_count >= 4:
         state.winner = cur_player.idx
         state.phase = "finished"
+        _refresh_turn_deadline(state)
         return captured, "승리!"
 
     # 잡으면 한 번 더 던질 권리
     if captured:
         state.phase = "throw"
+        _refresh_turn_deadline(state)
         return captured, "상대 말을 잡았습니다. 한 번 더 던지세요."
 
     # 아직 사용 안 한 throw 가 남았으면 계속 move 단계
     if state.pending_throws:
+        _refresh_turn_deadline(state)
         return False, "추가 이동을 진행하세요."
 
     # throw 다 썼으면 다음 플레이어
     state.current_player = (state.current_player + 1) % len(state.players)
     state.phase = "throw"
     state.last_throw = None
+    _refresh_turn_deadline(state)
     return False, "다음 플레이어 차례."
 
 
@@ -262,3 +282,22 @@ def end_turn_skip(state: GameState) -> None:
     state.current_player = (state.current_player + 1) % len(state.players)
     state.phase = "throw"
     state.last_throw = None
+    _refresh_turn_deadline(state)
+
+
+def force_afk_skip(state: GameState) -> PlayerIdx | None:
+    """
+    현재 플레이어가 시간 안에 액션하지 않았을 때 자동 패스.
+    pending_throws 를 버리고 다음 플레이어로 넘김.
+    Returns: AFK 로 패스당한 player_idx (호출자가 알림 메시지에 사용).
+             게임이 진행 중이 아니면 None.
+    """
+    if state.phase not in ("throw", "move"):
+        return None
+    afk_idx = state.current_player
+    state.pending_throws.clear()
+    state.current_player = (state.current_player + 1) % len(state.players)
+    state.phase = "throw"
+    state.last_throw = None
+    _refresh_turn_deadline(state)
+    return afk_idx

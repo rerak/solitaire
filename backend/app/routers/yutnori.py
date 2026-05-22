@@ -25,7 +25,9 @@ WS 메시지 프로토콜 (JSON)
 """
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect, status
@@ -34,11 +36,12 @@ from pydantic import BaseModel, Field
 from ..deps import CurrentUser, DbSession
 from ..games.yutnori.logic import (
     end_turn_skip,
+    force_afk_skip,
     move_piece,
     perform_throw,
     vote_rematch,
 )
-from ..games.yutnori.room import Connection, manager
+from ..games.yutnori.room import Connection, Room, manager
 from ..games.yutnori.schemas import state_to_dict
 from ..models import Game
 
@@ -154,7 +157,7 @@ async def yutnori_socket(
     # 사용자별 user_id 도 보관 (통계 저장용). 0 이면 익명.
     room.user_ids[player] = user_id
 
-    await room.broadcast({"type": "state", "state": state_to_dict(room.state)})
+    await _broadcast_state(room)
 
     try:
         while True:
@@ -171,6 +174,7 @@ async def yutnori_socket(
             await room.broadcast({"type": "opponent_left", "player_idx": player})
         # 모두 떠나고 게임도 끝났으면 방 정리
         if not room.connections and room.state.phase == "finished":
+            room.cancel_afk_task()
             manager.remove(code)
 
 
@@ -180,6 +184,7 @@ async def _handle_message(room, player_idx: int, msg: dict, ws: WebSocket) -> No
         state = room.state
 
         if mtype == "hello":
+            # 개별 응답 — AFK 타이머는 다시 잡지 않음 (그대로 두면 됨).
             await ws.send_json({"type": "state", "state": state_to_dict(state)})
             return
 
@@ -189,7 +194,7 @@ async def _handle_message(room, player_idx: int, msg: dict, ws: WebSocket) -> No
                 await ws.send_json({"type": "error", "message": "게임이 끝난 후에만 재대국할 수 있습니다."})
                 return
             vote_rematch(state, player_idx)
-            await room.broadcast({"type": "state", "state": state_to_dict(state)})
+            await _broadcast_state(room)
             return
 
         # 이동/던지기는 본인 차례만
@@ -208,7 +213,7 @@ async def _handle_message(room, player_idx: int, msg: dict, ws: WebSocket) -> No
                 "thrower": player_idx,
                 "throw": result.value,
             })
-            await room.broadcast({"type": "state", "state": state_to_dict(state)})
+            await _broadcast_state(room)
             return
 
         if mtype == "move":
@@ -225,15 +230,52 @@ async def _handle_message(room, player_idx: int, msg: dict, ws: WebSocket) -> No
             if state.phase == "finished" and not state.stats_recorded:
                 await _record_yutnori_results(room)
                 state.stats_recorded = True
-            await room.broadcast({"type": "state", "state": state_to_dict(state)})
+            await _broadcast_state(room)
             return
 
         if mtype == "skip":
             end_turn_skip(state)
-            await room.broadcast({"type": "state", "state": state_to_dict(state)})
+            await _broadcast_state(room)
             return
 
         await ws.send_json({"type": "error", "message": f"알 수 없는 메시지: {mtype}"})
+
+
+# ---------- 상태 broadcast + AFK 감시 ----------
+
+async def _broadcast_state(room: Room) -> None:
+    """모든 클라이언트에 현재 상태를 보내고 AFK 타이머를 다시 잡는다."""
+    await room.broadcast({"type": "state", "state": state_to_dict(room.state)})
+    _reschedule_afk(room)
+
+
+def _reschedule_afk(room: Room) -> None:
+    """현재 deadline 으로 AFK 감시 task 를 (재)예약. 기존 task 는 취소."""
+    room.cancel_afk_task()
+    deadline = room.state.turn_deadline_epoch
+    if deadline is None:
+        return
+    delay = max(0.0, deadline - time.time())
+    room.afk_task = asyncio.create_task(_afk_watcher(room, delay))
+
+
+async def _afk_watcher(room: Room, delay: float) -> None:
+    """delay 초 대기 후 deadline 이 여전히 지났으면 자동 패스."""
+    try:
+        await asyncio.sleep(delay)
+    except asyncio.CancelledError:
+        return
+    async with room.lock:
+        # 다른 액션이 와서 deadline 이 미뤄졌으면 (혹은 None 이면) 그냥 종료 —
+        # 새 action 시 _broadcast_state 가 다시 예약했을 것.
+        d = room.state.turn_deadline_epoch
+        if d is None or time.time() < d:
+            return
+        afk_idx = force_afk_skip(room.state)
+        if afk_idx is None:
+            return
+        await room.broadcast({"type": "afk_skip", "player_idx": afk_idx})
+        await _broadcast_state(room)
 
 
 # ---------- 통계 저장 ----------

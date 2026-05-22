@@ -33,6 +33,7 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
   const [opponentLeft, setOpponentLeft] = useState(false);
   const [selectedThrowIdx, setSelectedThrowIdx] = useState<number | null>(null);
   const [reconnecting, setReconnecting] = useState<number | null>(null);
+  const [afkNotice, setAfkNotice] = useState<string | null>(null);
   const sockRef = useRef<YutnoriSocket | null>(null);
 
   useEffect(() => {
@@ -56,6 +57,19 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
       },
       onOpponentLeft: () => setOpponentLeft(true),
       onReconnecting: (attempt) => setReconnecting(attempt),
+      onAfkSkip: (idx) => {
+        // 새 state 가 이미 도착해서 players 가 갱신된 직후에 호출됨 — 안전하게 이름 조회.
+        setAfkNotice(`시간 초과로 자동 패스`);
+        window.setTimeout(() => setAfkNotice(null), 2400);
+        // 자세한 누가-아는 로그 (이름 조회는 setState 클로저 안에서)
+        setState((cur) => {
+          if (cur) {
+            const name = cur.players[idx]?.name ?? `Player ${idx + 1}`;
+            setAfkNotice(`${name} 시간 초과 — 자동 패스`);
+          }
+          return cur;
+        });
+      },
     });
     sock.connect();
     sockRef.current = sock;
@@ -146,6 +160,19 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
             role="status"
           >
             재연결 중… (시도 {reconnecting}/5)
+          </div>
+        )}
+
+        {afkNotice && (
+          <div
+            className="ds-caption mb-4 p-3"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              borderLeft: '3px solid var(--color-primary)',
+            }}
+            role="status"
+          >
+            ⏱ {afkNotice}
           </div>
         )}
 
@@ -257,6 +284,43 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
 }
 
 
+function TurnCountdown({
+  deadlineEpoch,
+  myTurn,
+}: {
+  deadlineEpoch: number;
+  myTurn: boolean;
+}) {
+  const [secondsLeft, setSecondsLeft] = useState<number>(() =>
+    Math.max(0, Math.ceil(deadlineEpoch - Date.now() / 1000)),
+  );
+
+  useEffect(() => {
+    function tick() {
+      const left = Math.max(0, Math.ceil(deadlineEpoch - Date.now() / 1000));
+      setSecondsLeft(left);
+    }
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [deadlineEpoch]);
+
+  const danger = secondsLeft <= 10;
+  return (
+    <div
+      className="mt-2 ds-caption"
+      style={{
+        color: danger ? 'var(--color-primary)' : 'var(--color-body-muted)',
+        fontWeight: danger ? 600 : 400,
+      }}
+    >
+      {myTurn ? '내 시간' : '상대 시간'}: {secondsLeft}초
+      {danger && myTurn && ' — 빨리 행동해야 자동 패스를 피할 수 있습니다'}
+    </div>
+  );
+}
+
+
 function PlayerCard({
   name,
   color,
@@ -318,6 +382,10 @@ function PhasePanel({
       }}
     >
       <Eyebrow>{myTurn ? '내 차례' : '상대 차례'}</Eyebrow>
+
+      {state.turn_deadline_epoch !== null && state.phase !== 'finished' && (
+        <TurnCountdown deadlineEpoch={state.turn_deadline_epoch} myTurn={myTurn} />
+      )}
 
       {lastThrow && (
         <div

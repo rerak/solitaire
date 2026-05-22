@@ -37,4 +37,5 @@ def state_to_dict(s: GameState) -> dict[str, Any]:
         "last_throw": s.last_throw.value if s.last_throw else None,
         "winner": s.winner,
         "rematch_votes": sorted(list(s.rematch_votes)),
+        "turn_deadline_epoch": s.turn_deadline_epoch,
     }

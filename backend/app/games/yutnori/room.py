@@ -28,6 +28,8 @@ class Room:
     connections: dict[int, Connection] = field(default_factory=dict)
     user_ids: dict[int, int] = field(default_factory=dict)  # player_idx → user_id (0=익명)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    # 현재 활성 AFK 감시 task. 매 상태 변경 시 취소 후 재예약.
+    afk_task: Optional[asyncio.Task] = None
 
     @property
     def code(self) -> str:
@@ -41,6 +43,11 @@ class Room:
             except Exception:
                 # 끊긴 연결은 disconnect 핸들러가 정리할 것
                 pass
+
+    def cancel_afk_task(self) -> None:
+        if self.afk_task is not None and not self.afk_task.done():
+            self.afk_task.cancel()
+        self.afk_task = None
 
 
 class RoomManager:

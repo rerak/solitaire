@@ -17,6 +17,7 @@ export type YutnoriHandlers = {
   onState?: (state: GameState) => void;
   onYutResult?: (thrower: PlayerIdx, throw_: YutThrow) => void;
   onOpponentLeft?: (playerIdx: PlayerIdx) => void;
+  onAfkSkip?: (playerIdx: PlayerIdx) => void;
   onError?: (message: string) => void;
   onOpen?: () => void;
   onClose?: () => void;
@@ -131,6 +132,9 @@ export class YutnoriSocket {
         break;
       case 'opponent_left':
         this.handlers.onOpponentLeft?.(msg.player_idx as PlayerIdx);
+        break;
+      case 'afk_skip':
+        this.handlers.onAfkSkip?.(msg.player_idx as PlayerIdx);
         break;
       case 'error':
         this.handlers.onError?.(String(msg.message ?? '알 수 없는 오류'));

@@ -78,3 +78,6 @@ class GameState:
     rematch_votes: set[PlayerIdx] = field(default_factory=set)
     # 통계 저장이 한 번만 일어나도록 (승리 직후 한 번)
     stats_recorded: bool = False
+    # 현재 턴의 AFK deadline (epoch seconds). None 이면 시간 제한 없음
+    # (대기 / 종료 상태). 매 액션마다 갱신.
+    turn_deadline_epoch: float | None = None
