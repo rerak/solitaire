@@ -148,6 +148,23 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
     if (hintTimeoutRef.current !== null) window.clearTimeout(hintTimeoutRef.current);
   }, []);
 
+  // 키보드 단축키: H 로 힌트.
+  // input/textarea/contentEditable 포커스 중일 땐 무시 — 일반 타이핑을 방해하지 않도록.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== 'h' && e.key !== 'H') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      const tag = t?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || t?.isContentEditable) return;
+      if (won || autoPlaying) return;
+      e.preventDefault();
+      handleHint();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [handleHint, won, autoPlaying]);
+
   // 사용자가 어떤 동작을 하면 힌트는 자동으로 해제
   function withClearHint<T extends unknown[]>(fn: (...args: T) => void) {
     return (...args: T) => {
@@ -301,8 +318,9 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                 variant="secondary"
                 onClick={handleHint}
                 disabled={won || autoPlaying}
+                title="단축키: H"
               >
-                힌트
+                힌트 (H)
               </Button>
               <Button
                 variant="secondary"
@@ -529,7 +547,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
 
         <p className="ds-caption" style={{ marginTop: 24 }}>
           스톡을 클릭해서 카드를 뽑습니다. 카드를 드래그해 이동하고, 더블클릭하면 파운데이션으로 보냅니다.
-          막힐 때는 "힌트" 를 눌러 다음 한 수를 확인할 수 있습니다.
+          막힐 때는 <strong>H</strong> 키 또는 "힌트" 버튼으로 다음 한 수를 확인할 수 있습니다.
         </p>
       </div>
     </div>
