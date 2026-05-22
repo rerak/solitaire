@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Eyebrow } from '../../components/Badge';
 import { PageHeader } from '../../components/PageHeader';
+import { useAuth } from '../../auth/AuthContext';
 import { YutnoriSocket } from '../../ws/yutnoriSocket';
+import { saveActiveYutnoriRoom, clearActiveYutnoriRoom } from './session';
 import { YutnoriBoard } from './YutnoriBoard';
 import {
   THROW_DISTANCE,
@@ -24,20 +26,25 @@ type Props = {
 
 
 export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props) {
+  const { user } = useAuth();
   const [state, setState] = useState<GameState | null>(null);
   const [lastThrow, setLastThrow] = useState<{ thrower: PlayerIdx; throw: YutThrow } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [opponentLeft, setOpponentLeft] = useState(false);
   const [selectedThrowIdx, setSelectedThrowIdx] = useState<number | null>(null);
+  const [reconnecting, setReconnecting] = useState<number | null>(null);
   const sockRef = useRef<YutnoriSocket | null>(null);
 
   useEffect(() => {
-    const sock = new YutnoriSocket(roomCode, playerIdx, {
+    saveActiveYutnoriRoom({ roomCode, playerIdx, displayName });
+    const sock = new YutnoriSocket(roomCode, playerIdx, user?.id ?? 0, {
       onState: (s) => {
         setState(s);
         setOpponentLeft(false);
+        setReconnecting(null);
         // 새 throw 가 들어오면 선택 초기화
         if (s.pending_throws.length === 0) setSelectedThrowIdx(null);
+        if (s.phase === 'finished') clearActiveYutnoriRoom();
       },
       onYutResult: (thrower, throw_) => {
         setLastThrow({ thrower, throw: throw_ });
@@ -48,11 +55,12 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
         window.setTimeout(() => setError(null), 3000);
       },
       onOpponentLeft: () => setOpponentLeft(true),
+      onReconnecting: (attempt) => setReconnecting(attempt),
     });
     sock.connect();
     sockRef.current = sock;
     return () => sock.close();
-  }, [roomCode, playerIdx]);
+  }, [roomCode, playerIdx, user?.id, displayName]);
 
   const myTurn = !!state && state.current_player === playerIdx && state.phase !== 'finished';
   const waiting =
@@ -109,7 +117,13 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
               <Button variant="secondary" onClick={copyCodeToClipboard}>
                 코드 복사
               </Button>
-              <Button variant="primary" onClick={onLeave}>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  clearActiveYutnoriRoom();
+                  onLeave();
+                }}
+              >
                 나가기
               </Button>
             </>
@@ -119,6 +133,19 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
         {error && (
           <div className="ds-field-error mb-4" role="alert">
             {error}
+          </div>
+        )}
+
+        {reconnecting !== null && (
+          <div
+            className="ds-caption mb-4 p-3"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              borderLeft: '3px solid var(--color-primary)',
+            }}
+            role="status"
+          >
+            재연결 중… (시도 {reconnecting}/5)
           </div>
         )}
 

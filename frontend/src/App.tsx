@@ -11,7 +11,9 @@ import type { NavKey } from './components/Sidebar';
 import { TetrisGame } from './games/tetris/TetrisGame';
 import { YutnoriGame } from './games/yutnori/YutnoriGame';
 import { YutnoriLobby } from './games/yutnori/YutnoriLobby';
+import { clearActiveYutnoriRoom, loadActiveYutnoriRoom } from './games/yutnori/session';
 import type { PlayerIdx } from './games/yutnori/types';
+import { fetchYutnoriRoomInfo } from './api/yutnori';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import {
   DEFAULT_CARD_DESIGN_ID,
@@ -55,6 +57,32 @@ function AppContent() {
   useEffect(() => {
     localStorage.setItem(LS_DESIGN, cardDesignId);
   }, [cardDesignId]);
+
+  // 로그인 후 진행 중이던 윷놀이 방이 있으면 자동 재입장.
+  // 방이 이미 사라졌으면 (서버 재시작 / 완주) localStorage 도 정리.
+  useEffect(() => {
+    if (!user) return;
+    const saved = loadActiveYutnoriRoom();
+    if (!saved) return;
+    let cancelled = false;
+    fetchYutnoriRoomInfo(saved.roomCode)
+      .then(() => {
+        if (cancelled) return;
+        setView('lobby');
+        setGame({
+          kind: 'yutnori-play',
+          roomCode: saved.roomCode,
+          playerIdx: saved.playerIdx,
+          displayName: saved.displayName,
+        });
+      })
+      .catch(() => {
+        if (!cancelled) clearActiveYutnoriRoom();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   if (loading) {
     return (
