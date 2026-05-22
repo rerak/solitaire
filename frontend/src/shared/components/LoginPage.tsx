@@ -10,7 +10,7 @@ type Props = {
 };
 
 export function LoginPage({ onSwitchToSignup }: Props) {
-  const { login } = useAuth();
+  const { login, loginAsGuest } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +69,20 @@ export function LoginPage({ onSwitchToSignup }: Props) {
             {submitting ? '확인 중…' : '로그인'}
           </Button>
         </form>
+
+        <div className="mt-6">
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full"
+            onClick={loginAsGuest}
+          >
+            게스트로 입장 (저장 없이 플레이)
+          </Button>
+          <p className="ds-caption mt-2" style={{ fontSize: 11, opacity: 0.7 }}>
+            게스트는 통계 · XP · 도전과제 · 윷놀이 멀티가 비활성화됩니다.
+          </p>
+        </div>
 
         <div className="mt-8 pt-6 border-t border-[color:var(--color-hairline)] flex items-center justify-between">
           <span className="ds-caption">처음 오셨나요?</span>

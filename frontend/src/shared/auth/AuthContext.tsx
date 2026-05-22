@@ -15,14 +15,17 @@ import {
   type UserPublic,
 } from '../api/auth';
 import type { XpRewardPublic } from '../api/games';
-import { getToken, setToken } from '../api/client';
+import { getToken, GUEST_TOKEN, isGuestMode, setToken } from '../api/client';
 
 type AuthContextValue = {
   user: UserPublic | null;
   /** 첫 로딩 중 (저장된 토큰으로 /me 확인 중) */
   loading: boolean;
+  /** 게스트 모드 — 백엔드 저장 없이 게임만 즐기는 임시 세션. */
+  isGuest: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string) => Promise<void>;
+  loginAsGuest: () => void;
   logout: () => void;
   /** 게임 완료 응답의 progression 으로 사용자 진행을 즉시 반영. */
   updateProgression: (p: ProgressionPublic) => void;
@@ -31,17 +34,34 @@ type AuthContextValue = {
   reportReward: (r: XpRewardPublic | null | undefined) => void;
 };
 
+/** 게스트 세션의 가짜 유저 — UI 가 user 가 있을 때처럼 자연스럽게 동작하도록. */
+const GUEST_USER: UserPublic = {
+  id: -1,
+  email: 'guest@local',
+  created_at: new Date().toISOString(),
+  progression: {
+    total_xp: 0,
+    level: 1,
+    xp_into_level: 0,
+    xp_needed: 100,
+  },
+};
+
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<UserPublic | null>(null);
-  const [loading, setLoading] = useState<boolean>(() => getToken() !== null);
+  const [user, setUser] = useState<UserPublic | null>(() =>
+    isGuestMode() ? GUEST_USER : null,
+  );
+  const [loading, setLoading] = useState<boolean>(
+    () => getToken() !== null && !isGuestMode(),
+  );
   const [lastReward, setLastReward] = useState<XpRewardPublic | null>(null);
 
-  // 앱 시작 시 저장된 토큰이 있으면 /me 로 검증
+  // 앱 시작 시 저장된 토큰이 있으면 /me 로 검증. 게스트면 그 단계를 건너뛴다.
   useEffect(() => {
     let cancelled = false;
-    if (getToken() === null) {
+    if (getToken() === null || isGuestMode()) {
       setLoading(false);
       return;
     }
@@ -82,6 +102,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(res.user);
   }, []);
 
+  const loginAsGuest = useCallback(() => {
+    setToken(GUEST_TOKEN);
+    setUser(GUEST_USER);
+    setLastReward(null);
+  }, []);
+
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
@@ -96,18 +122,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (r && r.amount > 0) setLastReward(r);
   }, []);
 
+  const isGuest = user?.id === -1;
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       loading,
+      isGuest,
       login,
       signup,
+      loginAsGuest,
       logout,
       updateProgression,
       lastReward,
       reportReward,
     }),
-    [user, loading, login, signup, logout, updateProgression, lastReward, reportReward],
+    [
+      user,
+      loading,
+      isGuest,
+      login,
+      signup,
+      loginAsGuest,
+      logout,
+      updateProgression,
+      lastReward,
+      reportReward,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

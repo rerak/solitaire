@@ -3,7 +3,10 @@
  *
  * - 토큰이 있으면 Authorization 헤더에 자동으로 붙인다.
  * - 응답이 4xx/5xx면 ApiError 를 throw 한다 (FastAPI 의 `{detail: string}` 메시지를 포함).
+ * - 게스트 토큰(GUEST_TOKEN) 이면 서버를 호출하지 않고 mock 응답을 즉시 돌려준다.
  */
+
+import { GUEST_TOKEN, guestMockResponse, isGuestToken } from './guest';
 
 const TOKEN_KEY = 'solitaire-auth-token';
 
@@ -33,6 +36,12 @@ export function setToken(token: string | null): void {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
+export function isGuestMode(): boolean {
+  return isGuestToken(getToken());
+}
+
+export { GUEST_TOKEN };
+
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
@@ -42,6 +51,18 @@ type RequestOptions = {
 
 export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, auth = true } = opts;
+
+  // 게스트 모드 — 서버 호출 대신 mock 응답.
+  // PUT/POST 도 body 를 그대로 echo 하거나 정해진 mock 으로 응답.
+  if (auth) {
+    const tok = getToken();
+    if (isGuestToken(tok)) {
+      const mock = guestMockResponse(path, method);
+      if (mock !== null) return mock as T;
+      // 게스트가 처리할 수 없는 엔드포인트 — 명확히 차단.
+      throw new ApiError('게스트 모드에서는 사용할 수 없는 기능입니다.', 401);
+    }
+  }
 
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';

@@ -33,7 +33,7 @@ export function Sidebar({
   onResumeGame,
   onGoHome,
 }: Props) {
-  const { user, logout } = useAuth();
+  const { user, isGuest, logout } = useAuth();
   const [logoBroken, setLogoBroken] = useState(false);
 
   return (
@@ -96,13 +96,28 @@ export function Sidebar({
       </nav>
 
       <div className="ds-sidebar__footer">
-        {user?.progression && <ProgressBar progression={user.progression} />}
+        {!isGuest && user?.progression && <ProgressBar progression={user.progression} />}
+        {isGuest && (
+          <div
+            className="ds-eyebrow"
+            style={{
+              color: 'var(--color-primary)',
+              padding: '6px 8px',
+              border: '1px solid var(--color-hairline)',
+              borderRadius: 4,
+              textAlign: 'center',
+              marginBottom: 6,
+            }}
+          >
+            게스트 모드
+          </div>
+        )}
         <div className="ds-eyebrow" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {user?.email ?? '게스트'}
+          {isGuest ? '저장되지 않음' : (user?.email ?? '게스트')}
         </div>
         <button type="button" onClick={logout} className="ds-nav-item" aria-label="로그아웃">
           <span className="ds-nav-item__icon">⎋</span>
-          <span>로그아웃</span>
+          <span>{isGuest ? '나가기' : '로그아웃'}</span>
         </button>
       </div>
     </aside>

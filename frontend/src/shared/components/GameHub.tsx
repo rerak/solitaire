@@ -1,6 +1,7 @@
 import { Eyebrow } from './Badge';
 import { PageHeader } from './PageHeader';
 import { Hub3D } from '../hub3d/Hub3D';
+import { useAuth } from '../auth/AuthContext';
 
 type GameCardSpec = {
   id: 'solitaire' | 'tetris' | 'yutnori' | 'breakout' | 'freecell';
@@ -26,7 +27,8 @@ export function GameHub({
   onPlayBreakout,
   onPlayFreeCell,
 }: Props) {
-  const games: GameCardSpec[] = [
+  const { isGuest } = useAuth();
+  const games: (GameCardSpec & { disabled?: boolean; disabledReason?: string })[] = [
     {
       id: 'solitaire',
       eyebrow: '카드 · 1인',
@@ -66,6 +68,8 @@ export function GameHub({
       tagline: '방 코드를 공유해 친구와 실시간으로 즐기는 전통 보드 게임.',
       preview: <YutnoriPreview />,
       onClick: onPlayYutnori,
+      disabled: isGuest,
+      disabledReason: '게스트는 멀티 게임을 즐길 수 없습니다',
     },
   ];
 
@@ -81,12 +85,16 @@ export function GameHub({
               type="button"
               onClick={g.onClick}
               className="ds-choice-card"
-              style={{ padding: 24 }}
+              style={{ padding: 24, opacity: g.disabled ? 0.4 : 1 }}
+              disabled={g.disabled}
+              title={g.disabled ? g.disabledReason : undefined}
             >
               <div className="ds-choice-card__preview">{g.preview}</div>
               <Eyebrow>{g.eyebrow}</Eyebrow>
               <div className="ds-choice-card__title">{g.title}</div>
-              <div className="ds-caption">{g.tagline}</div>
+              <div className="ds-caption">
+                {g.disabled ? g.disabledReason : g.tagline}
+              </div>
             </button>
           ))}
         </div>
