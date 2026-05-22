@@ -4,6 +4,8 @@ import {
   CUSTOM_DESIGN_ID,
   CUSTOM_PATTERNS,
   buildCustomDesign,
+  patternUsesAccent,
+  patternUsesRotation,
   type CardDesign,
   type CustomBackPattern,
   type CustomCardBack,
@@ -185,16 +187,15 @@ function CustomBackEditor({
 
       <div className="grid gap-6 sm:grid-cols-[1fr_auto] items-start">
         <div className="flex flex-col gap-4">
-          <ColorRow
-            label="배경색"
-            value={value.color1}
-            onChange={(c) => update('color1', c)}
-          />
-          <ColorRow
-            label="패턴색"
-            value={value.color2}
-            onChange={(c) => update('color2', c)}
-          />
+          <ColorRow label="배경색" value={value.color1} onChange={(c) => update('color1', c)} />
+          <ColorRow label="패턴색" value={value.color2} onChange={(c) => update('color2', c)} />
+          {patternUsesAccent(value.pattern) && (
+            <ColorRow
+              label="액센트"
+              value={value.color3}
+              onChange={(c) => update('color3', c)}
+            />
+          )}
 
           <div>
             <div className="ds-eyebrow mb-2">패턴</div>
@@ -208,8 +209,7 @@ function CustomBackEditor({
                   style={{
                     height: 32,
                     padding: '6px 12px',
-                    borderColor:
-                      value.pattern === p.id ? 'var(--color-primary)' : undefined,
+                    borderColor: value.pattern === p.id ? 'var(--color-primary)' : undefined,
                     borderWidth: value.pattern === p.id ? 2 : 1,
                   }}
                 >
@@ -218,6 +218,28 @@ function CustomBackEditor({
               ))}
             </div>
           </div>
+
+          <SliderRow
+            label="격자 밀도"
+            min={0.5}
+            max={2}
+            step={0.1}
+            value={value.scale}
+            display={`${value.scale.toFixed(1)}×`}
+            onChange={(v) => update('scale', v)}
+          />
+
+          {patternUsesRotation(value.pattern) && (
+            <SliderRow
+              label="회전"
+              min={0}
+              max={180}
+              step={5}
+              value={value.rotation}
+              display={`${value.rotation}°`}
+              onChange={(v) => update('rotation', v)}
+            />
+          )}
 
           <div>
             <div className="ds-eyebrow mb-2">앞면 변형</div>
@@ -248,6 +270,52 @@ function CustomBackEditor({
         </div>
       </div>
     </div>
+  );
+}
+
+function SliderRow({
+  label,
+  min,
+  max,
+  step,
+  value,
+  display,
+  onChange,
+}: {
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  display: string;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <label className="flex items-center gap-3">
+      <span className="ds-eyebrow" style={{ minWidth: 64 }}>
+        {label}
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        style={{ flex: 1, minWidth: 120, maxWidth: 220 }}
+      />
+      <span
+        style={{
+          fontFamily: 'var(--font-mono, monospace)',
+          fontSize: 13,
+          color: 'var(--color-body-muted)',
+          minWidth: 40,
+          textAlign: 'right',
+        }}
+      >
+        {display}
+      </span>
+    </label>
   );
 }
 
