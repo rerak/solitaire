@@ -4,6 +4,7 @@ import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { signalPet } from '../../shared/components/petEvents';
+import { triggerFx } from '../../shared/fx/effectsBus';
 import { YutnoriSocket } from './socket';
 import { saveActiveYutnoriRoom, clearActiveYutnoriRoom } from './session';
 import { YutnoriBoard } from './YutnoriBoard';
@@ -60,6 +61,14 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
         if (throwingTimer.current !== null) {
           window.clearTimeout(throwingTimer.current);
           throwingTimer.current = null;
+        }
+        // 윷/모는 한번 더 — 금색으로 강조, 빽도는 분홍색, 나머지는 시안.
+        const isLucky = throw_ === 'yut' || throw_ === 'mo';
+        const isBack = throw_ === 'back';
+        const color = isLucky ? '#fde047' : isBack ? '#f472b6' : '#22d3ee';
+        triggerFx('floatText', { text: THROW_LABEL[throw_], color });
+        if (isLucky) {
+          triggerFx('sparkle', { color, count: 9 });
         }
         window.setTimeout(() => setLastThrow(null), 1800);
       },

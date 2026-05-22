@@ -11,9 +11,11 @@ import {
   BRICK_W,
   FIELD_H,
   FIELD_W,
+  ITEM_COLOR,
   ITEM_DROP_CHANCE,
   ITEM_FALL_SPEED,
   ITEM_H,
+  ITEM_LABEL,
   ITEM_TYPES,
   ITEM_W,
   MAX_LEVEL,
@@ -48,6 +50,7 @@ export function createGame(level = 1): GameState {
     paused: false,
     phase: 'playing',
     combo: 0,
+    fxQueue: [],
   };
 }
 
@@ -147,6 +150,13 @@ export function step(
     if (paddleCatches(it, state.paddle)) {
       applyItem(state, it.type, now);
       state.itemsCollected += 1;
+      state.fxQueue.push({
+        kind: 'item',
+        x: it.x + ITEM_W / 2,
+        y: PADDLE_Y,
+        label: ITEM_LABEL[it.type],
+        color: ITEM_COLOR[it.type],
+      });
       return false;
     }
     return true;
@@ -272,6 +282,13 @@ function damageBrick(state: GameState, br: Brick, now: number): void {
     state.combo += 1;
     const comboBonus = Math.max(0, state.combo - 1) * 5;
     state.score += br.score + comboBonus;
+    // 시각 효과: 깨진 벽돌 위치 + 색깔
+    state.fxQueue.push({
+      kind: 'brick',
+      x: br.x + BRICK_W / 2,
+      y: br.y + BRICK_H / 2,
+      color: br.color,
+    });
     // 아이템 드롭
     if (Math.random() < ITEM_DROP_CHANCE) {
       const type = ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)];

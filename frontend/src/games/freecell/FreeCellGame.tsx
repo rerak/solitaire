@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { signalPet } from '../../shared/components/petEvents';
+import { triggerFx } from '../../shared/fx/effectsBus';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
@@ -73,6 +74,29 @@ export function FreeCellGame({ design, onEndGame }: Props) {
 
   const { wrapperRef, cardW } = useResponsiveCardWidth();
   useTick(!won);
+
+  // foundation 슬롯 위치를 알기 위한 ref + 직전 카드 수 비교로 sparkle 효과
+  const foundationRefs = useRef<Array<HTMLDivElement | null>>([null, null, null, null]);
+  const prevFoundationCountsRef = useRef<number[]>(state.foundations.map((p) => p.length));
+  useEffect(() => {
+    const prev = prevFoundationCountsRef.current;
+    state.foundations.forEach((pile, i) => {
+      if (pile.length > (prev[i] ?? 0)) {
+        const el = foundationRefs.current[i];
+        const rect = el?.getBoundingClientRect();
+        const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+        const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+        const isAce = pile.length === 1;
+        triggerFx('sparkle', {
+          x: cx,
+          y: cy,
+          count: isAce ? 9 : 6,
+          color: isAce ? '#fbbf24' : '#fde68a',
+        });
+      }
+    });
+    prevFoundationCountsRef.current = state.foundations.map((p) => p.length);
+  }, [state.foundations]);
 
   const cardH = Math.round(cardW * (112 / 80));
   const colGap = Math.max(6, Math.round(cardW * GAP_RATIO));
@@ -247,8 +271,13 @@ export function FreeCellGame({ design, onEndGame }: Props) {
               const pile = state.foundations[i];
               const top = pile[pile.length - 1];
               return (
-                <PileSlot
+                <div
                   key={`fnd-${i}`}
+                  ref={(el) => {
+                    foundationRefs.current[i] = el;
+                  }}
+                >
+                <PileSlot
                   width={cardW}
                   height={cardH}
                   onDragOver={handleDragOver}
@@ -272,6 +301,7 @@ export function FreeCellGame({ design, onEndGame }: Props) {
                     </div>
                   )}
                 </PileSlot>
+                </div>
               );
             })}
           </div>

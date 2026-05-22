@@ -131,6 +131,12 @@ export type GameState = {
   phase: 'playing' | 'won' | 'lost' | 'next';
   /** 콤보(연속 벽돌 깨기) — 패들 부딪힐 때마다 리셋. 점수 보너스용. */
   combo: number;
+  /** 다음 React 틱에서 EffectsLayer 에 보낼 시각 효과 이벤트 큐.
+   *  필드 좌표 (x, y) — 컴포넌트에서 캔버스 rect 로 viewport 변환 후 발사. */
+  fxQueue: Array<
+    | { kind: 'brick'; x: number; y: number; color: string }
+    | { kind: 'item'; x: number; y: number; label: string; color: string }
+  >;
 };
 
 export const MAX_LEVEL = 3;

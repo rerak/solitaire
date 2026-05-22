@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { signalPet } from '../../shared/components/petEvents';
+import { triggerFx } from '../../shared/fx/effectsBus';
 import { completeTetrisGame } from './api';
 import type { GameCompleteResponse } from '../../shared/api/games';
 import { Button } from '../../shared/components/Button';
@@ -128,11 +129,29 @@ export function TetrisGame({ onEndGame }: Props) {
     setState(createGame());
   }, []);
 
-  // 라인 클리어 시 펫이 dance — 직전 lines 와 비교
+  // 라인 클리어 시 펫이 dance — 직전 lines 와 비교 + 시각 효과
   const prevLinesRef = useRef(state.lines);
+  const boardWrapRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (state.lines > prevLinesRef.current && !state.isGameOver) {
+    const cleared = state.lines - prevLinesRef.current;
+    if (cleared > 0 && !state.isGameOver) {
       signalPet('dance');
+      const rect = boardWrapRef.current?.getBoundingClientRect();
+      const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+      const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+      // 1줄: 작은 사파이어 입자 / 2줄: 보라 / 3줄: 마젠타 / 4줄(TETRIS): 황금 + 글로우
+      if (cleared >= 4) {
+        triggerFx('floatText', { x: cx, y: cy, text: 'TETRIS!', color: '#fde047' });
+        triggerFx('sparkle', { x: cx, y: cy, color: '#fde047', count: 10 });
+        triggerFx('glow', { color: 'rgba(253, 224, 71, 0.22)' });
+      } else if (cleared >= 2) {
+        const label = cleared === 3 ? 'TRIPLE' : 'DOUBLE';
+        const col = cleared === 3 ? '#f472b6' : '#a855f7';
+        triggerFx('floatText', { x: cx, y: cy, text: label, color: col });
+        triggerFx('burst', { x: cx, y: cy, color: col, count: 8 });
+      } else {
+        triggerFx('burst', { x: cx, y: cy, color: '#22d3ee', count: 5 });
+      }
     }
     prevLinesRef.current = state.lines;
   }, [state.lines, state.isGameOver]);
@@ -194,7 +213,7 @@ export function TetrisGame({ onEndGame }: Props) {
 
         <div className="flex flex-wrap items-start gap-6">
           {/* 보드 */}
-          <div className="relative">
+          <div className="relative" ref={boardWrapRef}>
             <Board cells={display} cellSize={cell} />
 
             {state.isPaused && !state.isGameOver && (

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../shared/auth/AuthContext';
 import { signalPet } from '../../../shared/components/petEvents';
+import { triggerFx } from '../../../shared/fx/effectsBus';
 import type { CardDesign } from '../../../shared/cards/designs';
 import type { GameState, PileId } from '../types';
 import {
@@ -113,6 +114,31 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
 
   const { wrapperRef, cardW } = useResponsiveCardWidth();
   useTick(!won);
+
+  // foundation 슬롯의 화면 위치를 알기 위한 ref — sparkle 효과 발사용
+  const foundationRefs = useRef<Array<HTMLDivElement | null>>([null, null, null, null]);
+  // 직전 foundation 카드 수 — 새로 카드가 올라온 슬롯만 감지
+  const prevFoundationCountsRef = useRef<number[]>(state.foundations.map((p) => p.length));
+  useEffect(() => {
+    const prev = prevFoundationCountsRef.current;
+    state.foundations.forEach((pile, i) => {
+      if (pile.length > (prev[i] ?? 0)) {
+        const el = foundationRefs.current[i];
+        const rect = el?.getBoundingClientRect();
+        const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+        const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+        // 에이스(첫 장)는 더 화려하게, 나머지는 잔잔하게
+        const isAce = pile.length === 1;
+        triggerFx('sparkle', {
+          x: cx,
+          y: cy,
+          count: isAce ? 9 : 6,
+          color: isAce ? '#fbbf24' : '#fde68a',
+        });
+      }
+    });
+    prevFoundationCountsRef.current = state.foundations.map((p) => p.length);
+  }, [state.foundations]);
 
   const diffInfo = getDifficulty(state.difficulty);
   const cardH = Math.round(cardW * (112 / 80));
@@ -480,6 +506,9 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
               return (
                 <div
                   key={i}
+                  ref={(el) => {
+                    foundationRefs.current[i] = el;
+                  }}
                   className={won ? 'ds-foundation--win' : undefined}
                   style={{ animationDelay: won ? `${i * 80}ms` : undefined }}
                 >

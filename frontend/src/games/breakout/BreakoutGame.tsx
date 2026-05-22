@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { signalPet } from '../../shared/components/petEvents';
+import { triggerFx } from '../../shared/fx/effectsBus';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
@@ -163,6 +164,23 @@ export function BreakoutGame({ onEndGame }: Props) {
       step(s, dt, { paddleX: inputRef.current.paddleX }, now);
 
       drawGame(canvasRef.current, s, now);
+
+      // fxQueue 비우면서 viewport 좌표로 변환해 EffectsLayer 로 전송
+      if (s.fxQueue.length > 0 && canvasRef.current) {
+        const rect = canvasRef.current.getBoundingClientRect();
+        const sx = rect.width / FIELD_W;
+        const sy = rect.height / FIELD_H;
+        for (const ev of s.fxQueue) {
+          const vx = rect.left + ev.x * sx;
+          const vy = rect.top + ev.y * sy;
+          if (ev.kind === 'brick') {
+            triggerFx('burst', { x: vx, y: vy, color: ev.color, count: 5 });
+          } else {
+            triggerFx('floatText', { x: vx, y: vy, text: ev.label, color: ev.color });
+          }
+        }
+        s.fxQueue.length = 0;
+      }
 
       setHudTick((v) => (v + 1) % 1024);
       raf = requestAnimationFrame(loop);
