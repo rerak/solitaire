@@ -127,34 +127,105 @@ export function YutnoriBoard({
         );
       })}
 
-      {/* 말 — cx/cy 에 CSS transition 을 걸어 위치 변경 시 자연스럽게 슬라이드 */}
+      {/* 말 — 칸별로 그림. 같은 칸에 있는 동일 팀 말들은 stack 으로 묶어 한 묶음 + 개수 표시. */}
       {[...buckets.entries()].map(([pos, pieces]) => {
         const node = NODE_BY_ID[pos];
         if (!node) return null;
-        return pieces.map((pc, i) => {
-          const key = pieceKey(pc);
+
+        // 팀별로 그룹화. 출발선(20)은 stack 이 아니라 대기열 → 팀별로도 따로 펼침.
+        const teamGroups = new Map<number, Piece[]>();
+        for (const pc of pieces) {
+          const arr = teamGroups.get(pc.owner) ?? [];
+          arr.push(pc);
+          teamGroups.set(pc.owner, arr);
+        }
+
+        const renderGroup = (
+          team: number,
+          group: Piece[],
+          groupIndex: number,
+          totalGroups: number,
+        ) => {
+          // 출발선이면 개별 dot 들을 약간씩 펼쳐 보여주고 개수 라벨 추가.
+          // 보드 위면 stack 1개를 그리고 개수 뱃지 표시 (대표 말 1개 클릭으로 전체 이동).
+          if (pos === 20) {
+            // 대기열 — 팀별로 가로로 살짝 펼침
+            const xOffset = (team % 2 === 0 ? -1 : 1) * 2.5;
+            return group.map((pc, i) => {
+              const key = pieceKey(pc);
+              const isSelectable = selectablePieceIds?.has(key);
+              const isHighlighted = highlightedPieceKey === key;
+              const dy = i * 1.6 - (group.length - 1) * 0.8;
+              return (
+                <circle
+                  key={key}
+                  cx={node.x + xOffset}
+                  cy={node.y + dy}
+                  r={2}
+                  fill={playerColor(pc.owner)}
+                  stroke={isHighlighted ? '#fff' : 'rgba(0,0,0,0.5)'}
+                  strokeWidth={isHighlighted ? 1 : 0.4}
+                  onClick={() => isSelectable && onPieceClick?.(pc)}
+                  style={{
+                    cursor: isSelectable ? 'pointer' : 'default',
+                    opacity: isSelectable ? 1 : 0.55,
+                    filter: isSelectable
+                      ? 'drop-shadow(0 0 1.5px rgba(255,255,255,0.6))'
+                      : undefined,
+                    transition:
+                      'cx 360ms cubic-bezier(0.4, 0.0, 0.2, 1), cy 360ms cubic-bezier(0.4, 0.0, 0.2, 1)',
+                  }}
+                />
+              );
+            });
+          }
+          // 보드 위 — stack 1 묶음. 대표 = 첫 번째.
+          const rep = group[0];
+          const key = pieceKey(rep);
           const isSelectable = selectablePieceIds?.has(key);
           const isHighlighted = highlightedPieceKey === key;
-          const offset = i * 1.8 - (pieces.length - 1) * 0.9;
+          const xOffset = groupIndex * 3 - (totalGroups - 1) * 1.5;
           return (
-            <circle
-              key={key}
-              cx={node.x + offset}
-              cy={node.y - 0.5}
-              r={2.4}
-              fill={playerColor(pc.owner)}
-              stroke={isHighlighted ? '#fff' : 'rgba(0,0,0,0.5)'}
-              strokeWidth={isHighlighted ? 1 : 0.4}
-              onClick={() => isSelectable && onPieceClick?.(pc)}
-              style={{
-                cursor: isSelectable ? 'pointer' : 'default',
-                filter: isSelectable ? 'drop-shadow(0 0 1.5px rgba(255,255,255,0.5))' : undefined,
-                transition:
-                  'cx 360ms cubic-bezier(0.4, 0.0, 0.2, 1), cy 360ms cubic-bezier(0.4, 0.0, 0.2, 1)',
-              }}
-            />
+            <g key={`stack-${team}`}>
+              <circle
+                cx={node.x + xOffset}
+                cy={node.y - 0.5}
+                r={2.7}
+                fill={playerColor(rep.owner)}
+                stroke={isHighlighted ? '#fff' : 'rgba(0,0,0,0.6)'}
+                strokeWidth={isHighlighted ? 1.2 : 0.5}
+                onClick={() => isSelectable && onPieceClick?.(rep)}
+                style={{
+                  cursor: isSelectable ? 'pointer' : 'default',
+                  filter: isSelectable
+                    ? 'drop-shadow(0 0 1.5px rgba(255,255,255,0.55))'
+                    : undefined,
+                  transition:
+                    'cx 360ms cubic-bezier(0.4, 0.0, 0.2, 1), cy 360ms cubic-bezier(0.4, 0.0, 0.2, 1)',
+                }}
+              />
+              {group.length > 1 && (
+                <text
+                  x={node.x + xOffset}
+                  y={node.y + 0.4}
+                  fontSize={2.6}
+                  textAnchor="middle"
+                  fill="#fff"
+                  style={{
+                    fontFamily: 'var(--font-text)',
+                    fontWeight: 700,
+                    pointerEvents: 'none',
+                  }}
+                >
+                  ×{group.length}
+                </text>
+              )}
+            </g>
           );
-        });
+        };
+
+        const groupArr = [...teamGroups.entries()];
+        return groupArr.map(([team, group], i) => renderGroup(team, group, i, groupArr.length));
       })}
     </svg>
   );

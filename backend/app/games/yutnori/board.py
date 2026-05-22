@@ -140,19 +140,43 @@ def compute_path(start: int, steps: int) -> list[int]:
             if pos == GOAL:
                 break
     else:
-        # 빽도 (-1) — 단순 뒤로 가기. 출발선 이전이면 GOAL 처리하지 않음.
-        # 표준 윷놀이 빽도 규칙: 1칸 뒤. 출발선 위에 있으면 적용 안 함.
-        # 간단히 START(20) → 19, 19 → 18 ... 같이 외곽만 역행.
+        # 빽도 — 외곽이든 대각선이든 한 칸씩 들어온 길을 역행.
         for _ in range(-steps):
-            pos = _prev_outer(pos)
+            nxt = prev_position(pos)
+            if nxt == pos:
+                # 역행 경로를 알 수 없는 자리 — 그대로 멈춤.
+                break
+            pos = nxt
             path.append(pos)
     return path
 
 
+_OUTER_ORDER: Final = [20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+
+# 대각선 셀에서 빽도 시 "들어온 길" 한 칸 뒤. 사양:
+#   "대각선 코스로 진입한 직후에서 백도가 나오면, 들어왔던 길을 역행하여 다시
+#    모퉁이 방으로 돌아간다."
+# 중앙(28)에서는 들어온 방향이 모호하지만 (TR 또는 TL) 일반적인 진입 경로인
+# TR(22) 쪽으로 되돌아간다 — 정확한 추적은 향후 piece 별 이동 메모리 도입 필요.
+_DIAG_PREV: Final = {
+    21: 5,   # TR 대각 1st → TR 모퉁이
+    22: 21,  # TR 대각 2nd → 1st
+    23: 10,  # TL 대각 1st → TL 모퉁이
+    24: 23,  # TL 대각 2nd → 1st
+    28: 22,  # 중앙 → TR 대각 2nd (들어온 길 기본값)
+    27: 28,  # 도착 직전 1 → 중앙
+    26: 27,  # 도착 직전 2 → 1
+}
+
+
+def prev_position(pos: int) -> int:
+    """1칸 역행. 외곽이면 외곽으로, 대각선이면 들어온 길을 따라."""
+    if pos in _OUTER_ORDER:
+        idx = _OUTER_ORDER.index(pos)
+        return _OUTER_ORDER[(idx - 1) % len(_OUTER_ORDER)]
+    return _DIAG_PREV.get(pos, pos)
+
+
 def _prev_outer(pos: int) -> int:
-    """외곽에서 한 칸 뒤로. 안 가본 길이면 그대로."""
-    OUTER_ORDER = [20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
-    if pos in OUTER_ORDER:
-        idx = OUTER_ORDER.index(pos)
-        return OUTER_ORDER[(idx - 1) % len(OUTER_ORDER)]
-    return pos  # 지름길 내부에서는 빽도 무효 (단순화)
+    """이전 코드 호환용 — 새 코드는 prev_position 을 쓰세요."""
+    return prev_position(pos)

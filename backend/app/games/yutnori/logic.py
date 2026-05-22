@@ -115,21 +115,22 @@ def vote_rematch(state: GameState, player_idx: PlayerIdx) -> bool:
 
 # ---------- 윷 던지기 ----------
 
-# 실제 윷가락 4개 던지기 확률 분포 (실측 근사):
-#   도(1): 약 25%   - 평1
-#   개(2): 약 37.5% - 평2
-#   걸(3): 약 25%   - 평3
-#   윷(4): 약 6.25% - 평4
-#   모(0): 약 6.25% - 평0 (모두 둥근면)
-# 단순히 4개 동전을 던지는 모델 = 6.25/25/37.5/25/6.25.
-# 빽도는 별도 확률 ~3% 로 가끔 등장 (특별한 윷가락 1개 표식)
+# 윷가락 4개 던지기 표준 확률 (이항 분포):
+#   도(1): 25%    - 평1면
+#   개(2): 37.5%  - 평2면
+#   걸(3): 25%    - 평3면
+#   윷(4): 6.25%  - 평4면
+#   모(0): 6.25%  - 평0면
+# 빽도는 윷가락 1개에 표식이 있어 도(1) 결과 중 일부가 빽도가 된다.
+# 여기서는 표식 윷가락이 단독으로 위로 올라온 도(약 6.25%) 의 약 1/2 인 ~3% 로
+# 백도로 변환 — 게임 다양성을 위해 의도적으로 조금 높임.
 THROW_WEIGHTS: list[tuple[YutThrow, float]] = [
-    (YutThrow.MO, 0.06),
-    (YutThrow.DO, 0.23),
-    (YutThrow.GAE, 0.35),
-    (YutThrow.GEOL, 0.24),
-    (YutThrow.YUT, 0.06),
-    (YutThrow.BACK_DO, 0.06),
+    (YutThrow.DO, 0.22),       # 도 - 표식 윷이 안 올라온 경우만
+    (YutThrow.GAE, 0.375),     # 개
+    (YutThrow.GEOL, 0.25),     # 걸
+    (YutThrow.YUT, 0.0625),    # 윷
+    (YutThrow.MO, 0.0625),     # 모
+    (YutThrow.BACK_DO, 0.03),  # 빽도 - 표식 윷 단독 표면
 ]
 
 
@@ -169,11 +170,26 @@ def list_movable_pieces(state: GameState, distance: int) -> list[Piece]:
     for piece in p.pieces:
         if piece.finished:
             continue
-        # 빽도(-1)는 START 위치에 있는 말엔 사용 불가 (단순화)
+        # 빽도(-1)는 START 위치에 있는 말엔 사용 불가
         if distance < 0 and piece.position == board.START:
             continue
         result.append(piece)
     return result
+
+
+def has_any_valid_move(state: GameState) -> bool:
+    """
+    현재 플레이어가 pending_throws 중 하나라도 사용해 어떤 말이라도 이동할 수
+    있는지. 모두 빽도인데 보드에 말이 없는 경우 등에서 False — 이때 클라이언트는
+    "이동 불가 → 턴 넘기기" 안내를 띄울 수 있다.
+    """
+    if not state.pending_throws:
+        return True
+    for throw in state.pending_throws:
+        distance = THROW_DISTANCE[throw]
+        if list_movable_pieces(state, distance):
+            return True
+    return False
 
 
 def _pieces_at(state: GameState, pos: int) -> list[Piece]:
@@ -215,12 +231,27 @@ def move_piece(
     if distance < 0 and piece.position == board.START:
         return False, "출발선에 있는 말은 빽도를 쓸 수 없습니다."
 
-    # 업기: 같은 위치에 자기 말들이 있으면 함께 이동
-    moving = [p for p in cur_player.pieces if p.position == piece.position and not p.finished]
+    # 업기 규칙 — 출발선(START)에 있는 말들은 stack 이 아니라 "대기 중인 개별 말"
+    # 이므로 한 번에 하나만 출발. 보드 위(START 외)에서 같은 칸에 자기 말이
+    # 모여 있으면 이미 업힌 stack 으로 함께 이동.
+    if piece.position == board.START:
+        moving = [piece]
+    else:
+        moving = [
+            p
+            for p in cur_player.pieces
+            if p.position == piece.position and not p.finished
+        ]
 
     # 경로 계산 (start 는 piece.position)
     path = board.compute_path(piece.position, distance)
     end_pos = path[-1]
+
+    # 빽도로 더 갈 곳이 없어 출발 대기 상태로 되돌아간 경우는 무효 처리
+    # (예: 21 에서 빽도 → 5(외곽) 가 아닌 출발선 진입을 막음. 현재 prev 테이블
+    # 상 보드를 벗어나지는 않지만, 방어적으로 체크.)
+    if distance < 0 and end_pos == piece.position:
+        return False, "이 위치에서 빽도를 쓸 수 없습니다."
 
     # 잡기 검사: 도착 지점에 상대 말이 있으면 다 잡아서 START 로 보냄
     captured = False

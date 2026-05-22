@@ -103,10 +103,23 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
     const distance = THROW_DISTANCE[throwUsed];
     const me = state.players[playerIdx];
     const ids = new Set<string>();
-    for (const p of me.pieces) {
-      if (p.finished) continue;
-      // 빽도: 출발선 위 말은 안 됨 (단순화)
-      if (distance < 0 && p.position === 20) continue;
+
+    // 보드 위 stack 은 같이 움직이므로 위치당 대표 하나만 선택 가능하게.
+    // 출발선(START=20) 의 말들은 stack 이 아니라 대기열이라 따로 처리.
+    const startPieces = me.pieces.filter((p) => !p.finished && p.position === 20);
+    const onBoard = me.pieces.filter((p) => !p.finished && p.position !== 20);
+
+    // 출발선 — 한 번에 한 개만 내보낼 수 있으니 '첫 번째' 말만 선택 가능.
+    // 빽도면 출발선 말은 안 됨.
+    if (distance >= 0 && startPieces.length > 0) {
+      ids.add(`${startPieces[0].owner}-${startPieces[0].id}`);
+    }
+
+    // 보드 위 — 같은 위치의 말들은 stack 이라 묶여 움직임. 위치당 첫 번째 하나만 표시.
+    const seenPositions = new Set<number>();
+    for (const p of onBoard) {
+      if (seenPositions.has(p.position)) continue;
+      seenPositions.add(p.position);
       ids.add(`${p.owner}-${p.id}`);
     }
     return ids;
@@ -460,6 +473,18 @@ function PhasePanel({
               </button>
             ))}
           </div>
+          {myTurn && !state.has_valid_move && (
+            <div
+              className="ds-caption mt-3 p-2"
+              style={{
+                background: 'var(--color-canvas)',
+                borderLeft: '3px solid var(--color-primary)',
+              }}
+              role="status"
+            >
+              현재 결과로는 움직일 수 있는 말이 없습니다. "턴 넘기기"를 눌러 주세요.
+            </div>
+          )}
           {myTurn && (
             <Button variant="secondary" onClick={onSkip} className="w-full mt-3">
               이동 불가 → 턴 넘기기

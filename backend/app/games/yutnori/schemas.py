@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .logic import has_any_valid_move
 from .types import GameState
 
 
@@ -38,4 +39,6 @@ def state_to_dict(s: GameState) -> dict[str, Any]:
         "winner": s.winner,
         "rematch_votes": sorted(list(s.rematch_votes)),
         "turn_deadline_epoch": s.turn_deadline_epoch,
+        # 클라이언트가 "이동 불가 → 자동 패스" UI 를 표시할지 결정.
+        "has_valid_move": has_any_valid_move(s),
     }

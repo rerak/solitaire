@@ -54,6 +54,8 @@ export type GameState = {
   rematch_votes: PlayerIdx[];
   /** 현재 플레이어가 액션해야 하는 마감 시각 (epoch seconds, 서버 시계). */
   turn_deadline_epoch: number | null;
+  /** pending_throws 로 어떤 말이든 이동할 수 있는지. false 면 "턴 넘기기" 안내. */
+  has_valid_move: boolean;
 };
 
 /** 2-4인 플레이어 색상 팔레트. 보드/사이드 카드에서 동일 색을 사용한다. */
