@@ -14,11 +14,8 @@ import {
 } from './types';
 import { ALL_TYPES, PIECES } from './pieces';
 
-
 function emptyBoard(): Board {
-  return Array.from({ length: BOARD_ROWS }, () =>
-    Array<Cell>(BOARD_COLS).fill(0),
-  );
+  return Array.from({ length: BOARD_ROWS }, () => Array<Cell>(BOARD_COLS).fill(0));
 }
 
 function randomType(): TetrominoType {
@@ -29,7 +26,6 @@ function spawnPiece(type: TetrominoType): Piece {
   // 보드 위쪽 중앙에 등장. y=-1 로 시작해 첫 틱에 0행으로 진입.
   return { type, x: 3, y: -1, rotation: 0 };
 }
-
 
 export function createGame(): GameState {
   return {
@@ -43,7 +39,6 @@ export function createGame(): GameState {
     isPaused: false,
   };
 }
-
 
 /** 어떤 위치/회전에서 piece 가 board 와 충돌하는지 확인. */
 function collides(board: Board, piece: Piece): boolean {
@@ -60,7 +55,6 @@ function collides(board: Board, piece: Piece): boolean {
   }
   return false;
 }
-
 
 /**
  * piece 를 board 에 잠근다. 새 board 를 반환.
@@ -81,7 +75,6 @@ function lock(board: Board, piece: Piece): Board {
   return next;
 }
 
-
 /**
  * 가득 찬 줄을 제거하고 위에서 빈 줄로 채운다.
  * @returns [새 board, 제거된 줄 수]
@@ -94,7 +87,6 @@ function clearLines(board: Board): [Board, number] {
   return [filler.concat(remaining), cleared];
 }
 
-
 /**
  * 줄 수에 따른 점수 (level 배수).
  */
@@ -102,7 +94,6 @@ function lineScore(linesCleared: number, level: number): number {
   const base = [0, 100, 300, 500, 800][linesCleared] ?? 0;
   return base * level;
 }
-
 
 // ----- 액션들. 가능하면 새 상태, 불가능하면 원본 그대로. -----
 
@@ -112,7 +103,6 @@ export function tryMove(state: GameState, dx: number, dy: number): GameState {
   if (collides(state.board, moved)) return state;
   return { ...state, current: moved };
 }
-
 
 export function tryRotate(state: GameState, dir: 1 | -1): GameState {
   if (state.isGameOver || state.isPaused) return state;
@@ -140,7 +130,6 @@ export function tryRotate(state: GameState, dir: 1 | -1): GameState {
   return state;
 }
 
-
 /** 1칸 아래로. 더 못 내려가면 lock + 다음 piece. */
 export function stepDown(state: GameState): GameState {
   if (state.isGameOver || state.isPaused) return state;
@@ -151,7 +140,6 @@ export function stepDown(state: GameState): GameState {
   return lockAndAdvance(state);
 }
 
-
 /** 소프트 드롭 — 1칸 내려가면 점수 +1, 못 내려가면 lock. */
 export function softDrop(state: GameState): GameState {
   if (state.isGameOver || state.isPaused) return state;
@@ -161,7 +149,6 @@ export function softDrop(state: GameState): GameState {
   }
   return lockAndAdvance(state);
 }
-
 
 /** 하드 드롭 — 더 내려갈 수 없을 때까지 떨어뜨림. 칸당 +2. */
 export function hardDrop(state: GameState): GameState {
@@ -175,7 +162,6 @@ export function hardDrop(state: GameState): GameState {
   return lockAndAdvance({ ...state, current: cur, score: state.score + fall * 2 });
 }
 
-
 export function ghostY(state: GameState): number {
   let cur = state.current;
   while (!collides(state.board, { ...cur, y: cur.y + 1 })) {
@@ -183,7 +169,6 @@ export function ghostY(state: GameState): number {
   }
   return cur.y;
 }
-
 
 function lockAndAdvance(state: GameState): GameState {
   const lockedBoard = lock(state.board, state.current);
@@ -207,12 +192,10 @@ function lockAndAdvance(state: GameState): GameState {
   };
 }
 
-
 export function togglePause(state: GameState): GameState {
   if (state.isGameOver) return state;
   return { ...state, isPaused: !state.isPaused };
 }
-
 
 /** 점수 기준 속도 티어 — 500점 마다 1 단계씩 올라간다. */
 export function speedTierOf(score: number): number {

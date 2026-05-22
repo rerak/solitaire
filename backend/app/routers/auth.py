@@ -16,7 +16,6 @@ from ..shared.models import User
 from ..shared.schemas import Token, UserLogin, UserPublic, UserRegister
 from ..shared.security import create_access_token, hash_password, verify_password
 
-
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 

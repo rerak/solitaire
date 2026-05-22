@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
-from typing import Optional
 
 from fastapi import WebSocket
 
@@ -29,7 +28,7 @@ class Room:
     user_ids: dict[int, int] = field(default_factory=dict)  # player_idx → user_id (0=익명)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     # 현재 활성 AFK 감시 task. 매 상태 변경 시 취소 후 재예약.
-    afk_task: Optional[asyncio.Task] = None
+    afk_task: asyncio.Task | None = None
 
     @property
     def code(self) -> str:
@@ -68,7 +67,7 @@ class RoomManager:
                     return room
             raise RuntimeError("방 코드 생성 실패. 다시 시도해 주세요.")
 
-    async def join_room(self, code: str, guest_name: str) -> Optional[int]:
+    async def join_room(self, code: str, guest_name: str) -> int | None:
         """게스트 참가 → 부여된 player_idx (0..max-1) 또는 None (자리 없음)."""
         async with self._lock:
             room = self._rooms.get(code.upper())
@@ -76,7 +75,7 @@ class RoomManager:
                 return None
             return add_guest(room.state, guest_name)
 
-    def get(self, code: str) -> Optional[Room]:
+    def get(self, code: str) -> Room | None:
         return self._rooms.get(code.upper())
 
     def remove(self, code: str) -> None:

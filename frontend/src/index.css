@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* =====================================================================
  * Modena × Cupertino — Design System
@@ -56,7 +56,7 @@
 }
 
 /* === Theme: Cupertino Pearl === */
-[data-theme="cupertino-pearl"] {
+[data-theme='cupertino-pearl'] {
   --color-primary: #0066cc;
   --color-primary-active: #004999;
   --color-primary-focus: #2997ff;
@@ -77,7 +77,7 @@
 }
 
 /* === Theme: Monaco Night === */
-[data-theme="monaco-night"] {
+[data-theme='monaco-night'] {
   --color-primary: #2997ff;
   --color-primary-active: #1e7bd6;
   --color-primary-focus: #5ab1ff;
@@ -96,7 +96,7 @@
 }
 
 /* === Theme: Paddock Green === */
-[data-theme="paddock-green"] {
+[data-theme='paddock-green'] {
   --color-primary: #f6d24c;
   --color-primary-active: #d4b330;
   --color-primary-focus: #ffe572;
@@ -121,7 +121,9 @@
  * Base
  * ===================================================================== */
 
-html, body, #root {
+html,
+body,
+#root {
   height: 100%;
   margin: 0;
 }
@@ -136,7 +138,9 @@ body {
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: background-color 220ms ease, color 220ms ease;
+  transition:
+    background-color 220ms ease,
+    color 220ms ease;
 }
 
 /* =====================================================================
@@ -226,7 +230,9 @@ body {
     border-color 120ms ease,
     color 120ms ease;
 }
-.ds-btn:active { transform: scale(0.97); }
+.ds-btn:active {
+  transform: scale(0.97);
+}
 .ds-btn:focus-visible {
   outline: 2px solid var(--color-primary-focus);
   outline-offset: 3px;
@@ -241,14 +247,18 @@ body {
   background: var(--color-primary);
   color: #fff;
 }
-.ds-btn--primary:active { background: var(--color-primary-active); }
+.ds-btn--primary:active {
+  background: var(--color-primary-active);
+}
 
 .ds-btn--secondary {
   background: transparent;
   color: var(--color-ink-on-canvas);
   border-color: var(--color-hairline);
 }
-.ds-btn--secondary:hover { border-color: var(--color-body-muted); }
+.ds-btn--secondary:hover {
+  border-color: var(--color-body-muted);
+}
 
 .ds-btn--ghost-light {
   background: transparent;
@@ -336,7 +346,10 @@ body {
   cursor: pointer;
   text-align: left;
   border-left: 3px solid transparent;
-  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
   font-family: var(--font-text);
 }
 .ds-nav-item:hover {
@@ -367,8 +380,13 @@ body {
 }
 
 @keyframes ds-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
 }
 
 /* 모바일: 사이드바를 상단 가로 바로 전환 */
@@ -434,7 +452,9 @@ body {
   align-items: center;
 }
 @media (min-width: 768px) {
-  .ds-page { padding: 40px 32px; }
+  .ds-page {
+    padding: 40px 32px;
+  }
 }
 
 .ds-page__inner {
@@ -485,8 +505,12 @@ body {
   font-family: var(--font-display);
   overflow: hidden;
 }
-.ds-card-face[data-suit="red"] { color: var(--color-card-red); }
-.ds-card-face[data-suit="black"] { color: var(--color-card-black); }
+.ds-card-face[data-suit='red'] {
+  color: var(--color-card-red);
+}
+.ds-card-face[data-suit='black'] {
+  color: var(--color-card-black);
+}
 
 .ds-card-back {
   position: absolute;
@@ -509,8 +533,13 @@ body {
 }
 
 @keyframes ds-hint-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(218, 41, 28, 0.45); }
-  50% { box-shadow: 0 0 0 8px rgba(218, 41, 28, 0); }
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(218, 41, 28, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(218, 41, 28, 0);
+  }
 }
 
 /* =====================================================================
@@ -523,8 +552,12 @@ body {
   border: 1px solid var(--color-hairline);
   background: transparent;
 }
-.ds-pile-slot--clickable { cursor: pointer; }
-.ds-pile-slot--no-border { border-color: transparent; }
+.ds-pile-slot--clickable {
+  cursor: pointer;
+}
+.ds-pile-slot--no-border {
+  border-color: transparent;
+}
 
 .ds-pile-slot__label {
   position: absolute;
@@ -566,11 +599,17 @@ body {
   text-align: left;
   cursor: pointer;
   font: inherit;
-  transition: transform 80ms ease, border-color 120ms ease;
+  transition:
+    transform 80ms ease,
+    border-color 120ms ease;
   font-family: var(--font-text);
 }
-.ds-choice-card:hover { border-color: var(--color-body-muted); }
-.ds-choice-card:active { transform: scale(0.99); }
+.ds-choice-card:hover {
+  border-color: var(--color-body-muted);
+}
+.ds-choice-card:active {
+  transform: scale(0.99);
+}
 .ds-choice-card--selected {
   border-width: 2px;
   padding: 19px;
@@ -618,7 +657,10 @@ body {
   font-size: 15px;
   letter-spacing: -0.2px;
   outline: none;
-  transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    box-shadow 120ms ease;
   box-sizing: border-box;
 }
 .ds-input::placeholder {
@@ -674,7 +716,9 @@ body {
   padding: 32px;
 }
 @media (min-width: 480px) {
-  .ds-auth-card { padding: 40px; }
+  .ds-auth-card {
+    padding: 40px;
+  }
 }
 
 /* =====================================================================
@@ -728,7 +772,8 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4),
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.4),
     0 0 0 1px rgba(255, 255, 255, 0.08);
   animation: ds-win-panel-in 520ms cubic-bezier(0.18, 0.89, 0.32, 1.28) both;
 }
@@ -736,7 +781,9 @@ body {
 .ds-win-overlay__panel .ds-display-md {
   color: #fff;
 }
-.ds-win-overlay__panel .ds-eyebrow { opacity: 0.85; }
+.ds-win-overlay__panel .ds-eyebrow {
+  opacity: 0.85;
+}
 
 /* "승리" 텍스트에 미세한 펄스 — 잠깐 한 번만 강조 */
 .ds-win-overlay__panel .ds-display-md {
@@ -744,20 +791,41 @@ body {
 }
 
 @keyframes ds-win-fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes ds-win-panel-in {
-  0%   { transform: scale(0.6) translateY(20px); opacity: 0; }
-  60%  { transform: scale(1.04) translateY(0);   opacity: 1; }
-  100% { transform: scale(1) translateY(0);      opacity: 1; }
+  0% {
+    transform: scale(0.6) translateY(20px);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.04) translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
 }
 
 @keyframes ds-win-headline {
-  0%   { transform: scale(0.9); }
-  35%  { transform: scale(1.08); text-shadow: 0 0 18px rgba(255, 255, 255, 0.7); }
-  100% { transform: scale(1);    text-shadow: none; }
+  0% {
+    transform: scale(0.9);
+  }
+  35% {
+    transform: scale(1.08);
+    text-shadow: 0 0 18px rgba(255, 255, 255, 0.7);
+  }
+  100% {
+    transform: scale(1);
+    text-shadow: none;
+  }
 }
 
 /* 승리 직후 파운데이션 4칸이 순차적으로 빛남 */
@@ -802,7 +870,9 @@ body {
     transform: translate3d(0, -20px, 0) rotate(0);
     opacity: 0;
   }
-  10% { opacity: 1; }
+  10% {
+    opacity: 1;
+  }
   100% {
     transform: translate3d(var(--drift, 0px), 110%, 0) rotate(540deg);
     opacity: 0.85;
@@ -897,11 +967,22 @@ body {
   border-radius: 2px;
   animation: ds-yut-tumble 480ms ease-in-out infinite;
 }
-.ds-yut-stick-roll > span:nth-child(2) { animation-delay: 60ms; }
-.ds-yut-stick-roll > span:nth-child(3) { animation-delay: 120ms; }
-.ds-yut-stick-roll > span:nth-child(4) { animation-delay: 180ms; }
+.ds-yut-stick-roll > span:nth-child(2) {
+  animation-delay: 60ms;
+}
+.ds-yut-stick-roll > span:nth-child(3) {
+  animation-delay: 120ms;
+}
+.ds-yut-stick-roll > span:nth-child(4) {
+  animation-delay: 180ms;
+}
 
 @keyframes ds-yut-tumble {
-  0%, 100% { transform: translateY(0) rotate(0); }
-  50% { transform: translateY(-8px) rotate(180deg); }
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  50% {
+    transform: translateY(-8px) rotate(180deg);
+  }
 }

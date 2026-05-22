@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { fetchAchievements, type AchievementsResponse } from '../api/achievements';
+import { useQuery } from '@tanstack/react-query';
+import { fetchAchievements } from '../api/achievements';
 import { ApiError } from '../api/client';
 import { Eyebrow } from './Badge';
 import { PageHeader } from './PageHeader';
@@ -15,14 +15,12 @@ const GROUP_LABEL: Record<string, string> = {
 };
 
 export function AchievementsPage() {
-  const [data, setData] = useState<AchievementsResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error } = useQuery({
+    queryKey: ['achievements'],
+    queryFn: fetchAchievements,
+  });
 
-  useEffect(() => {
-    fetchAchievements()
-      .then(setData)
-      .catch((e) => setError(e instanceof ApiError ? e.message : '불러오기 실패'));
-  }, []);
+  const errorMessage = error ? (error instanceof ApiError ? error.message : '불러오기 실패') : null;
 
   // 그룹별로 묶기 (서버가 이미 정렬해줌)
   const grouped = data
@@ -40,8 +38,8 @@ export function AchievementsPage() {
           title="도전과제"
         />
 
-        {error && <div className="ds-field-error">{error}</div>}
-        {!data && !error && <div className="ds-caption">불러오는 중…</div>}
+        {errorMessage && <div className="ds-field-error">{errorMessage}</div>}
+        {!data && !errorMessage && <div className="ds-caption">불러오는 중…</div>}
 
         {grouped &&
           Object.entries(grouped).map(([group, items]) => (

@@ -111,12 +111,7 @@ export function SignupPage({ onSwitchToLogin }: Props) {
             </div>
           )}
 
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={submitting}
-            className="w-full"
-          >
+          <Button type="submit" variant="primary" disabled={submitting} className="w-full">
             {submitting ? '계정 만드는 중…' : '계정 만들기'}
           </Button>
         </form>

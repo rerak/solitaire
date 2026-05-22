@@ -6,22 +6,21 @@
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from .difficulty import DAILY_DIFFICULTY
 from ...shared.deps import CurrentUser, DbSession
 from ...shared.models import Game
 from ...shared.schemas import DailyChallengePublic
-
+from .difficulty import DAILY_DIFFICULTY
 
 router = APIRouter(prefix="/api/daily", tags=["daily"])
 
 
 def _today_utc() -> date:
-    return datetime.now(timezone.utc).date()
+    return datetime.now(UTC).date()
 
 
 def _seed_for(d: date) -> int:

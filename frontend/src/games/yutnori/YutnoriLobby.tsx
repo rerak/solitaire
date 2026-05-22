@@ -7,12 +7,10 @@ import { FormField } from '../../shared/components/FormField';
 import { PageHeader } from '../../shared/components/PageHeader';
 import type { PlayerIdx } from './types';
 
-
 type Props = {
   onJoined: (roomCode: string, playerIdx: PlayerIdx, displayName: string) => void;
   onBackToHub: () => void;
 };
-
 
 export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
   const [mode, setMode] = useState<'choose' | 'create' | 'join'>('choose');
@@ -75,27 +73,15 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
 
         {mode === 'choose' && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => setMode('create')}
-              className="ds-choice-card"
-            >
+            <button type="button" onClick={() => setMode('create')} className="ds-choice-card">
               <Eyebrow>호스트</Eyebrow>
               <div className="ds-choice-card__title">방 만들기</div>
-              <div className="ds-caption">
-                새 방을 만들고 친구에게 4자 코드를 알려주세요.
-              </div>
+              <div className="ds-caption">새 방을 만들고 친구에게 4자 코드를 알려주세요.</div>
             </button>
-            <button
-              type="button"
-              onClick={() => setMode('join')}
-              className="ds-choice-card"
-            >
+            <button type="button" onClick={() => setMode('join')} className="ds-choice-card">
               <Eyebrow>게스트</Eyebrow>
               <div className="ds-choice-card__title">방 참여하기</div>
-              <div className="ds-caption">
-                친구에게 받은 방 코드를 입력해 참여합니다.
-              </div>
+              <div className="ds-caption">친구에게 받은 방 코드를 입력해 참여합니다.</div>
             </button>
           </div>
         )}

@@ -8,13 +8,16 @@
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import desc, select
 
-from ..shared.data.achievements import ACHIEVEMENT_BY_CODE
+from ..games.solitaire import stats as solitaire_stats
 from ..games.solitaire.difficulty import is_valid_difficulty
+from ..games.tetris import stats as tetris_stats
+from ..games.yutnori import stats as yutnori_stats
+from ..shared.data.achievements import ACHIEVEMENT_BY_CODE
 from ..shared.deps import CurrentUser, DbSession
 from ..shared.models import AchievementUnlock, Game
 from ..shared.schemas import (
@@ -30,10 +33,6 @@ from ..shared.schemas import (
 )
 from ..shared.services import achievements as achievement_svc
 from ..shared.services.stats_compose import to_achievement_stats
-from ..games.solitaire import stats as solitaire_stats
-from ..games.tetris import stats as tetris_stats
-from ..games.yutnori import stats as yutnori_stats
-
 
 router = APIRouter(prefix="/api/games", tags=["games"])
 
@@ -127,7 +126,7 @@ def complete_game(
     db.commit()
     db.refresh(game)
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     newly_public = [
         AchievementPublic(
             code=a.code,
@@ -187,7 +186,7 @@ def _record_solitaire(payload: GameComplete, user, db) -> Game:
         duration_seconds=payload.duration_seconds,
         is_daily=payload.is_daily,
         daily_date=payload.daily_date if payload.is_daily else None,
-        completed_at=datetime.now(timezone.utc),
+        completed_at=datetime.now(UTC),
     )
     db.add(game)
     db.flush()
@@ -213,7 +212,7 @@ def _record_tetris(payload: GameComplete, user, db) -> Game:
         tetris_level=payload.level,
         is_daily=False,
         daily_date=None,
-        completed_at=datetime.now(timezone.utc),
+        completed_at=datetime.now(UTC),
     )
     db.add(game)
     db.flush()

@@ -34,6 +34,7 @@ from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconn
 from pydantic import BaseModel, Field
 
 from ...shared.deps import CurrentUser, DbSession
+from ...shared.models import Game
 from .logic import (
     end_turn_skip,
     force_afk_skip,
@@ -43,8 +44,6 @@ from .logic import (
 )
 from .room import Connection, Room, manager
 from .schemas import state_to_dict
-from ...shared.models import Game
-
 
 router = APIRouter(prefix="/api/yutnori", tags=["yutnori"])
 ws_router = APIRouter(tags=["yutnori"])

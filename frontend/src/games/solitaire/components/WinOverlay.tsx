@@ -58,10 +58,7 @@ export function WinOverlay({
         </div>
 
         {(durationSeconds !== undefined || moves !== undefined) && (
-          <div
-            className="mt-4 flex gap-6 text-white"
-            style={{ fontSize: 14, opacity: 0.92 }}
-          >
+          <div className="mt-4 flex gap-6 text-white" style={{ fontSize: 14, opacity: 0.92 }}>
             {durationSeconds !== undefined && <span>{formatDuration(durationSeconds)}</span>}
             {moves !== undefined && <span>{moves}수</span>}
           </div>
@@ -90,11 +87,7 @@ export function WinOverlay({
           </div>
         )}
 
-        <Button
-          variant="ghost-light"
-          onClick={onPlayAgain}
-          style={{ marginTop: 24 }}
-        >
+        <Button variant="ghost-light" onClick={onPlayAgain} style={{ marginTop: 24 }}>
           다시 시작
         </Button>
       </div>

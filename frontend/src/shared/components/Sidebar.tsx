@@ -74,12 +74,7 @@ export function Sidebar({ active, onNavigate, gameInProgress, onResumeGame }: Pr
         <div className="ds-eyebrow" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {user?.email ?? '게스트'}
         </div>
-        <button
-          type="button"
-          onClick={logout}
-          className="ds-nav-item"
-          aria-label="로그아웃"
-        >
+        <button type="button" onClick={logout} className="ds-nav-item" aria-label="로그아웃">
           <span className="ds-nav-item__icon">⎋</span>
           <span>로그아웃</span>
         </button>

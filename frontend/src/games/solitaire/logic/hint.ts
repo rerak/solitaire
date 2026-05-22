@@ -1,12 +1,5 @@
 import type { Card, GameState, PileId } from '../types';
-import {
-  autoFoundationTarget,
-  canMove,
-  findCard,
-  getPile,
-  rankLabel,
-  suitSymbol,
-} from './logic';
+import { autoFoundationTarget, canMove, findCard, getPile, rankLabel, suitSymbol } from './logic';
 
 export type Hint =
   | { kind: 'move'; sourceCardId: string; target: PileId }
@@ -94,11 +87,9 @@ export function findHint(state: GameState): Hint {
   return { kind: 'none' };
 }
 
-
 function cardLabel(card: Card): string {
   return `${rankLabel(card.rank)}${suitSymbol(card.suit)}`;
 }
-
 
 /** 힌트를 사람이 읽기 좋은 한 줄 한국어로 풀어 쓴다. */
 export function describeHint(state: GameState, hint: Hint): string {

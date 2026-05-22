@@ -7,7 +7,10 @@ export type CreateRoomResp = {
   max_players: number;
 };
 
-export function createYutnoriRoom(hostName: string, maxPlayers: 2 | 3 | 4): Promise<CreateRoomResp> {
+export function createYutnoriRoom(
+  hostName: string,
+  maxPlayers: 2 | 3 | 4,
+): Promise<CreateRoomResp> {
   return apiRequest<CreateRoomResp>('/api/yutnori/rooms', {
     method: 'POST',
     body: { host_name: hostName, max_players: maxPlayers },

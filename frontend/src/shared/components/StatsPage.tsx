@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   fetchStats,
-  type CombinedStatsPublic,
   type SolitaireStatsPublic,
   type TetrisStatsPublic,
   type YutnoriStatsPublic,
@@ -9,7 +8,6 @@ import {
 import { ApiError } from '../api/client';
 import { Eyebrow } from './Badge';
 import { PageHeader } from './PageHeader';
-
 
 function formatDuration(seconds: number | null): string {
   if (seconds === null) return '—';
@@ -27,24 +25,25 @@ function formatNumber(n: number | null): string {
   return n === null ? '—' : n.toLocaleString('en-US');
 }
 
-
 export function StatsPage() {
-  const [stats, setStats] = useState<CombinedStatsPublic | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: stats, error } = useQuery({
+    queryKey: ['stats'],
+    queryFn: fetchStats,
+  });
 
-  useEffect(() => {
-    fetchStats()
-      .then(setStats)
-      .catch((e) => setError(e instanceof ApiError ? e.message : '통계를 불러오지 못했습니다.'));
-  }, []);
+  const errorMessage = error
+    ? error instanceof ApiError
+      ? error.message
+      : '통계를 불러오지 못했습니다.'
+    : null;
 
   return (
     <div className="ds-page">
       <div className="ds-page__inner">
         <PageHeader eyebrow="통계" title="나의 기록" />
 
-        {error && <div className="ds-field-error">{error}</div>}
-        {!stats && !error && <div className="ds-caption">불러오는 중…</div>}
+        {errorMessage && <div className="ds-field-error">{errorMessage}</div>}
+        {!stats && !errorMessage && <div className="ds-caption">불러오는 중…</div>}
 
         {stats && (
           <>
@@ -57,7 +56,6 @@ export function StatsPage() {
     </div>
   );
 }
-
 
 function SolitaireSection({ stats }: { stats: SolitaireStatsPublic }) {
   return (
@@ -105,7 +103,6 @@ function SolitaireSection({ stats }: { stats: SolitaireStatsPublic }) {
   );
 }
 
-
 function TetrisSection({ stats }: { stats: TetrisStatsPublic }) {
   return (
     <section className="ds-section">
@@ -140,7 +137,6 @@ function TetrisSection({ stats }: { stats: TetrisStatsPublic }) {
   );
 }
 
-
 function YutnoriSection({ stats }: { stats: YutnoriStatsPublic }) {
   return (
     <section className="ds-section">
@@ -161,13 +157,15 @@ function YutnoriSection({ stats }: { stats: YutnoriStatsPublic }) {
           <StatTile label="총 게임" value={String(stats.total_games)} />
           <StatTile label="총 승수" value={String(stats.total_wins)} />
           <StatTile label="승률" value={`${Math.round(stats.win_rate * 100)}%`} />
-          <StatTile label="최대 인원" value={stats.best_player_count ? `${stats.best_player_count}인` : '—'} />
+          <StatTile
+            label="최대 인원"
+            value={stats.best_player_count ? `${stats.best_player_count}인` : '—'}
+          />
         </div>
       )}
     </section>
   );
 }
-
 
 function StatTile({ label, value }: { label: string; value: string }) {
   return (
@@ -194,7 +192,6 @@ function StatTile({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
-
 
 function Row({ label, value }: { label: string; value: string }) {
   return (

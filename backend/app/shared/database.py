@@ -10,7 +10,6 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import DATABASE_URL
 
-
 # SQLite 멀티스레드 안전을 위해 check_same_thread=False
 engine = create_engine(
     DATABASE_URL,

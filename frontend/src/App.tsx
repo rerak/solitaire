@@ -10,10 +10,7 @@ import { AuthProvider, useAuth } from './shared/auth/AuthContext';
 import { DEFAULT_THEME_ID } from './shared/themes';
 import { GameBoard, type GameStartOpts } from './games/solitaire/components/GameBoard';
 import { SolitaireLobby } from './games/solitaire/components/SolitaireLobby';
-import {
-  DEFAULT_CARD_DESIGN_ID,
-  getCardDesign,
-} from './games/solitaire/cardDesigns';
+import { DEFAULT_CARD_DESIGN_ID, getCardDesign } from './games/solitaire/cardDesigns';
 import { TetrisGame } from './games/tetris/TetrisGame';
 import { YutnoriGame } from './games/yutnori/YutnoriGame';
 import { YutnoriLobby } from './games/yutnori/YutnoriLobby';

@@ -8,20 +8,18 @@ from __future__ import annotations
 
 import random
 import secrets
-import string
 import time
 
 from . import board
 from .types import (
+    THROW_DISTANCE,
     GameState,
     Piece,
     Player,
     PlayerIdx,
     YutThrow,
-    THROW_DISTANCE,
     gives_extra_turn,
 )
-
 
 # 한 액션(던지기 또는 이동) 사이의 최대 허용 시간. 초과하면 AFK 패스.
 TURN_SECONDS = 45.0

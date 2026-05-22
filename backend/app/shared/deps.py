@@ -17,7 +17,6 @@ from .database import get_db
 from .models import User
 from .security import decode_access_token
 
-
 # auto_error=False 로 두어, 헤더 누락 시에도 우리가 직접 401 을 발급한다.
 # (기본 동작은 403 이지만 우리는 "인증 필요" 의 의미로 401 을 쓰고 싶다.)
 bearer_scheme = HTTPBearer(auto_error=False)

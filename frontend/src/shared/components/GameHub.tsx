@@ -69,7 +69,6 @@ export function GameHub({ onPlaySolitaire, onPlayTetris, onPlayYutnori }: Props)
   );
 }
 
-
 function SolitairePreview() {
   return (
     <div className="flex items-center gap-2" style={{ height: 96 }}>
@@ -96,7 +95,6 @@ function SolitairePreview() {
     </div>
   );
 }
-
 
 function TetrisPreview() {
   // 작은 4x4 격자에 T 조각 미리보기
@@ -140,7 +138,6 @@ function TetrisPreview() {
     </div>
   );
 }
-
 
 function YutnoriPreview() {
   // 윷가락 4개 미리보기 — 막대 두 개는 평면(밝은 면), 두 개는 둥근면.

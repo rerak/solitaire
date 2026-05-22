@@ -147,10 +147,7 @@ export function canStackOnFoundation(moving: Card, target: Card | undefined): bo
   return moving.suit === target.suit && moving.rank === target.rank + 1;
 }
 
-export function findCard(
-  state: GameState,
-  cardId: string,
-): { pile: PileId; index: number } | null {
+export function findCard(state: GameState, cardId: string): { pile: PileId; index: number } | null {
   if (state.waste.length && state.waste[state.waste.length - 1].id === cardId) {
     return { pile: { kind: 'waste' }, index: state.waste.length - 1 };
   }
@@ -173,11 +170,7 @@ export function findCard(
   return null;
 }
 
-export function canMove(
-  state: GameState,
-  cardId: string,
-  target: PileId,
-): boolean {
+export function canMove(state: GameState, cardId: string, target: PileId): boolean {
   const found = findCard(state, cardId);
   if (!found) return false;
   const source = getPile(state, found.pile);
@@ -234,8 +227,7 @@ export function drawFromStock(state: GameState): GameState {
       ...state,
       stock: recycled,
       waste: [],
-      recyclesLeft:
-        state.recyclesLeft === Infinity ? Infinity : state.recyclesLeft - 1,
+      recyclesLeft: state.recyclesLeft === Infinity ? Infinity : state.recyclesLeft - 1,
       moves: state.moves + 1,
     };
   }
@@ -277,7 +269,6 @@ export function elapsedSeconds(state: GameState, now: number = Date.now()): numb
   return Math.max(0, Math.floor((now - state.startedAt) / 1000));
 }
 
-
 /**
  * 모든 tableau 카드가 면업이면 true.
  * 이 시점부터는 "정렬만 남은" 상태 — 자동 완성 버튼이 의미가 있다.
@@ -292,16 +283,13 @@ export function isAutoCompletable(state: GameState): boolean {
   return true;
 }
 
-
 /**
  * 자동 완성 중 다음에 어떤 행동을 할지 결정.
  * - 'move': foundation 으로 보낼 수 있는 카드가 있으면 그 카드 (가능한 한 작은 rank 우선)
  * - 'draw': foundation 으로 못 보내지만 스톡에 남거나 순환 가능하면 스톡 뽑기
  * - null: 더는 진행 불가 (모두 처리됐거나 막힘)
  */
-export type AutoStep =
-  | { kind: 'move'; cardId: string; target: PileId }
-  | { kind: 'draw' };
+export type AutoStep = { kind: 'move'; cardId: string; target: PileId } | { kind: 'draw' };
 
 export function nextAutoStep(state: GameState): AutoStep | null {
   if (isWon(state)) return null;

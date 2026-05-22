@@ -1,9 +1,9 @@
 """게임 간 통계를 도전과제 평가용 단일 객체로 합치는 헬퍼."""
 from __future__ import annotations
 
-from ..data.achievements import AchievementStats
 from ...games.solitaire.stats import UserStats
 from ...games.tetris.stats import TetrisStats
+from ..data.achievements import AchievementStats
 
 
 def to_achievement_stats(

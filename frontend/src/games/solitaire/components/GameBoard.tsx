@@ -112,10 +112,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   const diffInfo = getDifficulty(state.difficulty);
   const cardH = Math.round(cardW * (112 / 80));
   const colGap = Math.max(6, Math.round(cardW * GAP_RATIO));
-  const upOffset = Math.max(
-    TABLEAU_OFFSET_UP_MIN_PX,
-    Math.round(cardH * TABLEAU_OFFSET_UP_RATIO),
-  );
+  const upOffset = Math.max(TABLEAU_OFFSET_UP_MIN_PX, Math.round(cardH * TABLEAU_OFFSET_UP_RATIO));
   const downOffset = Math.round(cardH * TABLEAU_OFFSET_DOWN_RATIO);
   const boardWidth = 7 * cardW + 6 * colGap;
   const wrapperMax = 7 * CARD_W_MAX + 6 * Math.round(CARD_W_MAX * GAP_RATIO);
@@ -124,11 +121,9 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   const tableauHeight = cardH + TABLEAU_RESERVED_FACEUP_CARDS * upOffset;
 
   // 카드/슬롯이 하이라이트 대상인지 빠르게 조회하기 위한 셋
-  const highlightedCardId =
-    hint?.kind === 'move' ? hint.sourceCardId : null;
+  const highlightedCardId = hint?.kind === 'move' ? hint.sourceCardId : null;
   const highlightedStock = hint?.kind === 'stock';
-  const highlightedTarget: PileId | null =
-    hint?.kind === 'move' ? hint.target : null;
+  const highlightedTarget: PileId | null = hint?.kind === 'move' ? hint.target : null;
 
   function clearHint() {
     if (hintTimeoutRef.current !== null) {
@@ -153,9 +148,12 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
     }, 6000);
   }, [state, won]);
 
-  useEffect(() => () => {
-    if (hintTimeoutRef.current !== null) window.clearTimeout(hintTimeoutRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (hintTimeoutRef.current !== null) window.clearTimeout(hintTimeoutRef.current);
+    },
+    [],
+  );
 
   const handleUndoRef = useRef<() => void>(() => {});
 
@@ -311,8 +309,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
     return true;
   }
 
-  const recycleLabel =
-    state.recyclesLeft === Infinity ? '∞' : `${state.recyclesLeft}회 남음`;
+  const recycleLabel = state.recyclesLeft === Infinity ? '∞' : `${state.recyclesLeft}회 남음`;
 
   return (
     <div className="ds-page">
@@ -368,7 +365,8 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
               color: 'var(--color-ink-on-canvas)',
             }}
           >
-            모든 카드가 열렸어요. <strong>✨ 자동 완성</strong> 으로 나머지를 한 번에 정리할 수 있습니다.
+            모든 카드가 열렸어요. <strong>✨ 자동 완성</strong> 으로 나머지를 한 번에 정리할 수
+            있습니다.
           </div>
         )}
         {autoPlaying && (
@@ -437,9 +435,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                   highlighted={highlightedStock}
                 />
               ) : (
-                <div className="ds-pile-slot__stock-icon">
-                  {state.recyclesLeft > 0 ? '↻' : '×'}
-                </div>
+                <div className="ds-pile-slot__stock-icon">{state.recyclesLeft > 0 ? '↻' : '×'}</div>
               )}
             </PileSlot>
 
@@ -452,9 +448,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                   draggable
                   onDragStart={handleDragStart}
                   onDoubleClick={handleDoubleClick}
-                  highlighted={
-                    highlightedCardId === state.waste[state.waste.length - 1].id
-                  }
+                  highlighted={highlightedCardId === state.waste[state.waste.length - 1].id}
                 />
               )}
             </PileSlot>
@@ -474,27 +468,27 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                   className={won ? 'ds-foundation--win' : undefined}
                   style={{ animationDelay: won ? `${i * 80}ms` : undefined }}
                 >
-                <PileSlot
-                  width={cardW}
-                  height={cardH}
-                  highlighted={isHighlightedTarget(target)}
-                  onDragOver={handleDragOver}
-                  onDrop={(e) => handleDrop(e, target)}
-                >
-                  {top ? (
-                    <CardView
-                      card={top}
-                      design={design}
-                      cardW={cardW}
-                      draggable
-                      onDragStart={handleDragStart}
-                      onDoubleClick={handleDoubleClick}
-                      highlighted={highlightedCardId === top.id}
-                    />
-                  ) : (
-                    <div className="ds-pile-slot__label">A</div>
-                  )}
-                </PileSlot>
+                  <PileSlot
+                    width={cardW}
+                    height={cardH}
+                    highlighted={isHighlightedTarget(target)}
+                    onDragOver={handleDragOver}
+                    onDrop={(e) => handleDrop(e, target)}
+                  >
+                    {top ? (
+                      <CardView
+                        card={top}
+                        design={design}
+                        cardW={cardW}
+                        draggable
+                        onDragStart={handleDragStart}
+                        onDoubleClick={handleDoubleClick}
+                        highlighted={highlightedCardId === top.id}
+                      />
+                    ) : (
+                      <div className="ds-pile-slot__label">A</div>
+                    )}
+                  </PileSlot>
                 </div>
               );
             })}
@@ -512,10 +506,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
               // 빈 슬롯 표시용으로 한 장 크기만 유지하고, 쌓인 카드들은
               // 그 위에 absolute 로 흘러내림.
               return (
-                <div
-                  key={i}
-                  style={{ width: cardW, height: tableauHeight, position: 'relative' }}
-                >
+                <div key={i} style={{ width: cardW, height: tableauHeight, position: 'relative' }}>
                   <PileSlot
                     width={cardW}
                     height={cardH}
@@ -545,9 +536,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                           draggable={card.faceUp}
                           onDragStart={handleDragStart}
                           onDoubleClick={handleDoubleClick}
-                          highlighted={
-                            highlightedCardId === card.id || isTopHighlighted
-                          }
+                          highlighted={highlightedCardId === card.id || isTopHighlighted}
                         />
                       );
                     })}
@@ -569,8 +558,8 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
         </div>
 
         <p className="ds-caption" style={{ marginTop: 24 }}>
-          스톡을 클릭해서 카드를 뽑습니다. 카드를 드래그해 이동하고, 더블클릭하면 파운데이션으로 보냅니다.
-          단축키: <strong>H</strong> 힌트, <strong>R</strong> 되돌리기.
+          스톡을 클릭해서 카드를 뽑습니다. 카드를 드래그해 이동하고, 더블클릭하면 파운데이션으로
+          보냅니다. 단축키: <strong>H</strong> 힌트, <strong>R</strong> 되돌리기.
         </p>
       </div>
     </div>

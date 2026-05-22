@@ -26,14 +26,12 @@ export const THROW_DISTANCE: Record<YutThrow, number> = {
   back: -1,
 };
 
-
 export type Piece = {
-  id: number;        // 0..3 per player
+  id: number; // 0..3 per player
   owner: PlayerIdx;
-  position: number;  // node id, -1 if finished
+  position: number; // node id, -1 if finished
   finished: boolean;
 };
-
 
 export type Player = {
   idx: PlayerIdx;
@@ -42,9 +40,7 @@ export type Player = {
   finished_count: number;
 };
 
-
 export type GamePhase = 'waiting' | 'throw' | 'move' | 'finished';
-
 
 export type GameState = {
   room_code: string;
@@ -71,7 +67,6 @@ export const PLAYER_COLORS: string[] = [
 export function playerColor(idx: PlayerIdx): string {
   return PLAYER_COLORS[idx % PLAYER_COLORS.length];
 }
-
 
 // 보드 상수
 export const START_NODE = 20;

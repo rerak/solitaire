@@ -15,14 +15,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .shared.config import CORS_ORIGINS
-from .shared.database import init_db
+from .games.solitaire import daily_router as solitaire_daily
+from .games.yutnori import router as yutnori_router
 from .routers import achievements as achievements_router
 from .routers import auth as auth_router
 from .routers import games as games_router
 from .routers import meta as meta_router
-from .games.solitaire import daily_router as solitaire_daily
-from .games.yutnori import router as yutnori_router
+from .shared.config import CORS_ORIGINS
+from .shared.database import init_db
 
 
 @asynccontextmanager

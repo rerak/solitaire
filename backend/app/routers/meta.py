@@ -9,7 +9,6 @@ from fastapi import APIRouter
 from ..games.solitaire.difficulty import DIFFICULTIES
 from ..shared.schemas import DifficultyPublic
 
-
 router = APIRouter(prefix="/api/meta", tags=["meta"])
 
 

@@ -65,15 +65,7 @@ export function CardView({
   );
 }
 
-function FaceContent({
-  card,
-  face,
-  cardW,
-}: {
-  card: Card;
-  face: FaceVariant;
-  cardW: number;
-}) {
+function FaceContent({ card, face, cardW }: { card: Card; face: FaceVariant; cardW: number }) {
   const rank = rankLabel(card.rank);
   const suit = suitSymbol(card.suit);
   const cornerPad = Math.max(4, Math.round(cardW * 0.08));
@@ -186,18 +178,13 @@ function Corner({
   // 세로 배치(rank 위, suit 아래)는 stack 가려질 때 suit 가 안 보임.
   return (
     <div
-      className={`absolute flex items-baseline leading-none ${
-        isBottom ? 'rotate-180' : ''
-      }`}
+      className={`absolute flex items-baseline leading-none ${isBottom ? 'rotate-180' : ''}`}
       style={{
         ...(isBottom ? { bottom: pad, right: pad } : { top: pad, left: pad }),
         gap: 2,
       }}
     >
-      <span
-        className="font-semibold tracking-tight"
-        style={{ fontSize: rankSize, lineHeight: 1 }}
-      >
+      <span className="font-semibold tracking-tight" style={{ fontSize: rankSize, lineHeight: 1 }}>
         {rank}
       </span>
       <span style={{ fontSize: suitSize, lineHeight: 1 }}>{suit}</span>

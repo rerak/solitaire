@@ -3,14 +3,13 @@
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import bcrypt
 import jwt
 
 from .config import JWT_ALGORITHM, JWT_EXPIRE_MINUTES, JWT_SECRET_KEY
-
 
 # ----- 비밀번호 -----
 
@@ -37,7 +36,7 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 def create_access_token(*, subject: str | int) -> str:
     """주어진 subject (보통 user id) 를 담은 JWT 액세스 토큰을 발급한다."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expire = now + timedelta(minutes=JWT_EXPIRE_MINUTES)
     payload: dict[str, Any] = {
         "sub": str(subject),

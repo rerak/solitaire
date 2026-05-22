@@ -1,9 +1,5 @@
 import { THEMES, type Theme } from '../themes';
-import {
-  CARD_DESIGNS,
-  type CardDesign,
-  type FaceVariant,
-} from '../../games/solitaire/cardDesigns';
+import { CARD_DESIGNS, type CardDesign, type FaceVariant } from '../../games/solitaire/cardDesigns';
 import { ChoiceCard } from './ChoiceCard';
 import { PageHeader } from './PageHeader';
 
@@ -20,12 +16,7 @@ type Props = {
   onCardDesignChange: (id: string) => void;
 };
 
-export function SettingsPage({
-  themeId,
-  onThemeChange,
-  cardDesignId,
-  onCardDesignChange,
-}: Props) {
+export function SettingsPage({ themeId, onThemeChange, cardDesignId, onCardDesignChange }: Props) {
   return (
     <div className="ds-page">
       <div className="ds-page__inner">
@@ -109,10 +100,7 @@ function ThemePreview({ theme }: { theme: Theme }) {
   return (
     <div className="ds-theme-preview" style={{ background: canvas }}>
       <div className="ds-theme-preview__card" style={{ background: '#ffffff' }} />
-      <div
-        className="ds-theme-preview__card"
-        style={{ background: elevated, marginRight: 10 }}
-      />
+      <div className="ds-theme-preview__card" style={{ background: elevated, marginRight: 10 }} />
       <div
         className="ds-theme-preview__pill"
         style={{ background: primary, color: ink === '#ffffff' ? '#fff' : '#fff' }}

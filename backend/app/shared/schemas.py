@@ -10,7 +10,6 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-
 # ----- 요청 -----
 
 class UserRegister(BaseModel):

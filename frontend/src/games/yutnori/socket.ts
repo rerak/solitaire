@@ -12,7 +12,6 @@
  */
 import type { GameState, PlayerIdx, YutThrow } from './types';
 
-
 export type YutnoriHandlers = {
   onState?: (state: GameState) => void;
   onYutResult?: (thrower: PlayerIdx, throw_: YutThrow) => void;
@@ -24,7 +23,6 @@ export type YutnoriHandlers = {
   onReconnecting?: (attempt: number) => void;
 };
 
-
 function wsUrl(path: string): string {
   const base = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
   if (base) {
@@ -33,7 +31,6 @@ function wsUrl(path: string): string {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${proto}//${window.location.host}${path}`;
 }
-
 
 export class YutnoriSocket {
   private ws: WebSocket | null = null;
@@ -122,7 +119,7 @@ export class YutnoriSocket {
     }
   }
 
-  private _dispatch(msg: { type: string;[k: string]: unknown }): void {
+  private _dispatch(msg: { type: string; [k: string]: unknown }): void {
     switch (msg.type) {
       case 'state':
         this.handlers.onState?.(msg.state as GameState);

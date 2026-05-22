@@ -11,7 +11,6 @@ from ..shared.deps import CurrentUser, DbSession
 from ..shared.models import AchievementUnlock
 from ..shared.schemas import AchievementPublic, AchievementsResponse
 
-
 router = APIRouter(prefix="/api/achievements", tags=["achievements"])
 
 

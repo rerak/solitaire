@@ -17,7 +17,6 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-
 # 백엔드 루트 (backend/) 디렉토리
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = BACKEND_ROOT / ".data"

@@ -40,7 +40,9 @@ export function SolitaireLobby({ onStartGame, onBackToHub }: Props) {
   useEffect(() => {
     fetchDailyChallenge()
       .then(setDaily)
-      .catch((e) => setDailyError(e instanceof ApiError ? e.message : '일일 챌린지를 불러오지 못했습니다.'));
+      .catch((e) =>
+        setDailyError(e instanceof ApiError ? e.message : '일일 챌린지를 불러오지 못했습니다.'),
+      );
   }, []);
 
   function handleStartNormal() {
@@ -94,9 +96,7 @@ export function SolitaireLobby({ onStartGame, onBackToHub }: Props) {
                     : '오늘은 이미 도전하셨습니다. 내일 다시 도전해 주세요.'
                   : '모든 플레이어가 동일한 덱을 받습니다. 하루 한 번만 도전할 수 있습니다.'}
               </p>
-              {dailyError && (
-                <div className="ds-field-error mt-2">{dailyError}</div>
-              )}
+              {dailyError && <div className="ds-field-error mt-2">{dailyError}</div>}
             </div>
             <Button
               variant="primary"
@@ -156,7 +156,6 @@ export function SolitaireLobby({ onStartGame, onBackToHub }: Props) {
     </div>
   );
 }
-
 
 function DrawOption({
   selected,
