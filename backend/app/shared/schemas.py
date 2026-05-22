@@ -1,0 +1,191 @@
+"""
+요청/응답 Pydantic 스키마.
+
+- DB 모델(User) 은 SQLAlchemy 클래스이고, 외부로 노출되는 형태는 따로 정의한다.
+- 비밀번호 해시는 절대 응답에 포함하지 않는다.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+# ----- 요청 -----
+
+class UserRegister(BaseModel):
+    """회원가입 요청."""
+
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128, description="8 ~ 128자")
+
+
+class UserLogin(BaseModel):
+    """로그인 요청."""
+
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+
+# ----- 응답 -----
+
+class UserPublic(BaseModel):
+    """외부로 안전하게 노출되는 사용자 정보."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: EmailStr
+    created_at: datetime
+
+
+class Token(BaseModel):
+    """로그인 / 회원가입 성공 시 반환되는 액세스 토큰."""
+
+    access_token: str
+    token_type: str = "bearer"
+    user: UserPublic
+
+
+# ----- 게임 -----
+
+from datetime import date  # noqa: E402
+
+
+class GameComplete(BaseModel):
+    """게임 한 판 완료 보고.
+
+    game_type 에 따라 필요한 필드가 다르다 — 라우터에서 분기 검증한다.
+    """
+
+    game_type: str = Field(description="solitaire | tetris")
+    duration_seconds: int = Field(ge=0)
+
+    # --- 솔리테어 전용 (game_type == 'solitaire' 일 때 필수) ---
+    difficulty: str | None = Field(default=None, description="easy/normal/hard/expert")
+    won: bool | None = None
+    moves: int | None = Field(default=None, ge=0)
+    is_daily: bool = False
+    daily_date: date | None = None
+
+    # --- 테트리스 전용 ---
+    score: int | None = Field(default=None, ge=0)
+    lines: int | None = Field(default=None, ge=0)
+    level: int | None = Field(default=None, ge=1)
+
+
+class GamePublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    game_type: str
+    difficulty: str
+    won: bool
+    moves: int
+    duration_seconds: int
+    is_daily: bool
+    daily_date: date | None
+    score: int | None
+    lines: int | None
+    tetris_level: int | None
+    yutnori_finished_pieces: int | None = None
+    yutnori_player_count: int | None = None
+    completed_at: datetime
+
+
+class DifficultyStatsPublic(BaseModel):
+    difficulty: str
+    name: str
+    games: int
+    wins: int
+    win_rate: float
+    best_time_seconds: int | None
+    best_moves: int | None
+
+
+class SolitaireStatsPublic(BaseModel):
+    total_games: int
+    total_wins: int
+    win_rate: float
+    current_streak: int
+    best_streak: int
+    fastest_win_seconds: int | None
+    by_difficulty: list[DifficultyStatsPublic]
+    daily_attempt_count: int
+    daily_won_count: int
+    daily_consecutive_days: int
+
+
+# 하위 호환을 위한 별칭. 기존 코드/엔드포인트가 UserStatsPublic 을 참조.
+UserStatsPublic = SolitaireStatsPublic
+
+
+class TetrisStatsPublic(BaseModel):
+    total_games: int
+    best_score: int | None
+    average_score: float
+    total_lines: int
+    best_lines: int | None
+    highest_level: int | None
+    longest_duration_seconds: int | None
+
+
+class YutnoriStatsPublic(BaseModel):
+    total_games: int
+    total_wins: int
+    win_rate: float
+    best_player_count: int | None
+
+
+class CombinedStatsPublic(BaseModel):
+    solitaire: SolitaireStatsPublic
+    tetris: TetrisStatsPublic
+    yutnori: YutnoriStatsPublic
+
+
+# ----- 도전과제 -----
+
+class AchievementPublic(BaseModel):
+    code: str
+    name: str
+    description: str
+    group: str
+    unlocked: bool
+    unlocked_at: datetime | None = None
+
+
+class AchievementsResponse(BaseModel):
+    achievements: list[AchievementPublic]
+    unlocked_count: int
+    total_count: int
+
+
+# ----- 게임 완료 응답 -----
+
+class GameCompleteResponse(BaseModel):
+    game: GamePublic
+    stats: CombinedStatsPublic
+    newly_unlocked: list[AchievementPublic]
+
+
+# ----- 난이도 카탈로그 -----
+
+class DifficultyPublic(BaseModel):
+    id: str
+    name: str
+    draw_count: int
+    recycle_limit: int  # -1 = 무제한
+    description: str
+
+
+# ----- 일일 챌린지 -----
+
+class DailyChallengePublic(BaseModel):
+    """오늘의 일일 챌린지 상태."""
+
+    date: date
+    seed: int
+    difficulty: str
+    attempted: bool
+    won: bool
+    duration_seconds: int | None
+    moves: int | None

@@ -1,0 +1,578 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CardDesign } from '../cardDesigns';
+import type { GameState, PileId } from '../types';
+import {
+  autoFoundationTarget,
+  drawFromStock,
+  elapsedSeconds,
+  isAutoCompletable,
+  isWon,
+  moveCard,
+  newGame,
+  nextAutoStep,
+} from '../logic/logic';
+import { describeHint, findHint, type Hint } from '../logic/hint';
+import { getDifficulty, type Difficulty } from '../difficulty';
+import { completeSolitaireGame } from '../api';
+import type { GameCompleteResponse } from '../../../shared/api/games';
+import { Button } from '../../../shared/components/Button';
+import { PageHeader } from '../../../shared/components/PageHeader';
+import { CardBack } from './CardBack';
+import { CardView } from './CardView';
+import { PileSlot } from './PileSlot';
+import { WinOverlay } from './WinOverlay';
+
+const CARD_W_MAX = 80;
+const CARD_W_MIN = 40;
+const GAP_RATIO = 0.2;
+// 겹친 카드의 노출 영역. rank+suit 코너 표시(폰트+패딩 ~24px) 보다 충분히
+// 커야 뒷장이 무슨 카드인지 한눈에 들어옴.
+const TABLEAU_OFFSET_UP_RATIO = 0.3;
+const TABLEAU_OFFSET_DOWN_RATIO = 0.07;
+// 작은 화면에서도 카드 코너(rank+suit)가 충분히 보이도록 픽셀 단위 최소값.
+const TABLEAU_OFFSET_UP_MIN_PX = 26;
+// 태블로 컬럼이 카드 적재 깊이와 무관하게 항상 이만큼 차지 — 보드가 게임
+// 진행 중 위아래로 출렁이지 않도록 고정.
+const TABLEAU_RESERVED_FACEUP_CARDS = 12;
+
+function useResponsiveCardWidth() {
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [cardW, setCardW] = useState<number>(CARD_W_MAX);
+
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el) return;
+    const compute = (w: number) => {
+      const denom = 7 + 6 * GAP_RATIO;
+      const target = Math.max(CARD_W_MIN, Math.min(CARD_W_MAX, Math.floor(w / denom)));
+      setCardW(target);
+    };
+    compute(el.clientWidth);
+    const ro = new ResizeObserver(([entry]) => compute(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  return { wrapperRef, cardW };
+}
+
+function useTick(active: boolean): void {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const id = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => clearInterval(id);
+  }, [active]);
+}
+
+export type GameStartOpts = {
+  difficulty: Difficulty;
+  seed?: number;
+  isDaily?: boolean;
+  dailyDate?: string;
+  /** 사용자가 선택한 drawCount (난이도 기본을 덮어씀). */
+  drawCount?: 1 | 3;
+};
+
+type Props = {
+  design: CardDesign;
+  startOpts: GameStartOpts;
+  /** 사용자가 "그만두기" 를 눌러 게임 화면을 나갈 때 호출 */
+  onEndGame: () => void;
+};
+
+function formatDuration(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+export function GameBoard({ design, startOpts, onEndGame }: Props) {
+  const [state, setState] = useState<GameState>(() =>
+    newGame({
+      difficulty: startOpts.difficulty,
+      seed: startOpts.seed,
+      isDaily: !!startOpts.isDaily,
+      drawCount: startOpts.drawCount,
+    }),
+  );
+  const [history, setHistory] = useState<GameState[]>([]);
+  const won = useMemo(() => isWon(state), [state]);
+  const [reported, setReported] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [winResp, setWinResp] = useState<GameCompleteResponse | null>(null);
+  const [hint, setHint] = useState<Hint | null>(null);
+  const [hintMessage, setHintMessage] = useState<string | null>(null);
+  const hintTimeoutRef = useRef<number | null>(null);
+  const [autoPlaying, setAutoPlaying] = useState(false);
+
+  const { wrapperRef, cardW } = useResponsiveCardWidth();
+  useTick(!won);
+
+  const diffInfo = getDifficulty(state.difficulty);
+  const cardH = Math.round(cardW * (112 / 80));
+  const colGap = Math.max(6, Math.round(cardW * GAP_RATIO));
+  const upOffset = Math.max(TABLEAU_OFFSET_UP_MIN_PX, Math.round(cardH * TABLEAU_OFFSET_UP_RATIO));
+  const downOffset = Math.round(cardH * TABLEAU_OFFSET_DOWN_RATIO);
+  const boardWidth = 7 * cardW + 6 * colGap;
+  const wrapperMax = 7 * CARD_W_MAX + 6 * Math.round(CARD_W_MAX * GAP_RATIO);
+  // 모든 태블로 컬럼이 동일한 고정 높이를 유지 — 카드 적재/제거에 따라
+  // 보드 전체가 위아래로 늘었다 줄지 않도록.
+  const tableauHeight = cardH + TABLEAU_RESERVED_FACEUP_CARDS * upOffset;
+
+  // 카드/슬롯이 하이라이트 대상인지 빠르게 조회하기 위한 셋
+  const highlightedCardId = hint?.kind === 'move' ? hint.sourceCardId : null;
+  const highlightedStock = hint?.kind === 'stock';
+  const highlightedTarget: PileId | null = hint?.kind === 'move' ? hint.target : null;
+
+  function clearHint() {
+    if (hintTimeoutRef.current !== null) {
+      window.clearTimeout(hintTimeoutRef.current);
+      hintTimeoutRef.current = null;
+    }
+    setHint(null);
+    setHintMessage(null);
+  }
+
+  const handleHint = useCallback(() => {
+    if (won) return;
+    const result = findHint(state);
+    setHint(result.kind === 'none' ? null : result);
+    setHintMessage(describeHint(state, result));
+    if (hintTimeoutRef.current !== null) window.clearTimeout(hintTimeoutRef.current);
+    // 메시지는 6초로 늘려 천천히 읽을 수 있게.
+    hintTimeoutRef.current = window.setTimeout(() => {
+      setHint(null);
+      setHintMessage(null);
+      hintTimeoutRef.current = null;
+    }, 6000);
+  }, [state, won]);
+
+  useEffect(
+    () => () => {
+      if (hintTimeoutRef.current !== null) window.clearTimeout(hintTimeoutRef.current);
+    },
+    [],
+  );
+
+  const handleUndoRef = useRef<() => void>(() => {});
+
+  // 키보드 단축키:
+  //   H — 힌트
+  //   R — 되돌리기
+  // input/textarea/contentEditable 포커스 중일 땐 무시 — 일반 타이핑을 방해하지 않도록.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      const tag = t?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || t?.isContentEditable) return;
+      if (won || autoPlaying) return;
+      if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        handleHint();
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        handleUndoRef.current();
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [handleHint, won, autoPlaying]);
+
+  // 사용자가 어떤 동작을 하면 힌트는 자동으로 해제
+  function withClearHint<T extends unknown[]>(fn: (...args: T) => void) {
+    return (...args: T) => {
+      if (hint) clearHint();
+      fn(...args);
+    };
+  }
+
+  // 자동 완성 — 100ms 간격으로 한 수씩 진행. 더 둘 곳이 없거나 승리하면 정지.
+  useEffect(() => {
+    if (!autoPlaying) return;
+    if (won) {
+      setAutoPlaying(false);
+      return;
+    }
+    const step = nextAutoStep(state);
+    if (!step) {
+      setAutoPlaying(false);
+      return;
+    }
+    const id = window.setTimeout(() => {
+      setState((prev) => {
+        if (step.kind === 'draw') return drawFromStock(prev);
+        return moveCard(prev, step.cardId, step.target);
+      });
+    }, 110);
+    return () => window.clearTimeout(id);
+  }, [autoPlaying, state, won]);
+
+  const canAutoComplete = useMemo(
+    () => !autoPlaying && isAutoCompletable(state),
+    [autoPlaying, state],
+  );
+
+  function handleAutoComplete() {
+    if (won) return;
+    if (autoPlaying) {
+      setAutoPlaying(false);
+      return;
+    }
+    if (!canAutoComplete) return;
+    clearHint();
+    setHistory((h) => h.concat(state));
+    setAutoPlaying(true);
+  }
+
+  // 승리 시 자동 API 보고
+  useEffect(() => {
+    if (!won || reported) return;
+    setReported(true);
+    completeSolitaireGame({
+      difficulty: state.difficulty,
+      won: true,
+      moves: state.moves,
+      duration_seconds: elapsedSeconds(state),
+      is_daily: state.isDaily,
+      daily_date: state.isDaily ? startOpts.dailyDate : undefined,
+    })
+      .then((resp) => setWinResp(resp))
+      .catch((err) => setReportError(err?.message ?? '결과 저장에 실패했습니다.'));
+  }, [won, reported, state, startOpts.dailyDate]);
+
+  function push(next: GameState) {
+    setHistory((h) => h.concat(state));
+    setState(next);
+  }
+
+  const handleStockClick = withClearHint(() => push(drawFromStock(state)));
+
+  function handleDragStart(e: React.DragEvent, cardId: string) {
+    e.dataTransfer.setData('text/card-id', cardId);
+    e.dataTransfer.effectAllowed = 'move';
+  }
+
+  function handleDragOver(e: React.DragEvent) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  }
+
+  const handleDrop = withClearHint((e: React.DragEvent, target: PileId) => {
+    e.preventDefault();
+    const cardId = e.dataTransfer.getData('text/card-id');
+    if (!cardId) return;
+    const next = moveCard(state, cardId, target);
+    if (next !== state) push(next);
+  });
+
+  const handleDoubleClick = withClearHint((cardId: string) => {
+    const target = autoFoundationTarget(state, cardId);
+    if (!target) return;
+    const next = moveCard(state, cardId, target);
+    if (next !== state) push(next);
+  });
+
+  function handleNewGame() {
+    clearHint();
+    setAutoPlaying(false);
+    setHistory([]);
+    setReported(false);
+    setWinResp(null);
+    setReportError(null);
+    setState(
+      newGame({
+        difficulty: startOpts.difficulty,
+        isDaily: !!startOpts.isDaily,
+        seed: startOpts.seed,
+        drawCount: startOpts.drawCount,
+      }),
+    );
+  }
+
+  function handleUndo() {
+    if (!history.length || autoPlaying) return;
+    clearHint();
+    const prev = history[history.length - 1];
+    setHistory((h) => h.slice(0, -1));
+    setState(prev);
+  }
+  handleUndoRef.current = handleUndo;
+
+  function isHighlightedTarget(target: PileId): boolean {
+    if (!highlightedTarget) return false;
+    if (highlightedTarget.kind !== target.kind) return false;
+    if ('index' in highlightedTarget && 'index' in target) {
+      return highlightedTarget.index === target.index;
+    }
+    return true;
+  }
+
+  const recycleLabel = state.recyclesLeft === Infinity ? '∞' : `${state.recyclesLeft}회 남음`;
+
+  return (
+    <div className="ds-page">
+      <div ref={wrapperRef} className="ds-page__inner" style={{ maxWidth: wrapperMax }}>
+        <PageHeader
+          eyebrow={state.isDaily ? '일일 챌린지' : '진행 중'}
+          title={`${diffInfo.name} 게임`}
+          actions={
+            <>
+              {(canAutoComplete || autoPlaying) && (
+                <Button
+                  variant="primary"
+                  onClick={handleAutoComplete}
+                  disabled={won}
+                  aria-label={autoPlaying ? '자동 완성 정지' : '자동 완성 시작'}
+                >
+                  {autoPlaying ? '정지' : '✨ 자동 완성'}
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                onClick={handleHint}
+                disabled={won || autoPlaying}
+                title="단축키: H"
+              >
+                힌트 (H)
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={handleUndo}
+                disabled={!history.length || won || autoPlaying}
+                title="단축키: R"
+              >
+                되돌리기 (R)
+              </Button>
+              <Button variant="secondary" onClick={handleNewGame}>
+                다시 시작
+              </Button>
+              <Button variant="primary" onClick={onEndGame}>
+                그만두기
+              </Button>
+            </>
+          }
+        />
+
+        {/* 자동 완성 안내 배너 — 면업 완료된 시점부터 노출 */}
+        {canAutoComplete && !autoPlaying && (
+          <div
+            className="ds-caption mb-4 p-3"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              borderLeft: '3px solid var(--color-primary)',
+              color: 'var(--color-ink-on-canvas)',
+            }}
+          >
+            모든 카드가 열렸어요. <strong>✨ 자동 완성</strong> 으로 나머지를 한 번에 정리할 수
+            있습니다.
+          </div>
+        )}
+        {autoPlaying && (
+          <div
+            className="ds-caption mb-4 p-3"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              borderLeft: '3px solid var(--color-primary)',
+              color: 'var(--color-ink-on-canvas)',
+            }}
+          >
+            자동 완성 중… 정지하려면 다시 버튼을 누르세요.
+          </div>
+        )}
+
+        {/* 상태 바 */}
+        <div
+          className="flex flex-wrap items-center gap-4 mb-4 p-3"
+          style={{
+            background: 'var(--color-canvas-elevated)',
+            border: '1px solid var(--color-hairline)',
+          }}
+        >
+          <StatusItem label="시간" value={formatDuration(elapsedSeconds(state))} />
+          <StatusItem label="이동" value={`${state.moves}수`} />
+          <StatusItem label={`Draw ${state.drawCount}`} value={`순환 ${recycleLabel}`} />
+          {state.isDaily && (
+            <span
+              className="ds-badge"
+              style={{ marginLeft: 'auto', background: 'var(--color-primary)' }}
+            >
+              일일 챌린지
+            </span>
+          )}
+        </div>
+
+        {hintMessage && (
+          <div
+            className="ds-caption mb-4 p-3"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              borderLeft: '3px solid var(--color-primary)',
+              color: 'var(--color-ink-on-canvas)',
+            }}
+          >
+            {hintMessage}
+          </div>
+        )}
+
+        <div className="relative" style={{ width: boardWidth }}>
+          {/* Top row */}
+          <div className="flex mb-6" style={{ gap: colGap }}>
+            <PileSlot
+              width={cardW}
+              height={cardH}
+              clickable
+              onClick={handleStockClick}
+              ariaLabel="스톡"
+              highlighted={highlightedStock}
+            >
+              {state.stock.length > 0 ? (
+                <CardBack
+                  width={cardW}
+                  height={cardH}
+                  back={design.back}
+                  highlighted={highlightedStock}
+                />
+              ) : (
+                <div className="ds-pile-slot__stock-icon">{state.recyclesLeft > 0 ? '↻' : '×'}</div>
+              )}
+            </PileSlot>
+
+            <PileSlot width={cardW} height={cardH} ariaLabel="웨이스트">
+              {state.waste.length > 0 && (
+                <CardView
+                  card={state.waste[state.waste.length - 1]}
+                  design={design}
+                  cardW={cardW}
+                  draggable
+                  onDragStart={handleDragStart}
+                  onDoubleClick={handleDoubleClick}
+                  highlighted={highlightedCardId === state.waste[state.waste.length - 1].id}
+                />
+              )}
+            </PileSlot>
+
+            <div style={{ width: cardW }} />
+
+            {[0, 1, 2, 3].map((i) => {
+              const target: PileId = {
+                kind: 'foundation',
+                index: i as 0 | 1 | 2 | 3,
+              };
+              const pile = state.foundations[i];
+              const top = pile[pile.length - 1];
+              return (
+                <div
+                  key={i}
+                  className={won ? 'ds-foundation--win' : undefined}
+                  style={{ animationDelay: won ? `${i * 80}ms` : undefined }}
+                >
+                  <PileSlot
+                    width={cardW}
+                    height={cardH}
+                    highlighted={isHighlightedTarget(target)}
+                    onDragOver={handleDragOver}
+                    onDrop={(e) => handleDrop(e, target)}
+                  >
+                    {top ? (
+                      <CardView
+                        card={top}
+                        design={design}
+                        cardW={cardW}
+                        draggable
+                        onDragStart={handleDragStart}
+                        onDoubleClick={handleDoubleClick}
+                        highlighted={highlightedCardId === top.id}
+                      />
+                    ) : (
+                      <div className="ds-pile-slot__label">A</div>
+                    )}
+                  </PileSlot>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Tableau */}
+          <div className="flex" style={{ gap: colGap }}>
+            {state.tableau.map((col, i) => {
+              const target: PileId = {
+                kind: 'tableau',
+                index: i as 0 | 1 | 2 | 3 | 4 | 5 | 6,
+              };
+              let offset = 0;
+              // 각 컬럼은 항상 동일한 고정 높이를 차지. 내부 PileSlot 은
+              // 빈 슬롯 표시용으로 한 장 크기만 유지하고, 쌓인 카드들은
+              // 그 위에 absolute 로 흘러내림.
+              return (
+                <div key={i} style={{ width: cardW, height: tableauHeight, position: 'relative' }}>
+                  <PileSlot
+                    width={cardW}
+                    height={cardH}
+                    hideBorder={col.length > 0}
+                    highlighted={col.length === 0 && isHighlightedTarget(target)}
+                    onDragOver={handleDragOver}
+                    onDrop={(e) => handleDrop(e, target)}
+                  >
+                    {col.map((card, idx) => {
+                      const top = offset;
+                      if (idx < col.length - 1) {
+                        offset += card.faceUp ? upOffset : downOffset;
+                      }
+                      // 비어 있지 않은 컬럼의 강조 표시 — 마지막 카드 위에 outline
+                      const isTopHighlighted =
+                        idx === col.length - 1 &&
+                        col.length > 0 &&
+                        isHighlightedTarget(target) &&
+                        highlightedCardId !== card.id;
+                      return (
+                        <CardView
+                          key={card.id}
+                          card={card}
+                          design={design}
+                          cardW={cardW}
+                          stackOffset={top}
+                          draggable={card.faceUp}
+                          onDragStart={handleDragStart}
+                          onDoubleClick={handleDoubleClick}
+                          highlighted={highlightedCardId === card.id || isTopHighlighted}
+                        />
+                      );
+                    })}
+                  </PileSlot>
+                </div>
+              );
+            })}
+          </div>
+
+          {won && (
+            <WinOverlay
+              onPlayAgain={handleNewGame}
+              newlyUnlocked={winResp?.newly_unlocked.map((a) => a.name) ?? []}
+              durationSeconds={elapsedSeconds(state)}
+              moves={state.moves}
+              error={reportError}
+            />
+          )}
+        </div>
+
+        <p className="ds-caption" style={{ marginTop: 24 }}>
+          스톡을 클릭해서 카드를 뽑습니다. 카드를 드래그해 이동하고, 더블클릭하면 파운데이션으로
+          보냅니다. 단축키: <strong>H</strong> 힌트, <strong>R</strong> 되돌리기.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function StatusItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col leading-tight">
+      <span className="ds-eyebrow">{label}</span>
+      <span style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 600 }}>
+        {value}
+      </span>
+    </div>
+  );
+}

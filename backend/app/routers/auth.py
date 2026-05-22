@@ -11,11 +11,10 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
-from ..deps import CurrentUser, DbSession
-from ..models import User
-from ..schemas import Token, UserLogin, UserPublic, UserRegister
-from ..security import create_access_token, hash_password, verify_password
-
+from ..shared.deps import CurrentUser, DbSession
+from ..shared.models import User
+from ..shared.schemas import Token, UserLogin, UserPublic, UserRegister
+from ..shared.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 

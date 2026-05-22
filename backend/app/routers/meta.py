@@ -6,9 +6,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from ..data.difficulty import DIFFICULTIES
-from ..schemas import DifficultyPublic
-
+from ..games.solitaire.difficulty import DIFFICULTIES
+from ..shared.schemas import DifficultyPublic
 
 router = APIRouter(prefix="/api/meta", tags=["meta"])
 

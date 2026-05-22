@@ -8,16 +8,19 @@
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import desc, select
 
-from ..data.achievements import ACHIEVEMENT_BY_CODE
-from ..data.difficulty import is_valid_difficulty
-from ..deps import CurrentUser, DbSession
-from ..models import AchievementUnlock, Game
-from ..schemas import (
+from ..games.solitaire import stats as solitaire_stats
+from ..games.solitaire.difficulty import is_valid_difficulty
+from ..games.tetris import stats as tetris_stats
+from ..games.yutnori import stats as yutnori_stats
+from ..shared.data.achievements import ACHIEVEMENT_BY_CODE
+from ..shared.deps import CurrentUser, DbSession
+from ..shared.models import AchievementUnlock, Game
+from ..shared.schemas import (
     AchievementPublic,
     CombinedStatsPublic,
     DifficultyStatsPublic,
@@ -26,15 +29,15 @@ from ..schemas import (
     GamePublic,
     SolitaireStatsPublic,
     TetrisStatsPublic,
+    YutnoriStatsPublic,
 )
-from ..services import achievements as achievement_svc
-from ..services import stats as stats_svc
-
+from ..shared.services import achievements as achievement_svc
+from ..shared.services.stats_compose import to_achievement_stats
 
 router = APIRouter(prefix="/api/games", tags=["games"])
 
 
-def _solitaire_to_public(s: stats_svc.UserStats) -> SolitaireStatsPublic:
+def _solitaire_to_public(s: solitaire_stats.UserStats) -> SolitaireStatsPublic:
     return SolitaireStatsPublic(
         total_games=s.total_games,
         total_wins=s.total_wins,
@@ -60,7 +63,7 @@ def _solitaire_to_public(s: stats_svc.UserStats) -> SolitaireStatsPublic:
     )
 
 
-def _tetris_to_public(t: stats_svc.TetrisStats) -> TetrisStatsPublic:
+def _tetris_to_public(t: tetris_stats.TetrisStats) -> TetrisStatsPublic:
     return TetrisStatsPublic(
         total_games=t.total_games,
         best_score=t.best_score,
@@ -72,12 +75,23 @@ def _tetris_to_public(t: stats_svc.TetrisStats) -> TetrisStatsPublic:
     )
 
 
+def _yutnori_to_public(y: yutnori_stats.YutnoriStats) -> YutnoriStatsPublic:
+    return YutnoriStatsPublic(
+        total_games=y.total_games,
+        total_wins=y.total_wins,
+        win_rate=y.win_rate,
+        best_player_count=y.best_player_count,
+    )
+
+
 def _combined(db, user_id: int) -> CombinedStatsPublic:
-    sol = stats_svc.compute_user_stats(db, user_id)
-    tet = stats_svc.compute_tetris_stats(db, user_id)
+    sol = solitaire_stats.compute_user_stats(db, user_id)
+    tet = tetris_stats.compute_tetris_stats(db, user_id)
+    yut = yutnori_stats.compute_yutnori_stats(db, user_id)
     return CombinedStatsPublic(
         solitaire=_solitaire_to_public(sol),
         tetris=_tetris_to_public(tet),
+        yutnori=_yutnori_to_public(yut),
     )
 
 
@@ -103,16 +117,16 @@ def complete_game(
         )
 
     # 도전과제 평가 — 어떤 게임이든 완료 시점에 양쪽 통계로 평가
-    sol = stats_svc.compute_user_stats(db, user.id)
-    tet = stats_svc.compute_tetris_stats(db, user.id)
-    won_diffs = stats_svc.compute_won_difficulties(db, user.id)
-    ach_stats = stats_svc.to_achievement_stats(sol, tet, won_diffs)
+    sol = solitaire_stats.compute_user_stats(db, user.id)
+    tet = tetris_stats.compute_tetris_stats(db, user.id)
+    won_diffs = solitaire_stats.compute_won_difficulties(db, user.id)
+    ach_stats = to_achievement_stats(sol, tet, won_diffs)
     newly = achievement_svc.evaluate_and_unlock(db, user.id, ach_stats)
 
     db.commit()
     db.refresh(game)
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     newly_public = [
         AchievementPublic(
             code=a.code,
@@ -172,7 +186,7 @@ def _record_solitaire(payload: GameComplete, user, db) -> Game:
         duration_seconds=payload.duration_seconds,
         is_daily=payload.is_daily,
         daily_date=payload.daily_date if payload.is_daily else None,
-        completed_at=datetime.now(timezone.utc),
+        completed_at=datetime.now(UTC),
     )
     db.add(game)
     db.flush()
@@ -198,7 +212,7 @@ def _record_tetris(payload: GameComplete, user, db) -> Game:
         tetris_level=payload.level,
         is_daily=False,
         daily_date=None,
-        completed_at=datetime.now(timezone.utc),
+        completed_at=datetime.now(UTC),
     )
     db.add(game)
     db.flush()

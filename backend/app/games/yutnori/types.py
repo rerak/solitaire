@@ -34,7 +34,8 @@ def gives_extra_turn(throw: YutThrow) -> bool:
     return throw in (YutThrow.YUT, YutThrow.MO)
 
 
-PlayerIdx = Literal[0, 1]
+# 0..3 — 2~4인 모드 지원
+PlayerIdx = int
 
 
 @dataclass
@@ -65,6 +66,7 @@ class GameState:
     """
     room_code: str
     players: list[Player]
+    max_players: int = 2  # 2/3/4
     current_player: PlayerIdx = 0
     phase: GamePhase = "waiting"
     # 던졌지만 아직 사용 안 한 throw 결과들 (윷/모 연속 시 여러 개 쌓임)
@@ -72,3 +74,10 @@ class GameState:
     # 마지막 한 번의 throw 결과 (애니메이션/표시용)
     last_throw: YutThrow | None = None
     winner: PlayerIdx | None = None
+    # 재대국 투표 — 모든 플레이어가 동의하면 reset.
+    rematch_votes: set[PlayerIdx] = field(default_factory=set)
+    # 통계 저장이 한 번만 일어나도록 (승리 직후 한 번)
+    stats_recorded: bool = False
+    # 현재 턴의 AFK deadline (epoch seconds). None 이면 시간 제한 없음
+    # (대기 / 종료 상태). 매 액션마다 갱신.
+    turn_deadline_epoch: float | None = None

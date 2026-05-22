@@ -1,0 +1,19 @@
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [".venv", "venv", "__pycache__"]
+
+[tool.ruff.lint]
+# E,F = pyflakes/pycodestyle (필수)
+# I = isort 자동 정렬
+# UP = pyupgrade (현대 문법으로)
+# B = bugbear (실수하기 쉬운 패턴)
+select = ["E", "F", "I", "UP", "B"]
+# 한국어 주석 폭 한계는 라인 100 으로 완화. 너무 엄격한 룰만 제외.
+ignore = [
+  "E501",  # 라인 길이는 formatter 에 맡김
+  "B008",  # FastAPI Depends 패턴 (Depends() 를 기본값에)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]  # __init__ 의 미사용 import 는 re-export 목적

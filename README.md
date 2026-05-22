@@ -53,12 +53,14 @@ pip install -r requirements.txt
 
 선택: 로컬에서 Neon PostgreSQL 로 붙고 싶으면 `backend/.env.example` 를 `backend/.env` 로 복사하고 `DATABASE_URL` 채워 넣기. 안 채우면 자동으로 로컬 SQLite (`backend/.data/solitaire.db`) 사용.
 
-### 프론트엔드 (Node 20+)
+### 프론트엔드 (Node 20+, pnpm 10+)
 
 ```powershell
 cd frontend
-npm install
+pnpm install
 ```
+
+> pnpm 미설치 시: `npm install -g pnpm` 또는 `corepack enable && corepack use pnpm@10`.
 
 ## 개발 서버 실행 (두 터미널)
 
@@ -78,7 +80,7 @@ uvicorn app.main:app --reload --port 8000
 
 ```powershell
 cd frontend
-npm run dev
+pnpm dev
 ```
 
 - 브라우저: <http://localhost:5173>

@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button } from '../../components/Button';
-import { Eyebrow } from '../../components/Badge';
-import { PageHeader } from '../../components/PageHeader';
-import { YutnoriSocket } from '../../ws/yutnoriSocket';
+import { Button } from '../../shared/components/Button';
+import { Eyebrow } from '../../shared/components/Badge';
+import { PageHeader } from '../../shared/components/PageHeader';
+import { useAuth } from '../../shared/auth/AuthContext';
+import { YutnoriSocket } from './socket';
+import { saveActiveYutnoriRoom, clearActiveYutnoriRoom } from './session';
 import { YutnoriBoard } from './YutnoriBoard';
 import {
   THROW_DISTANCE,
   THROW_LABEL,
+  playerColor,
   type GameState,
   type Piece,
   type PlayerIdx,
   type YutThrow,
 } from './types';
-
 
 type Props = {
   roomCode: string;
@@ -21,25 +23,37 @@ type Props = {
   onLeave: () => void;
 };
 
-
 export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props) {
+  const { user } = useAuth();
   const [state, setState] = useState<GameState | null>(null);
   const [lastThrow, setLastThrow] = useState<{ thrower: PlayerIdx; throw: YutThrow } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [opponentLeft, setOpponentLeft] = useState(false);
   const [selectedThrowIdx, setSelectedThrowIdx] = useState<number | null>(null);
+  const [reconnecting, setReconnecting] = useState<number | null>(null);
+  const [afkNotice, setAfkNotice] = useState<string | null>(null);
+  const [throwing, setThrowing] = useState(false);
   const sockRef = useRef<YutnoriSocket | null>(null);
+  const throwingTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    const sock = new YutnoriSocket(roomCode, playerIdx, {
+    saveActiveYutnoriRoom({ roomCode, playerIdx, displayName });
+    const sock = new YutnoriSocket(roomCode, playerIdx, user?.id ?? 0, {
       onState: (s) => {
         setState(s);
         setOpponentLeft(false);
+        setReconnecting(null);
         // 새 throw 가 들어오면 선택 초기화
         if (s.pending_throws.length === 0) setSelectedThrowIdx(null);
+        if (s.phase === 'finished') clearActiveYutnoriRoom();
       },
       onYutResult: (thrower, throw_) => {
         setLastThrow({ thrower, throw: throw_ });
+        setThrowing(false);
+        if (throwingTimer.current !== null) {
+          window.clearTimeout(throwingTimer.current);
+          throwingTimer.current = null;
+        }
         window.setTimeout(() => setLastThrow(null), 1800);
       },
       onError: (msg) => {
@@ -47,17 +61,43 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
         window.setTimeout(() => setError(null), 3000);
       },
       onOpponentLeft: () => setOpponentLeft(true),
+      onReconnecting: (attempt) => setReconnecting(attempt),
+      onAfkSkip: (idx) => {
+        // 새 state 가 이미 도착해서 players 가 갱신된 직후에 호출됨 — 안전하게 이름 조회.
+        setAfkNotice(`시간 초과로 자동 패스`);
+        window.setTimeout(() => setAfkNotice(null), 2400);
+        // 자세한 누가-아는 로그 (이름 조회는 setState 클로저 안에서)
+        setState((cur) => {
+          if (cur) {
+            const name = cur.players[idx]?.name ?? `Player ${idx + 1}`;
+            setAfkNotice(`${name} 시간 초과 — 자동 패스`);
+          }
+          return cur;
+        });
+      },
     });
     sock.connect();
     sockRef.current = sock;
-    return () => sock.close();
-  }, [roomCode, playerIdx]);
+    return () => {
+      sock.close();
+      if (throwingTimer.current !== null) {
+        window.clearTimeout(throwingTimer.current);
+        throwingTimer.current = null;
+      }
+    };
+  }, [roomCode, playerIdx, user?.id, displayName]);
 
   const myTurn = !!state && state.current_player === playerIdx && state.phase !== 'finished';
-  const waiting = !state || state.players.length < 2 || state.phase === 'waiting';
+  const waiting = !state || state.players.length < state.max_players || state.phase === 'waiting';
+  const iVotedRematch = !!state && state.rematch_votes.includes(playerIdx);
+
+  function handleRematch() {
+    sockRef.current?.rematch();
+  }
 
   const selectablePieceIds = useMemo(() => {
-    if (!state || !myTurn || state.phase !== 'move' || selectedThrowIdx === null) return new Set<string>();
+    if (!state || !myTurn || state.phase !== 'move' || selectedThrowIdx === null)
+      return new Set<string>();
     const throwUsed = state.pending_throws[selectedThrowIdx];
     if (!throwUsed) return new Set<string>();
     const distance = THROW_DISTANCE[throwUsed];
@@ -73,7 +113,14 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
   }, [state, myTurn, selectedThrowIdx, playerIdx]);
 
   function handleThrow() {
+    setThrowing(true);
     sockRef.current?.throw_();
+    // 안전 장치: 서버 응답이 오지 않으면 3초 후 강제 해제
+    if (throwingTimer.current !== null) window.clearTimeout(throwingTimer.current);
+    throwingTimer.current = window.setTimeout(() => {
+      setThrowing(false);
+      throwingTimer.current = null;
+    }, 3000);
   }
 
   function handlePieceClick(p: Piece) {
@@ -102,7 +149,13 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
               <Button variant="secondary" onClick={copyCodeToClipboard}>
                 코드 복사
               </Button>
-              <Button variant="primary" onClick={onLeave}>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  clearActiveYutnoriRoom();
+                  onLeave();
+                }}
+              >
                 나가기
               </Button>
             </>
@@ -112,6 +165,32 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
         {error && (
           <div className="ds-field-error mb-4" role="alert">
             {error}
+          </div>
+        )}
+
+        {reconnecting !== null && (
+          <div
+            className="ds-caption mb-4 p-3"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              borderLeft: '3px solid var(--color-primary)',
+            }}
+            role="status"
+          >
+            재연결 중… (시도 {reconnecting}/5)
+          </div>
+        )}
+
+        {afkNotice && (
+          <div
+            className="ds-caption mb-4 p-3"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              borderLeft: '3px solid var(--color-primary)',
+            }}
+            role="status"
+          >
+            ⏱ {afkNotice}
           </div>
         )}
 
@@ -127,7 +206,7 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
           </div>
         )}
 
-        {waiting && (
+        {waiting && state && (
           <div
             className="p-6 mb-6 text-center"
             style={{
@@ -136,14 +215,17 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
             }}
           >
             <Eyebrow>대기 중</Eyebrow>
-            <h2 className="ds-display-sm mt-2 mb-2">상대 플레이어를 기다리는 중…</h2>
+            <h2 className="ds-display-sm mt-2 mb-2">
+              {state.players.length} / {state.max_players} 명 참여 중…
+            </h2>
             <p className="ds-caption">
-              친구에게 방 코드 <strong>{roomCode}</strong> 를 알려주세요.
+              친구에게 방 코드 <strong>{roomCode}</strong> 를 알려주세요. 모든 자리가 차면 자동으로
+              시작됩니다.
             </p>
           </div>
         )}
 
-        {state && state.players.length >= 2 && (
+        {state && (
           <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
             {/* 보드 */}
             <YutnoriBoard
@@ -158,7 +240,7 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
                 <PlayerCard
                   key={p.idx}
                   name={p.name + (p.idx === playerIdx ? ' (나)' : '')}
-                  color={p.idx === 0 ? '#da291c' : '#2997ff'}
+                  color={playerColor(p.idx)}
                   finished={p.finished_count}
                   isCurrent={state.current_player === p.idx && state.phase !== 'finished'}
                 />
@@ -168,25 +250,43 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
                 state={state}
                 myTurn={myTurn}
                 lastThrow={lastThrow}
+                throwing={throwing}
                 selectedThrowIdx={selectedThrowIdx}
                 onSelectThrow={setSelectedThrowIdx}
                 onThrow={handleThrow}
                 onSkip={handleSkip}
               />
 
-              {state.winner !== null && (
+              {state.winner !== null && state.phase === 'finished' && (
                 <div
-                  className="p-4 text-center"
+                  className="p-4 text-center flex flex-col gap-3"
                   style={{
                     background: 'var(--color-primary)',
                     color: '#fff',
                   }}
                 >
-                  <div className="ds-eyebrow" style={{ color: '#fff', opacity: 0.85 }}>
-                    결과
+                  <div>
+                    <div className="ds-eyebrow" style={{ color: '#fff', opacity: 0.85 }}>
+                      결과
+                    </div>
+                    <div className="ds-display-sm mt-1">
+                      {state.winner === playerIdx
+                        ? '🏆 승리!'
+                        : `${state.players[state.winner].name} 승리`}
+                    </div>
                   </div>
-                  <div className="ds-display-sm mt-1">
-                    {state.winner === playerIdx ? '🏆 승리!' : `${state.players[state.winner].name} 승리`}
+                  <button
+                    type="button"
+                    onClick={handleRematch}
+                    disabled={iVotedRematch}
+                    className="ds-btn ds-btn--ghost-light"
+                  >
+                    {iVotedRematch
+                      ? `재대국 대기 (${state.rematch_votes.length}/${state.players.length})`
+                      : `다시 한 번 (${state.rematch_votes.length}/${state.players.length})`}
+                  </button>
+                  <div className="ds-eyebrow" style={{ color: '#fff', opacity: 0.7 }}>
+                    모두 동의하면 새 게임 시작
                   </div>
                 </div>
               )}
@@ -195,16 +295,44 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
         )}
 
         <p className="ds-caption mt-6">
-          내 차례에 "윷 던지기" → 결과를 클릭해 선택 → 보드의 내 말을 클릭해 이동.
-          이동할 말이 없으면 "턴 넘기기" 로 윷을 버릴 수 있습니다. 같은 말끼리는 자동으로 업혀
-          이동하고, 상대 말을 잡으면 한 번 더 던질 수 있습니다.{' '}
-          <strong>{displayName}</strong> 님이 플레이 중.
+          내 차례에 "윷 던지기" → 결과를 클릭해 선택 → 보드의 내 말을 클릭해 이동. 이동할 말이
+          없으면 "턴 넘기기" 로 윷을 버릴 수 있습니다. 같은 말끼리는 자동으로 업혀 이동하고, 상대
+          말을 잡으면 한 번 더 던질 수 있습니다. <strong>{displayName}</strong> 님이 플레이 중.
         </p>
       </div>
     </div>
   );
 }
 
+function TurnCountdown({ deadlineEpoch, myTurn }: { deadlineEpoch: number; myTurn: boolean }) {
+  const [secondsLeft, setSecondsLeft] = useState<number>(() =>
+    Math.max(0, Math.ceil(deadlineEpoch - Date.now() / 1000)),
+  );
+
+  useEffect(() => {
+    function tick() {
+      const left = Math.max(0, Math.ceil(deadlineEpoch - Date.now() / 1000));
+      setSecondsLeft(left);
+    }
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [deadlineEpoch]);
+
+  const danger = secondsLeft <= 10;
+  return (
+    <div
+      className="mt-2 ds-caption"
+      style={{
+        color: danger ? 'var(--color-primary)' : 'var(--color-body-muted)',
+        fontWeight: danger ? 600 : 400,
+      }}
+    >
+      {myTurn ? '내 시간' : '상대 시간'}: {secondsLeft}초
+      {danger && myTurn && ' — 빨리 행동해야 자동 패스를 피할 수 있습니다'}
+    </div>
+  );
+}
 
 function PlayerCard({
   name,
@@ -227,7 +355,15 @@ function PlayerCard({
       }}
     >
       <div className="flex items-center gap-2">
-        <span style={{ display: 'inline-block', width: 12, height: 12, background: color, borderRadius: 9999 }} />
+        <span
+          style={{
+            display: 'inline-block',
+            width: 12,
+            height: 12,
+            background: color,
+            borderRadius: 9999,
+          }}
+        />
         <span style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 600 }}>
           {name}
         </span>
@@ -238,11 +374,11 @@ function PlayerCard({
   );
 }
 
-
 function PhasePanel({
   state,
   myTurn,
   lastThrow,
+  throwing,
   selectedThrowIdx,
   onSelectThrow,
   onThrow,
@@ -251,6 +387,7 @@ function PhasePanel({
   state: GameState;
   myTurn: boolean;
   lastThrow: { thrower: PlayerIdx; throw: YutThrow } | null;
+  throwing: boolean;
   selectedThrowIdx: number | null;
   onSelectThrow: (idx: number) => void;
   onThrow: () => void;
@@ -268,18 +405,35 @@ function PhasePanel({
     >
       <Eyebrow>{myTurn ? '내 차례' : '상대 차례'}</Eyebrow>
 
+      {state.turn_deadline_epoch !== null && (
+        <TurnCountdown deadlineEpoch={state.turn_deadline_epoch} myTurn={myTurn} />
+      )}
+
+      {throwing && !lastThrow && (
+        <div className="mt-3 flex items-center gap-3">
+          <span className="ds-yut-stick-roll" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+          </span>
+          <span className="ds-caption">던지는 중…</span>
+        </div>
+      )}
+
       {lastThrow && (
         <div
-          className="ds-display-sm mt-2"
+          key={`${lastThrow.thrower}-${lastThrow.throw}-${state.pending_throws.length}`}
+          className="ds-display-sm mt-2 ds-yut-throw-reveal"
           style={{ color: 'var(--color-primary)' }}
         >
-          {THROW_LABEL[lastThrow.throw]} ({lastThrow.thrower === 0 ? '플레이어 1' : '플레이어 2'})
+          {THROW_LABEL[lastThrow.throw]} ({state.players[lastThrow.thrower]?.name ?? '?'})
         </div>
       )}
 
       {state.phase === 'throw' && myTurn && (
-        <Button variant="primary" onClick={onThrow} className="w-full mt-3">
-          윷 던지기
+        <Button variant="primary" onClick={onThrow} disabled={throwing} className="w-full mt-3">
+          {throwing ? '던지는 중…' : '윷 던지기'}
         </Button>
       )}
 
@@ -301,16 +455,13 @@ function PhasePanel({
                   borderWidth: selectedThrowIdx === i ? 2 : 1,
                 }}
               >
-                {THROW_LABEL[t]} ({THROW_DISTANCE[t] > 0 ? '+' : ''}{THROW_DISTANCE[t]})
+                {THROW_LABEL[t]} ({THROW_DISTANCE[t] > 0 ? '+' : ''}
+                {THROW_DISTANCE[t]})
               </button>
             ))}
           </div>
           {myTurn && (
-            <Button
-              variant="secondary"
-              onClick={onSkip}
-              className="w-full mt-3"
-            >
+            <Button variant="secondary" onClick={onSkip} className="w-full mt-3">
               이동 불가 → 턴 넘기기
             </Button>
           )}
@@ -318,9 +469,7 @@ function PhasePanel({
       )}
 
       {!myTurn && (
-        <p className="ds-caption mt-2">
-          상대가 행동하면 자동으로 보드가 업데이트됩니다.
-        </p>
+        <p className="ds-caption mt-2">상대가 행동하면 자동으로 보드가 업데이트됩니다.</p>
       )}
     </div>
   );

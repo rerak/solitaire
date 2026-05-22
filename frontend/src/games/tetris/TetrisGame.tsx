@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { completeTetrisGame, type GameCompleteResponse } from '../../api/games';
-import { Button } from '../../components/Button';
-import { Eyebrow } from '../../components/Badge';
-import { PageHeader } from '../../components/PageHeader';
+import { completeTetrisGame } from './api';
+import type { GameCompleteResponse } from '../../shared/api/games';
+import { Button } from '../../shared/components/Button';
+import { Eyebrow } from '../../shared/components/Badge';
+import { PageHeader } from '../../shared/components/PageHeader';
 import { PIECES } from './pieces';
 import {
   createGame,
@@ -20,11 +21,9 @@ import {
 import type { Cell, GameState, TetrominoType } from './types';
 import { BOARD_COLS, BOARD_ROWS } from './types';
 
-
 type Props = {
   onEndGame: () => void;
 };
-
 
 /**
  * 셀 한 칸의 픽셀 크기. 모바일 / 좁은 화면에선 좀 더 작게.
@@ -42,7 +41,6 @@ function useCellSize(): number {
   }, []);
   return size;
 }
-
 
 export function TetrisGame({ onEndGame }: Props) {
   const [state, setState] = useState<GameState>(() => createGame());
@@ -204,10 +202,7 @@ export function TetrisGame({ onEndGame }: Props) {
             <InfoBox label="점수" value={state.score.toLocaleString('en-US')} large />
             <InfoBox label="레벨" value={String(state.level)} />
             <InfoBox label="라인" value={String(state.lines)} />
-            <InfoBox
-              label="속도"
-              value={`${speedMultiplier(state.level, tier).toFixed(2)}×`}
-            />
+            <InfoBox label="속도" value={`${speedMultiplier(state.level, tier).toFixed(2)}×`} />
             <NextPreview type={state.next} />
           </aside>
         </div>
@@ -220,10 +215,11 @@ export function TetrisGame({ onEndGame }: Props) {
   );
 }
 
-
 // ---------- 렌더링 ----------
 
-function composeDisplay(state: GameState): (TetrominoType | { ghost: true; type: TetrominoType } | 0)[][] {
+function composeDisplay(
+  state: GameState,
+): (TetrominoType | { ghost: true; type: TetrominoType } | 0)[][] {
   const out: (TetrominoType | { ghost: true; type: TetrominoType } | 0)[][] = state.board.map(
     (row) => row.slice() as (TetrominoType | 0)[],
   );
@@ -259,7 +255,6 @@ function composeDisplay(state: GameState): (TetrominoType | { ghost: true; type:
   return out;
 }
 
-
 function Board({
   cells,
   cellSize,
@@ -275,19 +270,12 @@ function Board({
         gridTemplateRows: `repeat(${BOARD_ROWS}, ${cellSize}px)`,
       }}
     >
-      {cells.flatMap((row, ry) =>
-        row.map((c, cx) => <TetrisCell key={`${ry}-${cx}`} cell={c} />),
-      )}
+      {cells.flatMap((row, ry) => row.map((c, cx) => <TetrisCell key={`${ry}-${cx}`} cell={c} />))}
     </div>
   );
 }
 
-
-function TetrisCell({
-  cell,
-}: {
-  cell: TetrominoType | { ghost: true; type: TetrominoType } | 0;
-}) {
+function TetrisCell({ cell }: { cell: TetrominoType | { ghost: true; type: TetrominoType } | 0 }) {
   if (cell === 0) return <div className="ds-tetris-cell" />;
   if (typeof cell === 'object' && 'ghost' in cell) {
     return (
@@ -304,7 +292,6 @@ function TetrisCell({
     />
   );
 }
-
 
 function NextPreview({ type }: { type: TetrominoType }) {
   const shape = PIECES[type].shapes[0];
@@ -365,16 +352,7 @@ function NextPreview({ type }: { type: TetrominoType }) {
   );
 }
 
-
-function InfoBox({
-  label,
-  value,
-  large,
-}: {
-  label: string;
-  value: string;
-  large?: boolean;
-}) {
+function InfoBox({ label, value, large }: { label: string; value: string; large?: boolean }) {
   return (
     <div
       style={{
@@ -401,7 +379,6 @@ function InfoBox({
   );
 }
 
-
 function Overlay({
   title,
   subtitle,
@@ -422,7 +399,11 @@ function Overlay({
         <div className="ds-display-md" style={{ marginTop: 8 }}>
           {title}
         </div>
-        {subtitle && <div className="mt-2 text-white" style={{ opacity: 0.85 }}>{subtitle}</div>}
+        {subtitle && (
+          <div className="mt-2 text-white" style={{ opacity: 0.85 }}>
+            {subtitle}
+          </div>
+        )}
         {badge && (
           <div
             className="mt-3 ds-eyebrow"
@@ -440,7 +421,6 @@ function Overlay({
     </div>
   );
 }
-
 
 // 사용하지 않는 import 정리
 const _unused: Cell = 0;
