@@ -114,17 +114,18 @@ function FaceContent({
     const racingRank = Math.max(28, Math.round(cardW * 0.7));
     return (
       <>
-        <div
-          className="absolute"
-          style={{
-            top: cornerPad,
-            left: cornerPad,
-            fontSize: suitSmallSize,
-            lineHeight: 1,
-          }}
-        >
-          {suit}
-        </div>
+        {/* 상단 코너: tableau 에서 겹쳐도 rank 와 suit 둘 다 보이게 가로 배치. */}
+        <Corner
+          rank={rank}
+          suit={suit}
+          rankSize={rankSize}
+          suitSize={suitSmallSize}
+          pad={cornerPad}
+          position="top-left"
+        />
+        {/* 중앙: racing 의 시그니처 — 큼지막한 rank 글자.
+            tableau 에서 겹쳐 가려질 땐 어차피 안 보이므로, 위의 코너가
+            rank/suit 를 책임지고 여기는 상단이 노출됐을 때 시각적 강조 역할만. */}
         <div
           className="absolute inset-0 flex items-center justify-center"
           style={{
@@ -133,21 +134,20 @@ function FaceContent({
             fontWeight: 700,
             letterSpacing: -2,
             lineHeight: 1,
+            opacity: 0.5,
           }}
+          aria-hidden
         >
           {rank}
         </div>
-        <div
-          className="absolute rotate-180"
-          style={{
-            bottom: cornerPad,
-            right: cornerPad,
-            fontSize: suitSmallSize,
-            lineHeight: 1,
-          }}
-        >
-          {suit}
-        </div>
+        <Corner
+          rank={rank}
+          suit={suit}
+          rankSize={rankSize}
+          suitSize={suitSmallSize}
+          pad={cornerPad}
+          position="bottom-right"
+        />
       </>
     );
   }
