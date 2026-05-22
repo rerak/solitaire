@@ -9,6 +9,9 @@ import { SettingsPage } from './components/SettingsPage';
 import { StatsPage } from './components/StatsPage';
 import type { NavKey } from './components/Sidebar';
 import { TetrisGame } from './games/tetris/TetrisGame';
+import { YutnoriGame } from './games/yutnori/YutnoriGame';
+import { YutnoriLobby } from './games/yutnori/YutnoriLobby';
+import type { PlayerIdx } from './games/yutnori/types';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import {
   DEFAULT_CARD_DESIGN_ID,
@@ -26,7 +29,9 @@ type GameView =
   | null
   | { kind: 'solitaire-lobby' }
   | { kind: 'solitaire-play'; opts: GameStartOpts }
-  | { kind: 'tetris' };
+  | { kind: 'tetris' }
+  | { kind: 'yutnori-lobby' }
+  | { kind: 'yutnori-play'; roomCode: string; playerIdx: PlayerIdx; displayName: string };
 
 const LS_THEME = 'solitaire-theme';
 const LS_DESIGN = 'solitaire-card-design';
@@ -94,6 +99,7 @@ function AppContent() {
         <GameHub
           onPlaySolitaire={() => setGame({ kind: 'solitaire-lobby' })}
           onPlayTetris={() => setGame({ kind: 'tetris' })}
+          onPlayYutnori={() => setGame({ kind: 'yutnori-lobby' })}
         />
       );
     }
@@ -116,6 +122,26 @@ function AppContent() {
     }
     if (game.kind === 'tetris') {
       return <TetrisGame onEndGame={() => setGame(null)} />;
+    }
+    if (game.kind === 'yutnori-lobby') {
+      return (
+        <YutnoriLobby
+          onJoined={(roomCode, playerIdx, displayName) =>
+            setGame({ kind: 'yutnori-play', roomCode, playerIdx, displayName })
+          }
+          onBackToHub={() => setGame(null)}
+        />
+      );
+    }
+    if (game.kind === 'yutnori-play') {
+      return (
+        <YutnoriGame
+          roomCode={game.roomCode}
+          playerIdx={game.playerIdx}
+          displayName={game.displayName}
+          onLeave={() => setGame(null)}
+        />
+      );
     }
     return null;
   }

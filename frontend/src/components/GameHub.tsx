@@ -2,7 +2,7 @@ import { Eyebrow } from './Badge';
 import { PageHeader } from './PageHeader';
 
 type GameCardSpec = {
-  id: 'solitaire' | 'tetris';
+  id: 'solitaire' | 'tetris' | 'yutnori';
   eyebrow: string;
   title: string;
   tagline: string;
@@ -13,9 +13,10 @@ type GameCardSpec = {
 type Props = {
   onPlaySolitaire: () => void;
   onPlayTetris: () => void;
+  onPlayYutnori: () => void;
 };
 
-export function GameHub({ onPlaySolitaire, onPlayTetris }: Props) {
+export function GameHub({ onPlaySolitaire, onPlayTetris, onPlayYutnori }: Props) {
   const games: GameCardSpec[] = [
     {
       id: 'solitaire',
@@ -32,6 +33,14 @@ export function GameHub({ onPlaySolitaire, onPlayTetris }: Props) {
       tagline: '떨어지는 테트로미노로 줄을 채워 점수를 올리세요.',
       preview: <TetrisPreview />,
       onClick: onPlayTetris,
+    },
+    {
+      id: 'yutnori',
+      eyebrow: '보드 · 2인 멀티',
+      title: '윷놀이',
+      tagline: '방 코드를 공유해 친구와 실시간으로 즐기는 전통 보드 게임.',
+      preview: <YutnoriPreview />,
+      onClick: onPlayYutnori,
     },
   ];
 
@@ -128,6 +137,48 @@ function TetrisPreview() {
           />
         );
       })}
+    </div>
+  );
+}
+
+
+function YutnoriPreview() {
+  // 윷가락 4개 미리보기 — 막대 두 개는 평면(밝은 면), 두 개는 둥근면.
+  return (
+    <div
+      style={{
+        height: 96,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+      }}
+    >
+      {[true, false, true, false].map((flat, i) => (
+        <div
+          key={i}
+          style={{
+            width: 14,
+            height: 80,
+            background: flat
+              ? 'linear-gradient(180deg, #d4a574 0%, #b88452 100%)'
+              : 'linear-gradient(180deg, #5a3a20 0%, #3a2410 100%)',
+            borderRadius: 7,
+            boxShadow: '2px 2px 6px rgba(0,0,0,0.3)',
+            transform: `rotate(${(i - 1.5) * 6}deg)`,
+          }}
+        />
+      ))}
+      <div
+        style={{
+          marginLeft: 4,
+          color: 'var(--color-primary)',
+          fontFamily: 'var(--font-display)',
+          fontSize: 22,
+          fontWeight: 700,
+        }}
+      >
+        걸
+      </div>
     </div>
   );
 }
