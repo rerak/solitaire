@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { signalPet } from '../../shared/components/petEvents';
 import { triggerFx } from '../../shared/fx/effectsBus';
+import { playSfx } from '../../shared/fx/sound';
 import { completeTetrisGame } from './api';
 import type { GameCompleteResponse } from '../../shared/api/games';
 import { Button } from '../../shared/components/Button';
@@ -144,13 +145,16 @@ export function TetrisGame({ onEndGame }: Props) {
         triggerFx('floatText', { x: cx, y: cy, text: 'TETRIS!', color: '#fde047' });
         triggerFx('sparkle', { x: cx, y: cy, color: '#fde047', count: 10 });
         triggerFx('glow', { color: 'rgba(253, 224, 71, 0.22)' });
+        playSfx('tetrisLine');
       } else if (cleared >= 2) {
         const label = cleared === 3 ? 'TRIPLE' : 'DOUBLE';
         const col = cleared === 3 ? '#f472b6' : '#a855f7';
         triggerFx('floatText', { x: cx, y: cy, text: label, color: col });
         triggerFx('burst', { x: cx, y: cy, color: col, count: 8 });
+        playSfx('lineClear');
       } else {
         triggerFx('burst', { x: cx, y: cy, color: '#22d3ee', count: 5 });
+        playSfx('lineClear');
       }
     }
     prevLinesRef.current = state.lines;
@@ -162,6 +166,7 @@ export function TetrisGame({ onEndGame }: Props) {
     reportedRef.current = true;
     // 점수 0 이면 시무룩, 그 외엔 환호
     signalPet(state.score > 100 ? 'cheer' : 'sad');
+    playSfx(state.score > 100 ? 'gameWin' : 'gameLose');
     const elapsed = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
     completeTetrisGame({
       score: state.score,

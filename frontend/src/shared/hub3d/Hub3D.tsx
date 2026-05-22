@@ -21,9 +21,11 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Grid, Stars } from '@react-three/drei';
 import { Vector3, type Group } from 'three';
-import { fetchCharacter, DEFAULT_CHARACTER, type CharacterAppearance } from '../api/character';
-import { useAuth } from '../auth/AuthContext';
+import type { CharacterAppearance } from '../api/character';
+import { useCharacter } from '../character/CharacterContext';
 import { VoxelCharacter, type CharacterAction } from './VoxelCharacter';
+import { Bench, FloatingCrystal, Lamp, VoxelCat } from './Decorations';
+import { playSfx } from '../fx/sound';
 
 const WALK_SPEED = 3.5;
 const RUN_SPEED = 6.5;
@@ -61,21 +63,7 @@ type PortalSpec = {
 };
 
 export function Hub3D(props: Hub3DProps) {
-  const { user } = useAuth();
-  const [appearance, setAppearance] = useState<CharacterAppearance>(DEFAULT_CHARACTER);
-
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    fetchCharacter()
-      .then((data) => {
-        if (!cancelled) setAppearance(data);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
+  const { appearance } = useCharacter();
 
   // 포털 5개 — 둥글게 배치 (각도 72도 간격)
   const portals = useMemo<PortalSpec[]>(() => {
@@ -166,6 +154,18 @@ export function Hub3D(props: Hub3DProps) {
         </span>
       </div>
 
+      {/* 터치 디바이스 — 가상 조이스틱 + 이모트 패드. 데스크탑에서도 보이지만 입력이
+          잠긴 상태에선 비활성화. CSS 가 max-width 로 작은 화면에서만 보이게 한다. */}
+      <VirtualJoystick />
+      <EmotePad
+        onEmote={(k) => {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: k }));
+        }}
+        onEnter={() => {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+        }}
+      />
+
       {nearbyPortal && (
         <div
           className={`ds-hub3d__portal-prompt${nearbyPortal.disabled ? ' ds-hub3d__portal-prompt--disabled' : ''}`}
@@ -190,6 +190,123 @@ export function Hub3D(props: Hub3DProps) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * 가상 조이스틱 — 좌하단. 손가락 위치에 따라 inputState 의 4방향 boolean 을 갱신.
+ * 30% 보다 멀리 밀면 run.
+ */
+function VirtualJoystick() {
+  const knobRef = useRef<HTMLDivElement>(null);
+  const baseRef = useRef<HTMLDivElement>(null);
+  const draggingRef = useRef(false);
+  const centerRef = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const el = baseRef.current;
+    if (!el) return;
+    function reset() {
+      inputState.forward = false;
+      inputState.back = false;
+      inputState.left = false;
+      inputState.right = false;
+      inputState.run = false;
+      if (knobRef.current) {
+        knobRef.current.style.transform = `translate(-50%, -50%)`;
+      }
+    }
+    function updateFromPoint(clientX: number, clientY: number) {
+      const dx = clientX - centerRef.current.x;
+      const dy = clientY - centerRef.current.y;
+      const len = Math.hypot(dx, dy);
+      const RADIUS = 48;
+      const clamped = Math.min(len, RADIUS);
+      const nx = len > 0 ? (dx / len) * clamped : 0;
+      const ny = len > 0 ? (dy / len) * clamped : 0;
+      if (knobRef.current) {
+        knobRef.current.style.transform = `translate(calc(-50% + ${nx}px), calc(-50% + ${ny}px))`;
+      }
+      const dead = 12; // 데드존
+      inputState.forward = ny < -dead;
+      inputState.back = ny > dead;
+      inputState.left = nx < -dead;
+      inputState.right = nx > dead;
+      inputState.run = len > RADIUS * 0.7;
+    }
+    function onStart(e: TouchEvent | MouseEvent) {
+      e.preventDefault();
+      const rect = el!.getBoundingClientRect();
+      centerRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      draggingRef.current = true;
+      const pt = 'touches' in e ? e.touches[0] : (e as MouseEvent);
+      updateFromPoint(pt.clientX, pt.clientY);
+    }
+    function onMove(e: TouchEvent | MouseEvent) {
+      if (!draggingRef.current) return;
+      e.preventDefault();
+      const pt = 'touches' in e ? e.touches[0] : (e as MouseEvent);
+      updateFromPoint(pt.clientX, pt.clientY);
+    }
+    function onEnd() {
+      draggingRef.current = false;
+      reset();
+    }
+    el.addEventListener('touchstart', onStart, { passive: false });
+    window.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('touchend', onEnd);
+    el.addEventListener('mousedown', onStart);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onEnd);
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      window.removeEventListener('touchmove', onMove);
+      window.removeEventListener('touchend', onEnd);
+      el.removeEventListener('mousedown', onStart);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onEnd);
+    };
+  }, []);
+
+  return (
+    <div className="ds-hub3d__joystick" ref={baseRef}>
+      <div className="ds-hub3d__joystick-knob" ref={knobRef} />
+    </div>
+  );
+}
+
+/** 이모트 패드 — 우하단. 4개 이모트 + E (포털 진입) 버튼. */
+function EmotePad({
+  onEmote,
+  onEnter,
+}: {
+  onEmote: (key: string) => void;
+  onEnter: () => void;
+}) {
+  const buttons: Array<{ key: string; label: string; aria: string; onClick: () => void }> = [
+    { key: '1', label: '👋', aria: '손 흔들기', onClick: () => onEmote('1') },
+    { key: '2', label: '🙇', aria: '인사', onClick: () => onEmote('2') },
+    { key: '3', label: '🪑', aria: '앉기', onClick: () => onEmote('3') },
+    { key: '4', label: '✨', aria: '깜짝', onClick: () => onEmote('4') },
+    { key: 'E', label: 'E', aria: '포털 진입', onClick: onEnter },
+  ];
+  return (
+    <div className="ds-hub3d__emote-pad">
+      {buttons.map((b) => (
+        <button
+          key={b.key}
+          type="button"
+          aria-label={b.aria}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            b.onClick();
+          }}
+          className="ds-hub3d__emote-btn"
+        >
+          {b.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -241,6 +358,18 @@ function Scene({
       {portals.map((p) => (
         <Portal key={p.id} spec={p} />
       ))}
+
+      {/* 데코레이션 — 보셀 고양이, 벤치, 가로등, 결정체 */}
+      <VoxelCat x={2.5} z={1.5} />
+      <Bench x={-3.5} z={2} rotation={Math.PI / 2.4} />
+      <Bench x={3.5} z={-2} rotation={-Math.PI / 2.4} />
+      <Lamp x={-6} z={-6} />
+      <Lamp x={6} z={6} />
+      <Lamp x={-6} z={6} />
+      <Lamp x={6} z={-6} />
+      <FloatingCrystal x={-9} z={3} y={2.2} color="#a855f7" />
+      <FloatingCrystal x={9} z={-3} y={2.6} color="#22d3ee" />
+      <FloatingCrystal x={0} z={-10} y={2.4} color="#fde047" />
 
       <Player appearance={appearance} portals={portals} onNearbyPortalChange={onNearbyPortalChange} />
     </>
@@ -335,14 +464,20 @@ function Portal({ spec }: { spec: PortalSpec }) {
   );
 }
 
+/**
+ * 키보드 / 가상 조이스틱 통합 입력. 모듈 전역 객체에 직접 쓰기 — 매 프레임 그 값을 읽음.
+ * 터치 UI (VirtualJoystick) 도 같은 객체를 갱신.
+ */
+const inputState = {
+  forward: false,
+  back: false,
+  left: false,
+  right: false,
+  run: false,
+};
+
 function useKeysHeld() {
-  const keysRef = useRef({
-    forward: false,
-    back: false,
-    left: false,
-    right: false,
-    run: false,
-  });
+  const keysRef = useRef(inputState);
   useEffect(() => {
     function down(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
@@ -437,6 +572,9 @@ function Player({
       actionRef.current = next;
       const dur = EMOTE_DURATION_MS[next];
       actionEndsAtRef.current = dur ? now + dur : 0;
+      if (next === 'wave' || next === 'bow' || next === 'sit' || next === 'surprise') {
+        playSfx('emote');
+      }
     }
     function down(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
@@ -454,7 +592,10 @@ function Player({
         const nearId = lastNearbyIdRef.current;
         if (!nearId) return;
         const portal = portals.find((p) => p.id === nearId);
-        if (portal && !portal.disabled) portal.onEnter();
+        if (portal && !portal.disabled) {
+          playSfx('portalEnter');
+          portal.onEnter();
+        }
       }
     }
     window.addEventListener('keydown', down);

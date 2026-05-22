@@ -11,8 +11,11 @@ import {
   type CustomCardBack,
   type FaceVariant,
 } from '../cards/designs';
+import { useCharacter } from '../character/CharacterContext';
+import { isSfxEnabled, playSfx, setSfxEnabled } from '../fx/sound';
 import { ChoiceCard } from './ChoiceCard';
 import { PageHeader } from './PageHeader';
+import { useState } from 'react';
 
 const FACE_LABEL: Record<FaceVariant, string> = {
   classic: '클래식',
@@ -65,6 +68,22 @@ export function SettingsPage({
               />
             ))}
           </div>
+        </Section>
+
+        <Section
+          eyebrow="사운드"
+          title="효과음"
+          tagline="카드를 두거나 벽돌을 깰 때 짧은 효과음이 함께 나옵니다."
+        >
+          <SfxToggle />
+        </Section>
+
+        <Section
+          eyebrow="내 캐릭터"
+          title="3D 허브 아바타"
+          tagline="메인 화면 3D 공간에서 걸어다니는 캐릭터의 외형을 골라보세요."
+        >
+          <CharacterEditor />
         </Section>
 
         <Section
@@ -339,6 +358,304 @@ function SliderRow({
         {display}
       </span>
     </label>
+  );
+}
+
+// =====================================================================
+// 사운드 토글
+// =====================================================================
+
+function SfxToggle() {
+  const [enabled, setEnabled] = useState(isSfxEnabled());
+  function toggle() {
+    const next = !enabled;
+    setSfxEnabled(next);
+    setEnabled(next);
+    if (next) playSfx('click');
+  }
+  return (
+    <div
+      className="p-5 flex items-center justify-between"
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: '1px solid var(--color-hairline)',
+      }}
+    >
+      <div>
+        <div className="ds-eyebrow">효과음</div>
+        <p className="ds-caption" style={{ marginTop: 4 }}>
+          {enabled ? '켜져 있음 — 게임 액션 시 짧은 사운드' : '꺼져 있음'}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={toggle}
+        className="ds-btn ds-btn--secondary"
+        style={{
+          minWidth: 80,
+          borderColor: enabled ? 'var(--color-primary)' : undefined,
+          borderWidth: enabled ? 2 : 1,
+        }}
+      >
+        {enabled ? 'ON' : 'OFF'}
+      </button>
+    </div>
+  );
+}
+
+// =====================================================================
+// 캐릭터 편집기 — 색 슬롯 + 머리/액세서리 토글
+// =====================================================================
+
+const SKIN_PALETTE = ['#fcd5b5', '#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#fff1e6'];
+const HAIR_PALETTE = [
+  '#3a2a1a',
+  '#1f1410',
+  '#7b3f00',
+  '#a16207',
+  '#facc15',
+  '#dc2626',
+  '#a855f7',
+  '#06b6d4',
+  '#f1f5f9',
+];
+const TOP_PALETTE = [
+  '#3b82f6',
+  '#06b6d4',
+  '#22c55e',
+  '#facc15',
+  '#f97316',
+  '#dc2626',
+  '#a855f7',
+  '#f472b6',
+  '#1f2937',
+  '#ffffff',
+];
+const BOTTOM_PALETTE = ['#1f2937', '#475569', '#7c2d12', '#0f172a', '#3b82f6', '#a16207'];
+
+const HAIR_STYLES: { id: string; label: string }[] = [
+  { id: 'short', label: '짧은 머리' },
+  { id: 'long', label: '긴 머리' },
+  { id: 'cap', label: '모자' },
+];
+
+const ACCESSORIES: { id: string; label: string; locked?: (level: number) => boolean }[] = [
+  { id: 'none', label: '없음' },
+  { id: 'wizard', label: '🧙 마법사 모자 (Lv 5+)', locked: (l) => l < 5 },
+  { id: 'crown', label: '👑 왕관 (Lv 10+)', locked: (l) => l < 10 },
+];
+
+function CharacterEditor() {
+  const { appearance, update } = useCharacter();
+
+  // 액세서리 잠금: 진행 레벨에 따라. 게스트는 모두 잠긴 상태로 둬도 되지만
+  // 보조 사용 흐름이라 그냥 모두 풀어주는 것도 괜찮음 — 일단 레벨 의존.
+  // 현재 user 객체를 직접 끌고 오지 않고 단순화 — 향후 level 가져와도 됨.
+  const level = 999; // 일단 모두 풀림 (커스터마이즈는 자유)
+
+  return (
+    <div
+      className="p-5"
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: '1px solid var(--color-hairline)',
+      }}
+    >
+      <div className="grid gap-6 sm:grid-cols-[1fr_auto] items-start">
+        <div className="flex flex-col gap-5">
+          <PaletteRow
+            label="피부"
+            current={appearance.skin_color}
+            palette={SKIN_PALETTE}
+            onPick={(c) => update({ skin_color: c })}
+          />
+          <PaletteRow
+            label="머리 색"
+            current={appearance.hair_color}
+            palette={HAIR_PALETTE}
+            onPick={(c) => update({ hair_color: c })}
+          />
+          <PaletteRow
+            label="상의"
+            current={appearance.top_color}
+            palette={TOP_PALETTE}
+            onPick={(c) => update({ top_color: c })}
+          />
+          <PaletteRow
+            label="하의"
+            current={appearance.bottom_color}
+            palette={BOTTOM_PALETTE}
+            onPick={(c) => update({ bottom_color: c })}
+          />
+
+          <div>
+            <div className="ds-eyebrow mb-2">머리 스타일</div>
+            <div className="flex flex-wrap gap-2">
+              {HAIR_STYLES.map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  onClick={() => update({ hair_style: h.id })}
+                  className="ds-btn ds-btn--secondary"
+                  style={{
+                    height: 32,
+                    padding: '6px 12px',
+                    borderColor:
+                      appearance.hair_style === h.id ? 'var(--color-primary)' : undefined,
+                    borderWidth: appearance.hair_style === h.id ? 2 : 1,
+                  }}
+                >
+                  {h.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="ds-eyebrow mb-2">액세서리</div>
+            <div className="flex flex-wrap gap-2">
+              {ACCESSORIES.map((a) => {
+                const locked = a.locked?.(level) ?? false;
+                const selected = appearance.accessory === a.id;
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => !locked && update({ accessory: a.id })}
+                    disabled={locked}
+                    className="ds-btn ds-btn--secondary"
+                    style={{
+                      height: 32,
+                      padding: '6px 12px',
+                      borderColor: selected ? 'var(--color-primary)' : undefined,
+                      borderWidth: selected ? 2 : 1,
+                      opacity: locked ? 0.45 : 1,
+                      cursor: locked ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    {a.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="self-start">
+          <div className="ds-eyebrow mb-2">미리보기</div>
+          <CharacterPreviewSvg appearance={appearance} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PaletteRow({
+  label,
+  current,
+  palette,
+  onPick,
+}: {
+  label: string;
+  current: string;
+  palette: string[];
+  onPick: (c: string) => void;
+}) {
+  return (
+    <div>
+      <div className="ds-eyebrow mb-2">{label}</div>
+      <div className="flex flex-wrap gap-2 items-center">
+        {palette.map((c) => {
+          const selected = c.toLowerCase() === current.toLowerCase();
+          return (
+            <button
+              key={c}
+              type="button"
+              onClick={() => onPick(c)}
+              aria-label={c}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: '50%',
+                background: c,
+                border: selected ? '3px solid var(--color-primary)' : '1px solid var(--color-hairline)',
+                cursor: 'pointer',
+                padding: 0,
+              }}
+            />
+          );
+        })}
+        <input
+          type="color"
+          value={current}
+          onChange={(e) => onPick(e.target.value)}
+          style={{
+            width: 28,
+            height: 28,
+            border: '1px solid var(--color-hairline)',
+            background: 'transparent',
+            padding: 2,
+            cursor: 'pointer',
+            borderRadius: 4,
+          }}
+          aria-label={`${label} 직접 선택`}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 캐릭터 2D 정면 미리보기 — VoxelCharacter 의 SVG 버전.
+ * 3D 캔버스를 작은 미리보기로 띄우는 것보다 가볍고 명확함.
+ */
+function CharacterPreviewSvg({ appearance }: { appearance: { skin_color: string; hair_color: string; top_color: string; bottom_color: string; hair_style: string; accessory: string } }) {
+  return (
+    <svg viewBox="0 0 80 110" width="120" height="160" style={{ display: 'block' }}>
+      {/* 다리 */}
+      <rect x="30" y="78" width="9" height="22" fill={appearance.bottom_color} />
+      <rect x="41" y="78" width="9" height="22" fill={appearance.bottom_color} />
+      {/* 신발 */}
+      <rect x="29" y="98" width="11" height="6" fill="#1a1a1a" />
+      <rect x="40" y="98" width="11" height="6" fill="#1a1a1a" />
+      {/* 몸통 */}
+      <rect x="26" y="50" width="28" height="30" fill={appearance.top_color} />
+      {/* 팔 */}
+      <rect x="17" y="50" width="9" height="26" fill={appearance.top_color} />
+      <rect x="54" y="50" width="9" height="26" fill={appearance.top_color} />
+      {/* 손 (피부) */}
+      <rect x="17" y="74" width="9" height="6" fill={appearance.skin_color} />
+      <rect x="54" y="74" width="9" height="6" fill={appearance.skin_color} />
+      {/* 머리 */}
+      <rect x="26" y="22" width="28" height="28" fill={appearance.skin_color} />
+      {/* 머리카락 */}
+      {appearance.hair_style === 'short' && (
+        <rect x="25" y="19" width="30" height="8" fill={appearance.hair_color} />
+      )}
+      {appearance.hair_style === 'long' && (
+        <>
+          <rect x="25" y="19" width="30" height="8" fill={appearance.hair_color} />
+          <rect x="22" y="22" width="36" height="22" fill={appearance.hair_color} />
+          <rect x="26" y="22" width="28" height="22" fill={appearance.skin_color} />
+        </>
+      )}
+      {appearance.hair_style === 'cap' && (
+        <rect x="23" y="17" width="34" height="10" fill={appearance.hair_color} />
+      )}
+      {/* 액세서리 */}
+      {appearance.accessory === 'wizard' && (
+        <polygon points="40,3 27,22 53,22" fill="#a855f7" stroke="#5b21b6" strokeWidth="1" />
+      )}
+      {appearance.accessory === 'crown' && (
+        <>
+          <polygon points="25,18 30,8 35,16 40,4 45,16 50,8 55,18" fill="#fbbf24" stroke="#92400e" strokeWidth="0.7" />
+          <rect x="25" y="18" width="30" height="4" fill="#fbbf24" stroke="#92400e" strokeWidth="0.7" />
+        </>
+      )}
+      {/* 눈 */}
+      <rect x="32" y="34" width="4" height="4" fill="#0c0a1a" />
+      <rect x="44" y="34" width="4" height="4" fill="#0c0a1a" />
+    </svg>
   );
 }
 

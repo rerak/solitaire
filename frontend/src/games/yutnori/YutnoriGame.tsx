@@ -5,6 +5,7 @@ import { PageHeader } from '../../shared/components/PageHeader';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { signalPet } from '../../shared/components/petEvents';
 import { triggerFx } from '../../shared/fx/effectsBus';
+import { playSfx } from '../../shared/fx/sound';
 import { YutnoriSocket } from './socket';
 import { saveActiveYutnoriRoom, clearActiveYutnoriRoom } from './session';
 import { YutnoriBoard } from './YutnoriBoard';
@@ -46,6 +47,7 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
           // 게임 종료 순간에 한 번만 펫이 환호/시무룩
           if (prev && prev.phase !== 'finished' && s.phase === 'finished') {
             signalPet(s.winner === playerIdx ? 'cheer' : 'sad');
+            playSfx(s.winner === playerIdx ? 'gameWin' : 'gameLose');
           }
           return s;
         });
@@ -69,6 +71,9 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
         triggerFx('floatText', { text: THROW_LABEL[throw_], color });
         if (isLucky) {
           triggerFx('sparkle', { color, count: 9 });
+          playSfx('yutLucky');
+        } else {
+          playSfx('yutThrow');
         }
         window.setTimeout(() => setLastThrow(null), 1800);
       },

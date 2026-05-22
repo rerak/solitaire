@@ -2,7 +2,9 @@
  * 화면 우하단 토스트. AuthContext.lastReward 가 set 되면 잠깐 나타났다 사라짐.
  * leveled_up == true 면 "레벨업!" 강조, 아니면 XP 적립만 간단히 표시.
  */
+import { useEffect } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import { playSfx } from '../fx/sound';
 
 const SOURCE_LABEL: Record<string, string> = {
   'solitaire-win': '솔리테어 승리',
@@ -18,6 +20,9 @@ const SOURCE_LABEL: Record<string, string> = {
 
 export function LevelUpToast() {
   const { lastReward } = useAuth();
+  useEffect(() => {
+    if (lastReward?.leveled_up) playSfx('levelUp');
+  }, [lastReward]);
   if (!lastReward) return null;
   const label = SOURCE_LABEL[lastReward.source] ?? '게임 완료';
   const isLevelUp = lastReward.leveled_up;

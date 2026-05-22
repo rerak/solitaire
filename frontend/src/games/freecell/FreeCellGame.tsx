@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { signalPet } from '../../shared/components/petEvents';
 import { triggerFx } from '../../shared/fx/effectsBus';
+import { playSfx } from '../../shared/fx/sound';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
@@ -93,6 +94,7 @@ export function FreeCellGame({ design, onEndGame }: Props) {
           count: isAce ? 9 : 6,
           color: isAce ? '#fbbf24' : '#fde68a',
         });
+        playSfx('foundation');
       }
     });
     prevFoundationCountsRef.current = state.foundations.map((p) => p.length);
@@ -177,6 +179,7 @@ export function FreeCellGame({ design, onEndGame }: Props) {
     if (!won || reported) return;
     setReported(true);
     signalPet('cheer');
+    playSfx('gameWin');
     completeFreeCellGame({
       won: true,
       moves: state.moves,

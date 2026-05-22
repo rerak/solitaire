@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../shared/auth/AuthContext';
 import { signalPet } from '../../../shared/components/petEvents';
 import { triggerFx } from '../../../shared/fx/effectsBus';
+import { playSfx } from '../../../shared/fx/sound';
 import type { CardDesign } from '../../../shared/cards/designs';
 import type { GameState, PileId } from '../types';
 import {
@@ -135,6 +136,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
           count: isAce ? 9 : 6,
           color: isAce ? '#fbbf24' : '#fde68a',
         });
+        playSfx('foundation');
       }
     });
     prevFoundationCountsRef.current = state.foundations.map((p) => p.length);
@@ -262,6 +264,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
     if (!won || reported) return;
     setReported(true);
     signalPet('cheer');
+    playSfx('gameWin');
     completeSolitaireGame({
       difficulty: state.difficulty,
       won: true,

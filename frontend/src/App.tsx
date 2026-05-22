@@ -10,6 +10,7 @@ import { SettingsPage } from './shared/components/SettingsPage';
 import { StatsPage } from './shared/components/StatsPage';
 import type { NavKey } from './shared/components/Sidebar';
 import { AuthProvider, useAuth } from './shared/auth/AuthContext';
+import { CharacterProvider } from './shared/character/CharacterContext';
 import { DEFAULT_THEME_ID, isValidThemeId } from './shared/themes';
 import { GameBoard, type GameStartOpts } from './games/solitaire/components/GameBoard';
 import { SolitaireLobby } from './games/solitaire/components/SolitaireLobby';
@@ -231,7 +232,9 @@ function AppContent() {
 export default function App() {
   return (
     <AuthProvider>
-      <AppContent />
+      <CharacterProvider>
+        <AppContent />
+      </CharacterProvider>
     </AuthProvider>
   );
 }

@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { signalPet } from '../../shared/components/petEvents';
 import { triggerFx } from '../../shared/fx/effectsBus';
+import { playSfx } from '../../shared/fx/sound';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
@@ -175,8 +176,10 @@ export function BreakoutGame({ onEndGame }: Props) {
           const vy = rect.top + ev.y * sy;
           if (ev.kind === 'brick') {
             triggerFx('burst', { x: vx, y: vy, color: ev.color, count: 5 });
+            playSfx('brickBreak');
           } else {
             triggerFx('floatText', { x: vx, y: vy, text: ev.label, color: ev.color });
+            playSfx('itemGet');
           }
         }
         s.fxQueue.length = 0;
@@ -196,6 +199,7 @@ export function BreakoutGame({ onEndGame }: Props) {
     if (reportedRef.current) return;
     reportedRef.current = true;
     signalPet(phase === 'won' ? 'cheer' : 'sad');
+    playSfx(phase === 'won' ? 'gameWin' : 'gameLose');
     const s = stateRef.current;
     const elapsed = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
     completeBreakoutGame({
