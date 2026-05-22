@@ -116,11 +116,12 @@ def complete_game(
             detail=f"알 수 없는 게임 종류입니다: {payload.game_type}",
         )
 
-    # 도전과제 평가 — 어떤 게임이든 완료 시점에 양쪽 통계로 평가
+    # 도전과제 평가 — 어떤 게임이든 완료 시점에 세 게임 통계 모두로 평가
     sol = solitaire_stats.compute_user_stats(db, user.id)
     tet = tetris_stats.compute_tetris_stats(db, user.id)
+    yut = yutnori_stats.compute_yutnori_stats(db, user.id)
     won_diffs = solitaire_stats.compute_won_difficulties(db, user.id)
-    ach_stats = to_achievement_stats(sol, tet, won_diffs)
+    ach_stats = to_achievement_stats(sol, tet, yut, won_diffs)
     newly = achievement_svc.evaluate_and_unlock(db, user.id, ach_stats)
 
     db.commit()

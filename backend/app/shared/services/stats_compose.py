@@ -3,12 +3,14 @@ from __future__ import annotations
 
 from ...games.solitaire.stats import UserStats
 from ...games.tetris.stats import TetrisStats
+from ...games.yutnori.stats import YutnoriStats
 from ..data.achievements import AchievementStats
 
 
 def to_achievement_stats(
     solitaire: UserStats,
     tetris: TetrisStats,
+    yutnori: YutnoriStats,
     won_difficulties: set[str],
 ) -> AchievementStats:
     return AchievementStats(
@@ -26,4 +28,8 @@ def to_achievement_stats(
         tetris_best_score=tetris.best_score,
         tetris_best_lines=tetris.best_lines,
         tetris_highest_level=tetris.highest_level,
+        # yutnori
+        yutnori_total_games=yutnori.total_games,
+        yutnori_total_wins=yutnori.total_wins,
+        yutnori_max_player_count_won=yutnori.max_player_count_won,
     )

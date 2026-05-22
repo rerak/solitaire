@@ -1,18 +1,98 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchAchievements } from '../api/achievements';
+import { fetchAchievements, type AchievementPublic } from '../api/achievements';
 import { ApiError } from '../api/client';
 import { Eyebrow } from './Badge';
 import { PageHeader } from './PageHeader';
 
-const GROUP_LABEL: Record<string, string> = {
-  wins: '솔리테어 — 누적 승수',
-  streaks: '솔리테어 — 연승',
-  speed: '솔리테어 — 스피드',
-  difficulty: '솔리테어 — 난이도',
-  daily: '솔리테어 — 일일 챌린지',
+/**
+ * 도전과제 카탈로그를 게임 단위로 묶어 보여준다.
+ *
+ * 백엔드의 `group` 필드는 더 세분화돼 있어 (wins / streaks / speed / ...)
+ * 여기서는 그것들을 다시 상위 게임 카테고리로 매핑한 뒤,
+ * 게임 안에서 group 별 sub-heading 으로 정리해 보여준다.
+ */
+
+type GameKey = 'solitaire' | 'tetris' | 'yutnori' | 'other';
+
+const GROUP_TO_GAME: Record<string, GameKey> = {
+  wins: 'solitaire',
+  streaks: 'solitaire',
+  speed: 'solitaire',
+  difficulty: 'solitaire',
+  daily: 'solitaire',
+  tetris: 'tetris',
+  yutnori: 'yutnori',
+  general: 'other',
+};
+
+const GAME_LABEL: Record<GameKey, string> = {
+  solitaire: '솔리테어',
   tetris: '테트리스',
+  yutnori: '윷놀이',
+  other: '기타',
+};
+
+const GAME_ORDER: GameKey[] = ['solitaire', 'tetris', 'yutnori', 'other'];
+
+const SUBGROUP_LABEL: Record<string, string> = {
+  wins: '누적 승수',
+  streaks: '연승',
+  speed: '스피드',
+  difficulty: '난이도',
+  daily: '일일 챌린지',
+  tetris: '점수와 라인',
+  yutnori: '대전 기록',
   general: '기타',
 };
+
+const SUBGROUP_ORDER: Record<string, number> = {
+  wins: 0,
+  streaks: 1,
+  speed: 2,
+  difficulty: 3,
+  daily: 4,
+  tetris: 0,
+  yutnori: 0,
+  general: 99,
+};
+
+type GameBucket = {
+  key: GameKey;
+  items: AchievementPublic[];
+  unlocked: number;
+  total: number;
+};
+
+function groupByGame(items: AchievementPublic[]): GameBucket[] {
+  const buckets = new Map<GameKey, AchievementPublic[]>();
+  for (const a of items) {
+    const game = GROUP_TO_GAME[a.group] ?? 'other';
+    const arr = buckets.get(game) ?? [];
+    arr.push(a);
+    buckets.set(game, arr);
+  }
+  return GAME_ORDER.filter((k) => buckets.has(k)).map((key) => {
+    const list = buckets.get(key)!;
+    return {
+      key,
+      items: list,
+      unlocked: list.filter((a) => a.unlocked).length,
+      total: list.length,
+    };
+  });
+}
+
+function groupBySubgroup(items: AchievementPublic[]): [string, AchievementPublic[]][] {
+  const map = new Map<string, AchievementPublic[]>();
+  for (const a of items) {
+    const arr = map.get(a.group) ?? [];
+    arr.push(a);
+    map.set(a.group, arr);
+  }
+  return [...map.entries()].sort(
+    ([a], [b]) => (SUBGROUP_ORDER[a] ?? 50) - (SUBGROUP_ORDER[b] ?? 50),
+  );
+}
 
 export function AchievementsPage() {
   const { data, error } = useQuery({
@@ -21,14 +101,7 @@ export function AchievementsPage() {
   });
 
   const errorMessage = error ? (error instanceof ApiError ? error.message : '불러오기 실패') : null;
-
-  // 그룹별로 묶기 (서버가 이미 정렬해줌)
-  const grouped = data
-    ? data.achievements.reduce<Record<string, typeof data.achievements>>((acc, a) => {
-        (acc[a.group] ||= []).push(a);
-        return acc;
-      }, {})
-    : null;
+  const buckets = data ? groupByGame(data.achievements) : null;
 
   return (
     <div className="ds-page">
@@ -41,61 +114,80 @@ export function AchievementsPage() {
         {errorMessage && <div className="ds-field-error">{errorMessage}</div>}
         {!data && !errorMessage && <div className="ds-caption">불러오는 중…</div>}
 
-        {grouped &&
-          Object.entries(grouped).map(([group, items]) => (
-            <section key={group} className="ds-section">
-              <Eyebrow>{GROUP_LABEL[group] ?? group}</Eyebrow>
-              <h2 className="ds-display-sm mt-2 mb-4">{GROUP_LABEL[group] ?? group}</h2>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {items.map((a) => (
-                  <div
-                    key={a.code}
-                    style={{
-                      background: 'var(--color-canvas-elevated)',
-                      border: a.unlocked
-                        ? '2px solid var(--color-primary)'
-                        : '1px solid var(--color-hairline)',
-                      padding: a.unlocked ? 19 : 20,
-                      position: 'relative',
-                      opacity: a.unlocked ? 1 : 0.55,
-                    }}
-                  >
-                    {a.unlocked && (
-                      <span
-                        style={{
-                          position: 'absolute',
-                          top: 12,
-                          right: 12,
-                          background: 'var(--color-primary)',
-                          color: '#fff',
-                          padding: '4px 8px',
-                          fontSize: 10,
-                          fontWeight: 600,
-                          letterSpacing: 1.1,
-                          textTransform: 'uppercase',
-                        }}
-                      >
-                        잠금 해제
-                      </span>
-                    )}
-                    <div
-                      style={{
-                        fontFamily: 'var(--font-display)',
-                        fontSize: 18,
-                        fontWeight: 600,
-                        letterSpacing: -0.3,
-                        marginBottom: 6,
-                      }}
-                    >
-                      {a.unlocked ? a.name : '🔒 ' + a.name}
-                    </div>
-                    <div className="ds-caption">{a.description}</div>
-                  </div>
-                ))}
+        {buckets &&
+          buckets.map((bucket) => (
+            <section key={bucket.key} className="ds-section">
+              <div className="flex items-baseline gap-3 mb-4">
+                <h2 className="ds-display-sm">{GAME_LABEL[bucket.key]}</h2>
+                <span className="ds-caption">
+                  {bucket.unlocked} / {bucket.total} 잠금 해제
+                </span>
               </div>
+
+              {groupBySubgroup(bucket.items).map(([subgroup, items]) => (
+                <div key={subgroup} className="mb-6">
+                  {/* 한 게임 안에 sub-heading 이 하나뿐이면 헤더 생략 */}
+                  {bucket.items.length > items.length && (
+                    <Eyebrow>{SUBGROUP_LABEL[subgroup] ?? subgroup}</Eyebrow>
+                  )}
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 mt-2">
+                    {items.map((a) => (
+                      <AchievementCard key={a.code} achievement={a} />
+                    ))}
+                  </div>
+                </div>
+              ))}
             </section>
           ))}
       </div>
+    </div>
+  );
+}
+
+function AchievementCard({ achievement }: { achievement: AchievementPublic }) {
+  const a = achievement;
+  return (
+    <div
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: a.unlocked
+          ? '2px solid var(--color-primary)'
+          : '1px solid var(--color-hairline)',
+        padding: a.unlocked ? 19 : 20,
+        position: 'relative',
+        opacity: a.unlocked ? 1 : 0.55,
+      }}
+    >
+      {a.unlocked && (
+        <span
+          style={{
+            position: 'absolute',
+            top: 12,
+            right: 12,
+            background: 'var(--color-primary)',
+            color: '#fff',
+            padding: '4px 8px',
+            fontSize: 10,
+            fontWeight: 600,
+            letterSpacing: 1.1,
+            textTransform: 'uppercase',
+          }}
+        >
+          잠금 해제
+        </span>
+      )}
+      <div
+        style={{
+          fontFamily: 'var(--font-display)',
+          fontSize: 18,
+          fontWeight: 600,
+          letterSpacing: -0.3,
+          marginBottom: 6,
+        }}
+      >
+        {a.unlocked ? a.name : '🔒 ' + a.name}
+      </div>
+      <div className="ds-caption">{a.description}</div>
     </div>
   );
 }

@@ -33,6 +33,11 @@ class AchievementStats:
     tetris_best_lines: int | None
     tetris_highest_level: int | None
 
+    # --- 윷놀이 ---
+    yutnori_total_games: int
+    yutnori_total_wins: int
+    yutnori_max_player_count_won: int | None  # 이긴 게임 중 가장 인원 많았던 경기 인원수
+
 
 @dataclass(frozen=True)
 class Achievement:
@@ -180,6 +185,40 @@ ACHIEVEMENTS: Final[list[Achievement]] = [
         check=lambda s: s.tetris_highest_level is not None and s.tetris_highest_level >= 5,
         group="tetris",
         sort_order=55,
+    ),
+    # --- 윷놀이 ---
+    Achievement(
+        code="yutnori_first_game",
+        name="첫 윷판",
+        description="윷놀이 한 판을 끝까지 플레이.",
+        check=lambda s: s.yutnori_total_games >= 1,
+        group="yutnori",
+        sort_order=60,
+    ),
+    Achievement(
+        code="yutnori_first_win",
+        name="윷잡이",
+        description="윷놀이에서 처음으로 승리.",
+        check=lambda s: s.yutnori_total_wins >= 1,
+        group="yutnori",
+        sort_order=61,
+    ),
+    Achievement(
+        code="yutnori_win_5",
+        name="5승 — 가문의 자랑",
+        description="윷놀이 누적 5승.",
+        check=lambda s: s.yutnori_total_wins >= 5,
+        group="yutnori",
+        sort_order=62,
+    ),
+    Achievement(
+        code="yutnori_family_size",
+        name="대가족 챔피언",
+        description="4인 윷놀이에서 승리.",
+        check=lambda s: s.yutnori_max_player_count_won is not None
+        and s.yutnori_max_player_count_won >= 4,
+        group="yutnori",
+        sort_order=63,
     ),
 ]
 

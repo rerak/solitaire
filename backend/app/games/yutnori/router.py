@@ -281,10 +281,16 @@ async def _afk_watcher(room: Room, delay: float) -> None:
 
 async def _record_yutnori_results(room) -> None:
     """
-    승리한 게임 결과를 모든 인증된 플레이어의 games 테이블에 기록.
+    승리한 게임 결과를 모든 인증된 플레이어의 games 테이블에 기록하고,
+    플레이어별로 도전과제도 재평가해 잠금 해제한다.
     user_id=0 (익명) 인 플레이어는 건너뜀.
     """
+    from ...games.solitaire import stats as solitaire_stats
+    from ...games.tetris import stats as tetris_stats
+    from ...games.yutnori import stats as yutnori_stats
     from ...shared.database import SessionLocal
+    from ...shared.services import achievements as achievement_svc
+    from ...shared.services.stats_compose import to_achievement_stats
 
     state = room.state
     if state.winner is None:
@@ -309,6 +315,20 @@ async def _record_yutnori_results(room) -> None:
                 yutnori_player_count=len(state.players),
             )
             db.add(game)
+        db.commit()
+
+        # 모든 인증 플레이어에 대해 도전과제 재평가 — yutnori_first_game,
+        # yutnori_first_win, yutnori_win_5, yutnori_family_size 등이 여기서 잠금 해제.
+        for p in state.players:
+            uid = room.user_ids.get(p.idx, 0)
+            if not uid:
+                continue
+            sol = solitaire_stats.compute_user_stats(db, uid)
+            tet = tetris_stats.compute_tetris_stats(db, uid)
+            yut = yutnori_stats.compute_yutnori_stats(db, uid)
+            won_diffs = solitaire_stats.compute_won_difficulties(db, uid)
+            ach_stats = to_achievement_stats(sol, tet, yut, won_diffs)
+            achievement_svc.evaluate_and_unlock(db, uid, ach_stats)
         db.commit()
     except Exception as e:  # noqa: BLE001
         log.exception("Failed to record yutnori results: %s", e)
