@@ -31,8 +31,8 @@ type Props = {
 /**
  * 셀 한 칸의 픽셀 크기. 모바일 / 좁은 화면에선 좀 더 작게.
  */
-const CELL_DESKTOP = 26;
-const CELL_MOBILE = 18;
+const CELL_DESKTOP = 34;
+const CELL_MOBILE = 20;
 
 function useCellSize(): number {
   const [size, setSize] = useState(CELL_DESKTOP);

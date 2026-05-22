@@ -161,7 +161,7 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
 
   return (
     <div className="ds-page">
-      <div className="ds-page__inner" style={{ maxWidth: 980 }}>
+      <div className="ds-page__inner" style={{ maxWidth: 1180 }}>
         <PageHeader
           eyebrow={`방 ${roomCode}`}
           title="윷놀이 멀티"

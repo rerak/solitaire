@@ -279,7 +279,7 @@ export function BreakoutGame({ onEndGame }: Props) {
             style={{
               display: 'block',
               width: '100%',
-              maxWidth: FIELD_W,
+              maxWidth: 1000,
               height: 'auto',
               aspectRatio: `${FIELD_W} / ${FIELD_H}`,
               background: '#0a0a0e',

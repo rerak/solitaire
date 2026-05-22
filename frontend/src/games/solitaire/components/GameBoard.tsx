@@ -25,7 +25,7 @@ import { CardView } from '../../../shared/cards/CardView';
 import { PileSlot } from '../../../shared/cards/PileSlot';
 import { WinOverlay } from './WinOverlay';
 
-const CARD_W_MAX = 80;
+const CARD_W_MAX = 100;
 const CARD_W_MIN = 40;
 const GAP_RATIO = 0.2;
 // 겹친 카드의 노출 영역. rank+suit 코너 표시(폰트+패딩 ~24px) 보다 충분히

@@ -25,7 +25,7 @@ type Props = {
   onEndGame: () => void;
 };
 
-const CARD_W_MAX = 80;
+const CARD_W_MAX = 100;
 const CARD_W_MIN = 38;
 const GAP_RATIO = 0.18;
 const TABLEAU_OFFSET_RATIO = 0.28;
