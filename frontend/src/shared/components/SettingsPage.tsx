@@ -154,9 +154,24 @@ function Section({
 }
 
 function ThemePreview({ theme }: { theme: Theme }) {
+  // 클래식 테마도 이제 허브에서 동적 배경을 가지므로, 미리보기에 자체 팔레트
+  // orb 두 개와 별을 살짝 깔아 어떤 분위기인지 한눈에 보이게 한다.
   const { canvas, elevated, primary, ink } = theme.preview;
+  const orbs = theme.hubOrbs;
   return (
-    <div className="ds-theme-preview" style={{ background: canvas }}>
+    <div className="ds-theme-preview" style={{ background: canvas, position: 'relative' }}>
+      {orbs && (
+        <>
+          <span
+            className="ds-theme-preview__orb"
+            style={{ background: orbs[0], top: -16, left: -16 }}
+          />
+          <span
+            className="ds-theme-preview__orb ds-theme-preview__orb--sm"
+            style={{ background: orbs[1], bottom: -10, right: 24 }}
+          />
+        </>
+      )}
       <div className="ds-theme-preview__card" style={{ background: '#ffffff' }} />
       <div className="ds-theme-preview__card" style={{ background: elevated, marginRight: 10 }} />
       <div

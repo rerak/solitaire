@@ -74,6 +74,18 @@
   --color-hairline: #e0e0e0;
 
   --shadow-card: 2px 4px 18px 0 rgba(0, 0, 0, 0.12);
+
+  /* 허브: 라이트 테마지만 게임룸은 일관된 다크 + 시그니처 블루 ‘애플 캠퍼스 야간’ */
+  --hub-sky-1: rgba(0, 102, 204, 0.32);
+  --hub-sky-2: rgba(41, 151, 255, 0.14);
+  --hub-sky-base-1: #0a1024;
+  --hub-sky-base-2: #050817;
+  --hub-sky-base-3: #02040d;
+  --hub-orb-1: #0066cc;
+  --hub-orb-2: #2997ff;
+  --hub-orb-3: #5ab1ff;
+  --hub-grid-1: rgba(41, 151, 255, 0.55);
+  --hub-grid-2: rgba(0, 102, 204, 0.4);
 }
 
 /* === Theme: Monaco Night === */
@@ -93,6 +105,18 @@
   --color-body-muted-soft: #b8b8c0;
 
   --color-hairline: #25252c;
+
+  /* 허브: 진흑 + 일렉트릭 블루 + 차가운 시안 */
+  --hub-sky-1: rgba(41, 151, 255, 0.32);
+  --hub-sky-2: rgba(6, 182, 212, 0.18);
+  --hub-sky-base-1: #050608;
+  --hub-sky-base-2: #02030a;
+  --hub-sky-base-3: #010104;
+  --hub-orb-1: #2997ff;
+  --hub-orb-2: #06b6d4;
+  --hub-orb-3: #5ab1ff;
+  --hub-grid-1: rgba(41, 151, 255, 0.55);
+  --hub-grid-2: rgba(6, 182, 212, 0.45);
 }
 
 /* === Theme: Paddock Green === */
@@ -115,6 +139,18 @@
 
   --color-card-red: #c41e3a;
   --color-card-black: #1f2d24;
+
+  /* 허브: 브리티시 레이싱 그린 + 골드 + 에메랄드 — 패독 야간 조명 */
+  --hub-sky-1: rgba(16, 185, 129, 0.32);
+  --hub-sky-2: rgba(246, 210, 76, 0.18);
+  --hub-sky-base-1: #061a10;
+  --hub-sky-base-2: #03100a;
+  --hub-sky-base-3: #010804;
+  --hub-orb-1: #f6d24c;
+  --hub-orb-2: #10b981;
+  --hub-orb-3: #fde047;
+  --hub-grid-1: rgba(246, 210, 76, 0.55);
+  --hub-grid-2: rgba(16, 185, 129, 0.45);
 }
 
 /* === Space themes — 모두 다크 + 네온, 허브에서 동적 우주 배경 === */
@@ -530,25 +566,19 @@ body {
   font-size: 13px;
 }
 
-/* === 우주 테마에서의 사이드바 — 정거장 콘솔 느낌 === */
+/* === 사이드바를 활성 테마의 허브 팔레트와 연결 === */
 
-[data-theme^='space-'] .ds-sidebar {
-  /* 허브 배경과 자연스럽게 이어지는 반투명 글래스 + 네온 보더. */
-  background:
-    linear-gradient(180deg,
-      var(--color-canvas-elevated) 0%,
-      var(--color-canvas) 100%);
+/* 사이드바 영역 자체 — 테마별 orb 색이 살짝 비치도록 가장자리 발광. */
+.ds-sidebar {
   border-right: 1px solid var(--hub-orb-1, var(--color-primary));
   box-shadow:
     1px 0 0 rgba(255, 255, 255, 0.03),
-    8px 0 32px -16px var(--hub-orb-1, var(--color-primary)),
-    inset 0 60px 80px -40px var(--hub-orb-1, var(--color-primary));
-  position: fixed;
+    8px 0 32px -18px var(--hub-orb-1, var(--color-primary));
   overflow: hidden;
 }
 
 /* 사이드바 상단에 살짝 떠다니는 발광 — 허브의 orb 와 같은 색. */
-[data-theme^='space-'] .ds-sidebar::before {
+.ds-sidebar::before {
   content: '';
   position: absolute;
   top: -80px;
@@ -558,13 +588,13 @@ body {
   border-radius: 50%;
   background: radial-gradient(circle, var(--hub-orb-1) 0%, transparent 70%);
   filter: blur(40px);
-  opacity: 0.5;
+  opacity: 0.45;
   animation: ds-hub-orb-pulse 7s ease-in-out infinite alternate;
   pointer-events: none;
 }
 
-/* 하단에 시안/세컨더리 발광. */
-[data-theme^='space-'] .ds-sidebar::after {
+/* 하단에 세컨더리 색 발광. */
+.ds-sidebar::after {
   content: '';
   position: absolute;
   bottom: -100px;
@@ -574,33 +604,37 @@ body {
   border-radius: 50%;
   background: radial-gradient(circle, var(--hub-orb-2) 0%, transparent 70%);
   filter: blur(50px);
-  opacity: 0.35;
+  opacity: 0.3;
   animation: ds-hub-orb-pulse 9s ease-in-out infinite alternate;
   animation-delay: -2s;
   pointer-events: none;
 }
 
 /* 내용은 발광 위에 올라가야 보임 */
-[data-theme^='space-'] .ds-sidebar > * {
+.ds-sidebar > * {
   position: relative;
   z-index: 1;
 }
 
-/* 활성 네비 항목 — 네온 글로우 강조 */
-[data-theme^='space-'] .ds-nav-item--active {
-  background: rgba(255, 255, 255, 0.05);
-  color: #fff;
-  border-left-color: var(--color-primary);
+/* 활성 네비 항목 — 테마 primary 색 글로우 */
+.ds-nav-item--active {
   box-shadow:
     inset 3px 0 0 var(--color-primary),
     inset 0 0 20px -10px var(--color-primary),
-    0 0 12px -2px var(--color-primary);
+    0 0 12px -4px var(--color-primary);
   text-shadow: 0 0 10px var(--color-primary);
 }
 
-[data-theme^='space-'] .ds-nav-item:hover {
-  background: rgba(255, 255, 255, 0.04);
-  color: #fff;
+/* 라이트 테마(Cupertino Pearl) 에서는 텍스트 글로우 톤 다운 */
+[data-theme='cupertino-pearl'] .ds-nav-item--active {
+  text-shadow: none;
+  box-shadow:
+    inset 3px 0 0 var(--color-primary),
+    inset 0 0 20px -10px var(--color-primary);
+}
+[data-theme='cupertino-pearl'] .ds-sidebar::before,
+[data-theme='cupertino-pearl'] .ds-sidebar::after {
+  opacity: 0.22;
 }
 
 .ds-nav-dot {
@@ -787,18 +821,18 @@ body {
 }
 
 /* 허브 배경에 쓰이는 색은 모두 CSS 변수 — 테마가 갈아치울 수 있도록.
- * 기본 팔레트는 우주 정거장 보라/시안. */
+ * 기본 팔레트(= Modena × Cupertino) 는 페라리 레드 + 오렌지 + 골드. */
 :root {
-  --hub-sky-1: rgba(76, 29, 149, 0.45);
-  --hub-sky-2: rgba(6, 182, 212, 0.18);
-  --hub-sky-base-1: #0a0a14;
-  --hub-sky-base-2: #050510;
-  --hub-sky-base-3: #02020a;
-  --hub-orb-1: #a855f7;
-  --hub-orb-2: #06b6d4;
-  --hub-orb-3: #ec4899;
-  --hub-grid-1: rgba(34, 211, 238, 0.55);
-  --hub-grid-2: rgba(168, 85, 247, 0.45);
+  --hub-sky-1: rgba(218, 41, 28, 0.35);
+  --hub-sky-2: rgba(251, 146, 60, 0.15);
+  --hub-sky-base-1: #150707;
+  --hub-sky-base-2: #0a0303;
+  --hub-sky-base-3: #050101;
+  --hub-orb-1: #da291c;
+  --hub-orb-2: #f97316;
+  --hub-orb-3: #fbbf24;
+  --hub-grid-1: rgba(251, 191, 36, 0.45);
+  --hub-grid-2: rgba(218, 41, 28, 0.4);
 }
 
 .ds-hub-bg__sky {
@@ -1369,6 +1403,8 @@ body {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
 .ds-theme-preview__card {
+  position: relative;
+  z-index: 1;
   width: 32px;
   height: 46px;
   border-radius: 4px;
@@ -1376,6 +1412,8 @@ body {
   margin-right: 8px;
 }
 .ds-theme-preview__pill {
+  position: relative;
+  z-index: 1;
   height: 22px;
   padding: 0 10px;
   display: inline-flex;
@@ -1384,6 +1422,24 @@ body {
   font-weight: 700;
   letter-spacing: 1.1px;
   text-transform: uppercase;
+}
+/* 클래식 테마 미리보기에도 자체 hub orb 두 개를 깔아 살짝 빛나게 */
+.ds-theme-preview__orb {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  filter: blur(14px);
+  opacity: 0.55;
+  z-index: 0;
+  animation: ds-hub-orb-pulse 5s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.ds-theme-preview__orb--sm {
+  width: 32px;
+  height: 32px;
+  opacity: 0.45;
+  animation-delay: -2s;
 }
 
 /* =====================================================================

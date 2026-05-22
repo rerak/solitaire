@@ -24,13 +24,14 @@ export type Theme = {
 };
 
 export const THEMES: Theme[] = [
-  // ===== Classic 테마 — 기존 4종 =====
+  // ===== Classic 테마 — 기존 4종 (허브에선 자체 팔레트로 동적 배경) =====
   {
     id: 'modena-cupertino',
     name: 'Modena × Cupertino',
     tagline: '페라리의 따뜻한 다크 캔버스와 애플의 절제된 타이포그래피',
     category: 'classic',
     preview: { canvas: '#181818', elevated: '#1f1f21', primary: '#da291c', ink: '#ffffff' },
+    hubOrbs: ['#da291c', '#f97316', '#fbbf24'],
   },
   {
     id: 'cupertino-pearl',
@@ -38,6 +39,7 @@ export const THEMES: Theme[] = [
     tagline: '애플 파치먼트 캔버스와 액션 블루 강조색',
     category: 'classic',
     preview: { canvas: '#f5f5f7', elevated: '#ffffff', primary: '#0066cc', ink: '#1d1d1f' },
+    hubOrbs: ['#0066cc', '#2997ff', '#5ab1ff'],
   },
   {
     id: 'monaco-night',
@@ -45,6 +47,7 @@ export const THEMES: Theme[] = [
     tagline: '한밤의 진흑과 일렉트릭 블루 전압',
     category: 'classic',
     preview: { canvas: '#0a0a0c', elevated: '#141418', primary: '#2997ff', ink: '#ffffff' },
+    hubOrbs: ['#2997ff', '#06b6d4', '#5ab1ff'],
   },
   {
     id: 'paddock-green',
@@ -52,6 +55,7 @@ export const THEMES: Theme[] = [
     tagline: '브리티시 레이싱 그린과 골든 강조색',
     category: 'classic',
     preview: { canvas: '#0d3320', elevated: '#13402a', primary: '#f6d24c', ink: '#f9f7ed' },
+    hubOrbs: ['#f6d24c', '#10b981', '#fde047'],
   },
   // ===== Space 테마 — 동적 우주 정거장 배경 =====
   {
