@@ -31,11 +31,14 @@ from ..shared.schemas import (
     GameComplete,
     GameCompleteResponse,
     GamePublic,
+    ProgressionPublic,
     SolitaireStatsPublic,
     TetrisStatsPublic,
+    XpRewardPublic,
     YutnoriStatsPublic,
 )
 from ..shared.services import achievements as achievement_svc
+from ..shared.services import progression as progression_svc
 from ..shared.services.stats_compose import to_achievement_stats
 
 router = APIRouter(prefix="/api/games", tags=["games"])
@@ -161,8 +164,19 @@ def complete_game(
     ach_stats = to_achievement_stats(sol, tet, yut, brk, fcl, won_diffs)
     newly = achievement_svc.evaluate_and_unlock(db, user.id, ach_stats)
 
+    # XP 적립 — 게임 종류에 따라 amount 결정
+    xp_amount, xp_source = progression_svc.xp_for_game(
+        payload.game_type,
+        won=bool(payload.won),
+        score=payload.score,
+        is_daily=payload.is_daily,
+        breakout_level=payload.level if payload.game_type == "breakout" else None,
+    )
+    reward = progression_svc.grant_xp(db, user, xp_amount, xp_source)
+
     db.commit()
     db.refresh(game)
+    db.refresh(user)
 
     now = datetime.now(UTC)
     newly_public = [
@@ -177,10 +191,26 @@ def complete_game(
         for a in newly
     ]
 
+    snap = progression_svc.ProgressionSnapshot.from_xp(user.total_xp or 0)
+    progression_public = ProgressionPublic(
+        total_xp=snap.total_xp,
+        level=snap.level,
+        xp_into_level=snap.xp_into_level,
+        xp_needed=snap.xp_needed,
+    )
+    xp_reward = XpRewardPublic(
+        amount=reward.amount,
+        source=reward.source,
+        leveled_up=reward.leveled_up,
+        new_level=reward.new_level,
+    )
+
     return GameCompleteResponse(
         game=GamePublic.model_validate(game),
         stats=_combined(db, user.id),
         newly_unlocked=newly_public,
+        xp_reward=xp_reward,
+        progression=progression_public,
     )
 
 

@@ -317,10 +317,11 @@ async def _record_yutnori_results(room) -> None:
             db.add(game)
         db.commit()
 
-        # 모든 인증 플레이어에 대해 도전과제 재평가 — yutnori_first_game,
-        # yutnori_first_win, yutnori_win_5, yutnori_family_size 등이 여기서 잠금 해제.
+        # 모든 인증 플레이어에 대해 도전과제 재평가 + XP 적립.
         from ...games.breakout import stats as breakout_stats
         from ...games.freecell import stats as freecell_stats
+        from ...shared.models import User
+        from ...shared.services import progression as progression_svc
 
         for p in state.players:
             uid = room.user_ids.get(p.idx, 0)
@@ -334,6 +335,13 @@ async def _record_yutnori_results(room) -> None:
             won_diffs = solitaire_stats.compute_won_difficulties(db, uid)
             ach_stats = to_achievement_stats(sol, tet, yut, brk, fcl, won_diffs)
             achievement_svc.evaluate_and_unlock(db, uid, ach_stats)
+            # XP — 윷놀이 종료, 승리/패배에 따라 80/20
+            user = db.get(User, uid)
+            if user is not None:
+                amount, src = progression_svc.xp_for_game(
+                    "yutnori", won=(state.winner == p.idx)
+                )
+                progression_svc.grant_xp(db, user, amount, src)
         db.commit()
     except Exception as e:  # noqa: BLE001
         log.exception("Failed to record yutnori results: %s", e)

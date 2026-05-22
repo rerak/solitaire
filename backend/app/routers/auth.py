@@ -13,8 +13,9 @@ from sqlalchemy import select
 
 from ..shared.deps import CurrentUser, DbSession
 from ..shared.models import User
-from ..shared.schemas import Token, UserLogin, UserPublic, UserRegister
+from ..shared.schemas import ProgressionPublic, Token, UserLogin, UserPublic, UserRegister
 from ..shared.security import create_access_token, hash_password, verify_password
+from ..shared.services.progression import ProgressionSnapshot
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -26,12 +27,28 @@ def _find_user_by_email(db, email: str) -> User | None:
     return db.execute(stmt).scalar_one_or_none()
 
 
+def _user_to_public(user: User) -> UserPublic:
+    """User → UserPublic + 진행 상태 합성."""
+    snap = ProgressionSnapshot.from_xp(user.total_xp or 0)
+    return UserPublic(
+        id=user.id,
+        email=user.email,
+        created_at=user.created_at,
+        progression=ProgressionPublic(
+            total_xp=snap.total_xp,
+            level=snap.level,
+            xp_into_level=snap.xp_into_level,
+            xp_needed=snap.xp_needed,
+        ),
+    )
+
+
 def _make_token(user: User) -> Token:
     access_token = create_access_token(subject=user.id)
     return Token(
         access_token=access_token,
         token_type="bearer",
-        user=UserPublic.model_validate(user),
+        user=_user_to_public(user),
     )
 
 
@@ -90,4 +107,4 @@ def login(payload: UserLogin, db: DbSession) -> Token:
 )
 def me(user: CurrentUser) -> UserPublic:
     """현재 토큰의 주인 사용자 정보를 돌려준다."""
-    return UserPublic.model_validate(user)
+    return _user_to_public(user)

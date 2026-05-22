@@ -3,6 +3,7 @@ import { AchievementsPage } from './shared/components/AchievementsPage';
 import { AppShell } from './shared/components/AppShell';
 import { AuthGate } from './shared/components/AuthGate';
 import { GameHub } from './shared/components/GameHub';
+import { LevelUpToast } from './shared/components/LevelUpToast';
 import { SettingsPage } from './shared/components/SettingsPage';
 import { StatsPage } from './shared/components/StatsPage';
 import type { NavKey } from './shared/components/Sidebar';
@@ -123,18 +124,21 @@ function AppContent() {
   }
 
   return (
-    <AppShell
-      active={view}
-      onNavigate={setView}
-      gameInProgress={!!game && view !== 'lobby'}
-      onResumeGame={() => setView('lobby')}
-      onGoHome={() => {
-        setView('lobby');
-        setGame(null);
-      }}
-    >
-      {renderView()}
-    </AppShell>
+    <>
+      <AppShell
+        active={view}
+        onNavigate={setView}
+        gameInProgress={!!game && view !== 'lobby'}
+        onResumeGame={() => setView('lobby')}
+        onGoHome={() => {
+          setView('lobby');
+          setGame(null);
+        }}
+      >
+        {renderView()}
+      </AppShell>
+      <LevelUpToast />
+    </>
   );
 
   function renderView() {

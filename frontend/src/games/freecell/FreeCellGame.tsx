@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../../shared/auth/AuthContext';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
@@ -67,6 +68,7 @@ export function FreeCellGame({ design, onEndGame }: Props) {
   const [reported, setReported] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  const auth = useAuth();
 
   const { wrapperRef, cardW } = useResponsiveCardWidth();
   useTick(!won);
@@ -158,9 +160,11 @@ export function FreeCellGame({ design, onEndGame }: Props) {
         queryClient.setQueryData(['stats'], resp.stats);
         queryClient.invalidateQueries({ queryKey: ['stats'] });
         queryClient.invalidateQueries({ queryKey: ['achievements'] });
+        if (resp.progression) auth.updateProgression(resp.progression);
+        if (resp.xp_reward) auth.reportReward(resp.xp_reward);
       })
       .catch((err) => setReportError(err?.message ?? '결과 저장에 실패했습니다.'));
-  }, [won, reported, state, queryClient]);
+  }, [won, reported, state, queryClient, auth]);
 
   const supermoveCap = supermoveLimit(state, false);
 

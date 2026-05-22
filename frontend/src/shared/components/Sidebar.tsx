@@ -96,6 +96,7 @@ export function Sidebar({
       </nav>
 
       <div className="ds-sidebar__footer">
+        {user?.progression && <ProgressBar progression={user.progression} />}
         <div className="ds-eyebrow" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {user?.email ?? '게스트'}
         </div>
@@ -105,6 +106,30 @@ export function Sidebar({
         </button>
       </div>
     </aside>
+  );
+}
+
+function ProgressBar({
+  progression,
+}: {
+  progression: NonNullable<import('../api/auth').UserPublic['progression']>;
+}) {
+  const pct = Math.min(
+    100,
+    Math.max(0, Math.round((progression.xp_into_level / Math.max(1, progression.xp_needed)) * 100)),
+  );
+  return (
+    <div className="ds-progression" aria-label={`레벨 ${progression.level}`}>
+      <div className="ds-progression__row">
+        <span className="ds-progression__level">Lv {progression.level}</span>
+        <span className="ds-progression__xp">
+          {progression.xp_into_level} / {progression.xp_needed} XP
+        </span>
+      </div>
+      <div className="ds-progression__bar">
+        <div className="ds-progression__fill" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
   );
 }
 

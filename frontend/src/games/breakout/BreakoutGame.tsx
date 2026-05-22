@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../../shared/auth/AuthContext';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
@@ -44,6 +45,7 @@ export function BreakoutGame({ onEndGame }: Props) {
   const startedAtRef = useRef<number>(Date.now());
   const reportedRef = useRef<boolean>(false);
   const queryClient = useQueryClient();
+  const auth = useAuth();
 
   // React 가 다시 그리도록 트리거하는 가벼운 tick. 캔버스는 ref 로 그리고
   // HUD 만 60Hz 갱신.
@@ -179,11 +181,13 @@ export function BreakoutGame({ onEndGame }: Props) {
         queryClient.setQueryData(['stats'], resp.stats);
         queryClient.invalidateQueries({ queryKey: ['stats'] });
         queryClient.invalidateQueries({ queryKey: ['achievements'] });
+        if (resp.progression) auth.updateProgression(resp.progression);
+        if (resp.xp_reward) auth.reportReward(resp.xp_reward);
       })
       .catch((err: { message?: string }) => {
         setReportError(err?.message ?? '결과 저장에 실패했습니다.');
       });
-  }, [phase, queryClient]);
+  }, [phase, queryClient, auth]);
 
   const handleRestart = useCallback(() => {
     stateRef.current = createGame(1);

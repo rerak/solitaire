@@ -1,9 +1,17 @@
 import { apiRequest } from './client';
 
+export type ProgressionPublic = {
+  total_xp: number;
+  level: number;
+  xp_into_level: number;
+  xp_needed: number;
+};
+
 export type UserPublic = {
   id: number;
   email: string;
   created_at: string;
+  progression?: ProgressionPublic | null;
 };
 
 export type TokenResponse = {

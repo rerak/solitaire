@@ -97,10 +97,26 @@ export type AchievementPublic = {
   unlocked_at: string | null;
 };
 
+export type XpRewardPublic = {
+  amount: number;
+  source: string;
+  leveled_up: boolean;
+  new_level: number;
+};
+
+export type ProgressionPublic = {
+  total_xp: number;
+  level: number;
+  xp_into_level: number;
+  xp_needed: number;
+};
+
 export type GameCompleteResponse = {
   game: GamePublic;
   stats: CombinedStatsPublic;
   newly_unlocked: AchievementPublic[];
+  xp_reward?: XpRewardPublic | null;
+  progression?: ProgressionPublic | null;
 };
 
 export function fetchStats(): Promise<CombinedStatsPublic> {

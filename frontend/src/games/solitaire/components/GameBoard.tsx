@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { CardDesign } from '../../../shared/cards/designs';
 import type { GameState, PileId } from '../types';
 import {
@@ -90,6 +91,7 @@ function formatDuration(seconds: number): string {
 
 export function GameBoard({ design, startOpts, onEndGame }: Props) {
   const queryClient = useQueryClient();
+  const auth = useAuth();
   const [state, setState] = useState<GameState>(() =>
     newGame({
       difficulty: startOpts.difficulty,
@@ -247,9 +249,11 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
         queryClient.setQueryData(['stats'], resp.stats);
         queryClient.invalidateQueries({ queryKey: ['stats'] });
         queryClient.invalidateQueries({ queryKey: ['achievements'] });
+        if (resp.progression) auth.updateProgression(resp.progression);
+        if (resp.xp_reward) auth.reportReward(resp.xp_reward);
       })
       .catch((err) => setReportError(err?.message ?? '결과 저장에 실패했습니다.'));
-  }, [won, reported, state, startOpts.dailyDate, queryClient]);
+  }, [won, reported, state, startOpts.dailyDate, queryClient, auth]);
 
   function push(next: GameState) {
     setHistory((h) => h.concat(state));

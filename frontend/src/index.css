@@ -923,6 +923,152 @@ body {
 }
 
 /* =====================================================================
+ * 사이드바 진행 상태 (Lv + XP 바)
+ * ===================================================================== */
+
+.ds-progression {
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ds-progression__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ds-progression__level {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-primary);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--color-primary) 60%, transparent);
+  letter-spacing: 0.5px;
+}
+[data-theme='space-dawn'] .ds-progression__level {
+  text-shadow: none;
+}
+.ds-progression__xp {
+  font-family: var(--font-text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--color-body-muted);
+}
+.ds-progression__bar {
+  position: relative;
+  height: 6px;
+  background: color-mix(in srgb, var(--color-canvas) 80%, transparent);
+  border: 1px solid var(--color-hairline);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.ds-progression__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(
+    90deg,
+    var(--color-primary) 0%,
+    color-mix(in srgb, var(--color-primary) 70%, #fff) 100%
+  );
+  border-radius: 999px;
+  box-shadow: 0 0 10px var(--color-primary);
+  transition: width 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* =====================================================================
+ * 레벨업 / XP 토스트 — 우하단에 잠깐 떠올랐다 사라짐
+ * ===================================================================== */
+
+.ds-xp-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  min-width: 240px;
+  max-width: 360px;
+  background: var(--color-canvas-elevated);
+  border: 1px solid var(--color-primary);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.5),
+    0 0 24px color-mix(in srgb, var(--color-primary) 50%, transparent);
+  border-radius: 10px;
+  animation: ds-xp-toast-in 280ms cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+.ds-xp-toast--levelup {
+  border-width: 2px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-primary) 18%, var(--color-canvas-elevated)),
+    var(--color-canvas-elevated)
+  );
+  box-shadow:
+    0 8px 40px rgba(0, 0, 0, 0.6),
+    0 0 48px color-mix(in srgb, var(--color-primary) 70%, transparent);
+}
+@keyframes ds-xp-toast-in {
+  0% {
+    transform: translateY(40px) scale(0.85);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(-4px) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+.ds-xp-toast__crown {
+  font-size: 32px;
+  filter: drop-shadow(0 0 8px var(--color-primary));
+  animation: ds-xp-toast-crown 1.6s ease-in-out infinite;
+}
+@keyframes ds-xp-toast-crown {
+  0%, 100% {
+    transform: scale(1) rotate(0);
+  }
+  50% {
+    transform: scale(1.15) rotate(-8deg);
+  }
+}
+.ds-xp-toast__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ds-xp-toast__title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-ink-on-canvas);
+}
+.ds-xp-toast--levelup .ds-xp-toast__title {
+  color: var(--color-primary);
+  font-size: 18px;
+}
+.ds-xp-toast__sub {
+  font-size: 12px;
+  color: var(--color-body-muted);
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .ds-xp-toast {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    max-width: none;
+  }
+}
+
+/* =====================================================================
  * Keycap — 키보드 단축키 시각화 (게임 컨트롤 안내용)
  * ===================================================================== */
 

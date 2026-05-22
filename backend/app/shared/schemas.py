@@ -28,6 +28,22 @@ class UserLogin(BaseModel):
 
 # ----- 응답 -----
 
+class ProgressionPublic(BaseModel):
+    """사용자 진행 — 레벨/XP."""
+    total_xp: int
+    level: int
+    xp_into_level: int
+    xp_needed: int
+
+
+class XpRewardPublic(BaseModel):
+    """게임 끝마다 얻은 XP 정보 — 클라이언트가 토스트로 표시."""
+    amount: int
+    source: str
+    leveled_up: bool
+    new_level: int
+
+
 class UserPublic(BaseModel):
     """외부로 안전하게 노출되는 사용자 정보."""
 
@@ -36,6 +52,8 @@ class UserPublic(BaseModel):
     id: int
     email: EmailStr
     created_at: datetime
+    # 진행 상태는 항상 함께 — 클라이언트가 사이드바 등에서 즉시 사용.
+    progression: ProgressionPublic | None = None
 
 
 class Token(BaseModel):
@@ -190,6 +208,8 @@ class GameCompleteResponse(BaseModel):
     game: GamePublic
     stats: CombinedStatsPublic
     newly_unlocked: list[AchievementPublic]
+    xp_reward: XpRewardPublic | None = None
+    progression: ProgressionPublic | None = None
 
 
 # ----- 난이도 카탈로그 -----
