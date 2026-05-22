@@ -95,6 +95,10 @@ export class YutnoriSocket {
     this._send({ type: 'skip' });
   }
 
+  rematch(): void {
+    this._send({ type: 'rematch' });
+  }
+
   // ----- 내부 -----
 
   private _send(msg: unknown): void {

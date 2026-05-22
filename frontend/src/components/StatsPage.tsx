@@ -4,6 +4,7 @@ import {
   type CombinedStatsPublic,
   type SolitaireStatsPublic,
   type TetrisStatsPublic,
+  type YutnoriStatsPublic,
 } from '../api/games';
 import { ApiError } from '../api/client';
 import { Eyebrow } from './Badge';
@@ -49,6 +50,7 @@ export function StatsPage() {
           <>
             <SolitaireSection stats={stats.solitaire} />
             <TetrisSection stats={stats.tetris} />
+            <YutnoriSection stats={stats.yutnori} />
           </>
         )}
       </div>
@@ -132,6 +134,34 @@ function TetrisSection({ stats }: { stats: TetrisStatsPublic }) {
           <StatTile label="한 판 최대 라인" value={formatNumber(stats.best_lines)} />
           <StatTile label="최고 레벨" value={formatNumber(stats.highest_level)} />
           <StatTile label="최장 플레이" value={formatDuration(stats.longest_duration_seconds)} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+
+function YutnoriSection({ stats }: { stats: YutnoriStatsPublic }) {
+  return (
+    <section className="ds-section">
+      <Eyebrow>윷놀이</Eyebrow>
+      <h2 className="ds-display-sm mt-2 mb-4">윷놀이 기록</h2>
+      {stats.total_games === 0 ? (
+        <div
+          className="ds-caption p-6"
+          style={{
+            background: 'var(--color-canvas-elevated)',
+            border: '1px solid var(--color-hairline)',
+          }}
+        >
+          아직 플레이한 게임이 없습니다. 친구와 한 판 끝내면 기록이 여기에 쌓입니다.
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile label="총 게임" value={String(stats.total_games)} />
+          <StatTile label="총 승수" value={String(stats.total_wins)} />
+          <StatTile label="승률" value={`${Math.round(stats.win_rate * 100)}%`} />
+          <StatTile label="최대 인원" value={stats.best_player_count ? `${stats.best_player_count}인` : '—'} />
         </div>
       )}
     </section>

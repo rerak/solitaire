@@ -18,6 +18,7 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
   const [mode, setMode] = useState<'choose' | 'create' | 'join'>('choose');
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
+  const [maxPlayers, setMaxPlayers] = useState<2 | 3 | 4>(2);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,7 +27,7 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const res = await createYutnoriRoom(name.trim() || '플레이어 1');
+      const res = await createYutnoriRoom(name.trim() || '플레이어 1', maxPlayers);
       onJoined(res.code, res.your_player_idx, name.trim() || '플레이어 1');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '방 만들기에 실패했습니다.');
@@ -109,6 +110,30 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
               autoFocus
               disabled={busy}
             />
+            <div>
+              <div className="ds-eyebrow mb-2">인원수</div>
+              <div className="flex gap-2">
+                {([2, 3, 4] as const).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setMaxPlayers(n)}
+                    disabled={busy}
+                    className={`ds-btn ${maxPlayers === n ? 'ds-btn--primary' : 'ds-btn--secondary'}`}
+                    style={{ flex: 1 }}
+                  >
+                    {n} 인
+                  </button>
+                ))}
+              </div>
+              <div className="ds-caption mt-2">
+                {maxPlayers === 2
+                  ? '1:1 대전. 가장 빠르게 진행.'
+                  : maxPlayers === 3
+                    ? '3명이 돌아가며 진행. 잡기/업기가 더 복잡해집니다.'
+                    : '4명 — 가장 전통적인 가족 윷놀이 인원.'}
+              </div>
+            </div>
             {error && <div className="ds-field-error">{error}</div>}
             <div className="flex gap-2 justify-end">
               <Button variant="secondary" onClick={() => setMode('choose')} disabled={busy}>

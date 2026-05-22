@@ -1,11 +1,6 @@
 import type { GameState, Piece } from './types';
+import { playerColor } from './types';
 import { NODES, NODE_BY_ID, SHORTCUT_LINES } from './board';
-
-
-const PLAYER_COLOR: Record<0 | 1, string> = {
-  0: '#da291c',
-  1: '#2997ff',
-};
 
 
 type Props = {
@@ -149,7 +144,7 @@ export function YutnoriBoard({
               cx={node.x + offset}
               cy={node.y - 0.5}
               r={2.4}
-              fill={PLAYER_COLOR[pc.owner]}
+              fill={playerColor(pc.owner)}
               stroke={isHighlighted ? '#fff' : 'rgba(0,0,0,0.5)'}
               strokeWidth={isHighlighted ? 1 : 0.4}
               onClick={() => isSelectable && onPieceClick?.(pc)}

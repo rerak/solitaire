@@ -49,9 +49,17 @@ export type TetrisStatsPublic = {
   longest_duration_seconds: number | null;
 };
 
+export type YutnoriStatsPublic = {
+  total_games: number;
+  total_wins: number;
+  win_rate: number;
+  best_player_count: number | null;
+};
+
 export type CombinedStatsPublic = {
   solitaire: SolitaireStatsPublic;
   tetris: TetrisStatsPublic;
+  yutnori: YutnoriStatsPublic;
 };
 
 export type AchievementPublic = {

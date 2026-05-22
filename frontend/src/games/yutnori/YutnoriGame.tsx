@@ -7,6 +7,7 @@ import { YutnoriBoard } from './YutnoriBoard';
 import {
   THROW_DISTANCE,
   THROW_LABEL,
+  playerColor,
   type GameState,
   type Piece,
   type PlayerIdx,
@@ -54,7 +55,13 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
   }, [roomCode, playerIdx]);
 
   const myTurn = !!state && state.current_player === playerIdx && state.phase !== 'finished';
-  const waiting = !state || state.players.length < 2 || state.phase === 'waiting';
+  const waiting =
+    !state || state.players.length < state.max_players || state.phase === 'waiting';
+  const iVotedRematch = !!state && state.rematch_votes.includes(playerIdx);
+
+  function handleRematch() {
+    sockRef.current?.rematch();
+  }
 
   const selectablePieceIds = useMemo(() => {
     if (!state || !myTurn || state.phase !== 'move' || selectedThrowIdx === null) return new Set<string>();
@@ -127,7 +134,7 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
           </div>
         )}
 
-        {waiting && (
+        {waiting && state && (
           <div
             className="p-6 mb-6 text-center"
             style={{
@@ -136,14 +143,16 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
             }}
           >
             <Eyebrow>대기 중</Eyebrow>
-            <h2 className="ds-display-sm mt-2 mb-2">상대 플레이어를 기다리는 중…</h2>
+            <h2 className="ds-display-sm mt-2 mb-2">
+              {state.players.length} / {state.max_players} 명 참여 중…
+            </h2>
             <p className="ds-caption">
-              친구에게 방 코드 <strong>{roomCode}</strong> 를 알려주세요.
+              친구에게 방 코드 <strong>{roomCode}</strong> 를 알려주세요. 모든 자리가 차면 자동으로 시작됩니다.
             </p>
           </div>
         )}
 
-        {state && state.players.length >= 2 && (
+        {state && (
           <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
             {/* 보드 */}
             <YutnoriBoard
@@ -158,7 +167,7 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
                 <PlayerCard
                   key={p.idx}
                   name={p.name + (p.idx === playerIdx ? ' (나)' : '')}
-                  color={p.idx === 0 ? '#da291c' : '#2997ff'}
+                  color={playerColor(p.idx)}
                   finished={p.finished_count}
                   isCurrent={state.current_player === p.idx && state.phase !== 'finished'}
                 />
@@ -174,19 +183,34 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
                 onSkip={handleSkip}
               />
 
-              {state.winner !== null && (
+              {state.winner !== null && state.phase === 'finished' && (
                 <div
-                  className="p-4 text-center"
+                  className="p-4 text-center flex flex-col gap-3"
                   style={{
                     background: 'var(--color-primary)',
                     color: '#fff',
                   }}
                 >
-                  <div className="ds-eyebrow" style={{ color: '#fff', opacity: 0.85 }}>
-                    결과
+                  <div>
+                    <div className="ds-eyebrow" style={{ color: '#fff', opacity: 0.85 }}>
+                      결과
+                    </div>
+                    <div className="ds-display-sm mt-1">
+                      {state.winner === playerIdx ? '🏆 승리!' : `${state.players[state.winner].name} 승리`}
+                    </div>
                   </div>
-                  <div className="ds-display-sm mt-1">
-                    {state.winner === playerIdx ? '🏆 승리!' : `${state.players[state.winner].name} 승리`}
+                  <button
+                    type="button"
+                    onClick={handleRematch}
+                    disabled={iVotedRematch}
+                    className="ds-btn ds-btn--ghost-light"
+                  >
+                    {iVotedRematch
+                      ? `재대국 대기 (${state.rematch_votes.length}/${state.players.length})`
+                      : `다시 한 번 (${state.rematch_votes.length}/${state.players.length})`}
+                  </button>
+                  <div className="ds-eyebrow" style={{ color: '#fff', opacity: 0.7 }}>
+                    모두 동의하면 새 게임 시작
                   </div>
                 </div>
               )}
@@ -273,7 +297,7 @@ function PhasePanel({
           className="ds-display-sm mt-2"
           style={{ color: 'var(--color-primary)' }}
         >
-          {THROW_LABEL[lastThrow.throw]} ({lastThrow.thrower === 0 ? '플레이어 1' : '플레이어 2'})
+          {THROW_LABEL[lastThrow.throw]} ({state.players[lastThrow.thrower]?.name ?? '?'})
         </div>
       )}
 
