@@ -3,7 +3,7 @@
  * and selects a face render variant.
  */
 
-export type FaceVariant = 'classic' | 'racing' | 'minimal';
+export type FaceVariant = 'classic' | 'racing' | 'minimal' | 'starship';
 
 export type CardDesign = {
   id: string;
@@ -75,6 +75,17 @@ export const CARD_DESIGNS: CardDesign[] = [
            #1a1a1c`,
     face: 'minimal',
     accent: '#da291c',
+  },
+  {
+    id: 'starship-fleet',
+    name: 'Starship Fleet',
+    tagline: '카드 무늬 대신 우주선·UFO·위성이 그려진 우주 데크',
+    back: `radial-gradient(rgba(34, 211, 238, 0.18) 1px, transparent 1.5px) 0 0 / 12px 12px,
+           radial-gradient(rgba(168, 85, 247, 0.22) 1px, transparent 2px) 6px 6px / 12px 12px,
+           linear-gradient(135deg, #0c0a1a 0%, #1a0a2e 100%)`,
+    face: 'starship',
+    accent: '#22d3ee',
+    faceBorder: 'rgba(34, 211, 238, 0.25)',
   },
 ];
 

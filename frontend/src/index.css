@@ -9,25 +9,25 @@
  * ===================================================================== */
 
 :root {
-  /* Brand */
-  --color-primary: #da291c;
-  --color-primary-active: #b01e0a;
-  --color-primary-focus: #f04438;
-  --color-accent: #2997ff;
+  /* Brand — 기본값 = Nebula 보라 (space-nebula) */
+  --color-primary: #a855f7;
+  --color-primary-active: #8b3fd1;
+  --color-primary-focus: #c084fc;
+  --color-accent: #22d3ee;
 
   /* Surface */
-  --color-canvas: #181818;
-  --color-canvas-elevated: #1f1f21;
+  --color-canvas: #0a0a14;
+  --color-canvas-elevated: #13131e;
   --color-canvas-card: #ffffff;
 
   /* Text */
-  --color-ink-on-canvas: #ffffff;
+  --color-ink-on-canvas: #f5f5ff;
   --color-ink-on-card: #1d1d1f;
-  --color-body-muted: #969696;
-  --color-body-muted-soft: #cccccc;
+  --color-body-muted: #8b8baa;
+  --color-body-muted-soft: #b8b8d4;
 
   /* Hairline */
-  --color-hairline: #303030;
+  --color-hairline: #2a2a3e;
 
   /* Card suits */
   --color-card-red: #da291c;
@@ -55,12 +55,12 @@
   --space-xxl: 48px;
 }
 
-/* === Theme: Cupertino Pearl === */
-[data-theme='cupertino-pearl'] {
+/* === Pearl 새벽 — 진주빛 새벽 정거장 (밝은 캔버스) === */
+[data-theme='space-dawn'] {
   --color-primary: #0066cc;
   --color-primary-active: #004999;
   --color-primary-focus: #2997ff;
-  --color-accent: #da291c;
+  --color-accent: #f472b6;
 
   --color-canvas: #f5f5f7;
   --color-canvas-elevated: #ffffff;
@@ -75,82 +75,21 @@
 
   --shadow-card: 2px 4px 18px 0 rgba(0, 0, 0, 0.12);
 
-  /* 허브: 라이트 테마지만 게임룸은 일관된 다크 + 시그니처 블루 ‘애플 캠퍼스 야간’ */
-  --hub-sky-1: rgba(0, 102, 204, 0.32);
-  --hub-sky-2: rgba(41, 151, 255, 0.14);
-  --hub-sky-base-1: #0a1024;
-  --hub-sky-base-2: #050817;
-  --hub-sky-base-3: #02040d;
-  --hub-orb-1: #0066cc;
-  --hub-orb-2: #2997ff;
-  --hub-orb-3: #5ab1ff;
-  --hub-grid-1: rgba(41, 151, 255, 0.55);
-  --hub-grid-2: rgba(0, 102, 204, 0.4);
-}
-
-/* === Theme: Monaco Night === */
-[data-theme='monaco-night'] {
-  --color-primary: #2997ff;
-  --color-primary-active: #1e7bd6;
-  --color-primary-focus: #5ab1ff;
-  --color-accent: #da291c;
-
-  --color-canvas: #0a0a0c;
-  --color-canvas-elevated: #141418;
-  --color-canvas-card: #ffffff;
-
-  --color-ink-on-canvas: #ffffff;
-  --color-ink-on-card: #1d1d1f;
-  --color-body-muted: #8a8a92;
-  --color-body-muted-soft: #b8b8c0;
-
-  --color-hairline: #25252c;
-
-  /* 허브: 진흑 + 일렉트릭 블루 + 차가운 시안 */
-  --hub-sky-1: rgba(41, 151, 255, 0.32);
-  --hub-sky-2: rgba(6, 182, 212, 0.18);
-  --hub-sky-base-1: #050608;
-  --hub-sky-base-2: #02030a;
-  --hub-sky-base-3: #010104;
-  --hub-orb-1: #2997ff;
-  --hub-orb-2: #06b6d4;
-  --hub-orb-3: #5ab1ff;
-  --hub-grid-1: rgba(41, 151, 255, 0.55);
-  --hub-grid-2: rgba(6, 182, 212, 0.45);
-}
-
-/* === Theme: Paddock Green === */
-[data-theme='paddock-green'] {
-  --color-primary: #f6d24c;
-  --color-primary-active: #d4b330;
-  --color-primary-focus: #ffe572;
-  --color-accent: #ffffff;
-
-  --color-canvas: #0d3320;
-  --color-canvas-elevated: #13402a;
-  --color-canvas-card: #f9f7ed;
-
-  --color-ink-on-canvas: #f9f7ed;
-  --color-ink-on-card: #1f2d24;
-  --color-body-muted: #8aa294;
-  --color-body-muted-soft: #b8c8be;
-
-  --color-hairline: #1f4632;
-
-  --color-card-red: #c41e3a;
-  --color-card-black: #1f2d24;
-
-  /* 허브: 브리티시 레이싱 그린 + 골드 + 에메랄드 — 패독 야간 조명 */
-  --hub-sky-1: rgba(16, 185, 129, 0.32);
-  --hub-sky-2: rgba(246, 210, 76, 0.18);
-  --hub-sky-base-1: #061a10;
-  --hub-sky-base-2: #03100a;
-  --hub-sky-base-3: #010804;
-  --hub-orb-1: #f6d24c;
-  --hub-orb-2: #10b981;
-  --hub-orb-3: #fde047;
-  --hub-grid-1: rgba(246, 210, 76, 0.55);
-  --hub-grid-2: rgba(16, 185, 129, 0.45);
+  /* 허브 배경: 옅은 진주/라벤더/피치 그라데이션 + 파스텔 행성 */
+  --hub-sky-1: rgba(96, 165, 250, 0.18);
+  --hub-sky-2: rgba(244, 114, 182, 0.14);
+  --hub-sky-base-1: #f0eef5;
+  --hub-sky-base-2: #ebe5f0;
+  --hub-sky-base-3: #f5edf2;
+  --hub-orb-1: #60a5fa;
+  --hub-orb-2: #f472b6;
+  --hub-orb-3: #fbbf24;
+  --hub-grid-1: rgba(99, 102, 241, 0.22);
+  --hub-grid-2: rgba(244, 114, 182, 0.2);
+  /* 별을 검정 점으로, 더 옅게 — 새벽 하늘 분위기 */
+  --hub-star-color: #6366f1;
+  --hub-star-opacity-min: 0.05;
+  --hub-star-opacity-max: 0.35;
 }
 
 /* === Space themes — 모두 다크 + 네온, 허브에서 동적 우주 배경 === */
@@ -286,9 +225,15 @@ body,
   margin: 0;
 }
 
+html {
+  /* 우주 배경이 fixed 로 깔리므로 underlay 로 같은 색을 둠 — 오버스크롤이나
+   * 페인트가 발생할 때 색이 새지 않도록. */
+  background: var(--hub-sky-base-1, var(--color-canvas));
+}
+
 body {
   font-family: var(--font-text);
-  background: var(--color-canvas);
+  background: transparent;
   color: var(--color-ink-on-canvas);
   font-size: 15px;
   letter-spacing: -0.2px;
@@ -768,6 +713,213 @@ body {
 }
 
 /* =====================================================================
+ * 솔리테어 로비 — 동적 / 컴팩트 선택 컨트롤
+ * ===================================================================== */
+
+/* 일일 챌린지 — 한 줄 컴팩트 strip */
+.ds-daily-strip {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 20px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-primary) 18%, transparent),
+    var(--color-canvas-elevated)
+  );
+  border: 1px solid color-mix(in srgb, var(--color-primary) 40%, transparent);
+  color: var(--color-ink-on-canvas);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  box-shadow: 0 0 24px -12px var(--color-primary);
+}
+.ds-daily-strip:not(:disabled):hover {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 32px -8px var(--color-primary);
+  transform: translateY(-1px);
+}
+.ds-daily-strip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ds-daily-strip__icon {
+  font-size: 22px;
+  filter: drop-shadow(0 0 6px var(--color-primary));
+}
+.ds-daily-strip__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ds-daily-strip__line {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+}
+.ds-daily-strip__arrow {
+  font-size: 22px;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+/* 세그먼티드 컨트롤 — 난이도 4종 */
+.ds-segmented {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 4px;
+  background: var(--color-canvas-elevated);
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+}
+.ds-segmented__btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border-radius: 7px;
+  color: var(--color-body-muted);
+  transition: background 160ms ease, color 160ms ease, transform 100ms ease;
+  font-family: var(--font-display);
+}
+.ds-segmented__btn:hover {
+  color: var(--color-ink-on-canvas);
+  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+.ds-segmented__btn:active {
+  transform: scale(0.97);
+}
+.ds-segmented__btn--active {
+  color: #fff;
+  background: var(--color-primary);
+  box-shadow: 0 4px 16px -6px var(--color-primary), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.ds-segmented__btn--active:hover {
+  background: var(--color-primary);
+  color: #fff;
+}
+.ds-segmented__label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.ds-difficulty-stars {
+  font-size: 13px;
+  letter-spacing: 1px;
+  opacity: 0.9;
+}
+
+/* 난이도 상세 — 칩으로 메타데이터 표시 */
+.ds-difficulty-detail {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .ds-difficulty-detail {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ds-difficulty-detail__chip--wide {
+    grid-column: 1 / -1;
+  }
+}
+.ds-difficulty-detail__chip {
+  padding: 10px 14px;
+  background: var(--color-canvas-elevated);
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ds-difficulty-detail__chip-eyebrow {
+  font-family: var(--font-text);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--color-body-muted);
+}
+.ds-difficulty-detail__chip-value {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-ink-on-canvas);
+}
+
+/* Draw count — 미니 카드 시각화가 들어간 pill */
+.ds-draw-pill {
+  appearance: none;
+  flex: 1 1 200px;
+  max-width: 320px;
+  background: var(--color-canvas-elevated);
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  color: var(--color-ink-on-canvas);
+  transition: border-color 160ms ease, background 160ms ease, transform 100ms ease;
+}
+.ds-draw-pill:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 60%, transparent);
+}
+.ds-draw-pill:active {
+  transform: scale(0.99);
+}
+.ds-draw-pill--selected {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 10%, var(--color-canvas-elevated));
+  box-shadow: 0 0 18px -8px var(--color-primary);
+}
+.ds-draw-pill__visual {
+  position: relative;
+  width: 28px;
+  height: 32px;
+  flex-shrink: 0;
+}
+.ds-draw-pill__card {
+  position: absolute;
+  top: 0;
+  width: 16px;
+  height: 22px;
+  background: linear-gradient(180deg, #ffffff 0%, #e8e8ec 100%);
+  border-radius: 2px;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.25);
+}
+.ds-draw-pill__label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+.ds-draw-pill__title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+}
+.ds-draw-pill__sub {
+  font-size: 12px;
+  color: var(--color-body-muted);
+  margin-top: 2px;
+}
+.ds-draw-pill__check {
+  font-size: 16px;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+/* =====================================================================
  * Keycap — 키보드 단축키 시각화 (게임 컨트롤 안내용)
  * ===================================================================== */
 
@@ -798,41 +950,44 @@ body {
  * Game Hub — 우주 정거장 / 아케이드 룸 동적 배경
  * ===================================================================== */
 
-/* 허브 페이지는 배경을 자체적으로 채워야 하므로 position context 가짐. */
-.ds-page--hub {
-  position: relative;
-  isolation: isolate; /* 배경이 외부 stacking context 와 섞이지 않게 */
-  overflow: hidden;
-  /* 사이드바를 제외한 메인 영역을 꽉 채울 수 있게 */
-  min-height: 100vh;
-}
-
-.ds-page--hub > .ds-page__inner {
-  position: relative;
-  z-index: 1;
-}
-
+/* 동적 우주 배경 — 앱 전체에 깔리는 고정 레이어.
+ * 사이드바·메인 콘텐츠가 모두 그 위에 떠 있어 같은 정거장 안의 풍경처럼 보임. */
 .ds-hub-bg {
-  position: absolute;
+  position: fixed;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
 }
 
+/* 메인 콘텐츠 영역은 배경 위에 떠야 하므로 stacking context 형성. */
+.ds-shell__main {
+  position: relative;
+  z-index: 1;
+}
+
+/* 페이지 자체엔 별도의 배경색을 깔지 않고 우주 배경이 비치게 둠. */
+.ds-page {
+  background: transparent;
+}
+
 /* 허브 배경에 쓰이는 색은 모두 CSS 변수 — 테마가 갈아치울 수 있도록.
- * 기본 팔레트(= Modena × Cupertino) 는 페라리 레드 + 오렌지 + 골드. */
+ * 기본값 = Nebula 보라 (space-nebula). 다크 별 + 보라/시안 행성. */
 :root {
-  --hub-sky-1: rgba(218, 41, 28, 0.35);
-  --hub-sky-2: rgba(251, 146, 60, 0.15);
-  --hub-sky-base-1: #150707;
-  --hub-sky-base-2: #0a0303;
-  --hub-sky-base-3: #050101;
-  --hub-orb-1: #da291c;
-  --hub-orb-2: #f97316;
-  --hub-orb-3: #fbbf24;
-  --hub-grid-1: rgba(251, 191, 36, 0.45);
-  --hub-grid-2: rgba(218, 41, 28, 0.4);
+  --hub-sky-1: rgba(76, 29, 149, 0.45);
+  --hub-sky-2: rgba(6, 182, 212, 0.18);
+  --hub-sky-base-1: #0a0a14;
+  --hub-sky-base-2: #050510;
+  --hub-sky-base-3: #02020a;
+  --hub-orb-1: #a855f7;
+  --hub-orb-2: #06b6d4;
+  --hub-orb-3: #ec4899;
+  --hub-grid-1: rgba(34, 211, 238, 0.55);
+  --hub-grid-2: rgba(168, 85, 247, 0.45);
+  /* 별: 다크 테마 기본 — 밝은 별, 진한 트윙클 */
+  --hub-star-color: #ffffff;
+  --hub-star-opacity-min: 0.15;
+  --hub-star-opacity-max: 1;
 }
 
 .ds-hub-bg__sky {
@@ -881,21 +1036,27 @@ body {
   to { opacity: 0.55; transform: scale(1.18); }
 }
 
-/* 별 — 흰 점이 천천히 깜빡임. */
+/* 별 — 천천히 깜빡임. 색/투명도는 테마가 결정. */
 .ds-hub-bg__star {
   position: absolute;
-  background: #fff;
+  background: var(--hub-star-color, #fff);
   border-radius: 50%;
-  opacity: 0.4;
-  box-shadow: 0 0 4px rgba(255, 255, 255, 0.6);
+  opacity: var(--hub-star-opacity-min, 0.15);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--hub-star-color, #fff) 60%, transparent);
   animation-name: ds-hub-twinkle;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
 }
 
 @keyframes ds-hub-twinkle {
-  0%, 100% { opacity: 0.15; transform: scale(0.85); }
-  50% { opacity: 1; transform: scale(1.15); }
+  0%, 100% {
+    opacity: var(--hub-star-opacity-min, 0.15);
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: var(--hub-star-opacity-max, 1);
+    transform: scale(1.15);
+  }
 }
 
 /* Sparkle — 컬러 별이 천천히 위→아래로 떠다님. 로고의 작은 별 모티프 차용. */

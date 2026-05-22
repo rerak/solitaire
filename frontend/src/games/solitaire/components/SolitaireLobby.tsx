@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
-import { fetchDailyChallenge, type DailyChallengePublic } from '../../../shared/api/daily';
+import { useQuery } from '@tanstack/react-query';
+import { fetchDailyChallenge } from '../../../shared/api/daily';
 import { ApiError } from '../../../shared/api/client';
-import { DEFAULT_DIFFICULTY, type Difficulty, getDifficulty } from '../difficulty';
+import {
+  DEFAULT_DIFFICULTY,
+  DIFFICULTIES,
+  type Difficulty,
+  getDifficulty,
+} from '../difficulty';
 import { Button } from '../../../shared/components/Button';
 import { Eyebrow } from '../../../shared/components/Badge';
 import { PageHeader } from '../../../shared/components/PageHeader';
-import { DifficultyPicker } from './DifficultyPicker';
 
 type DrawCount = 1 | 3;
 
@@ -30,20 +35,20 @@ type Props = {
 export function SolitaireLobby({ onStartGame, onBackToHub }: Props) {
   const [difficulty, setDifficulty] = useState<Difficulty>(DEFAULT_DIFFICULTY);
   const [drawCount, setDrawCount] = useState<DrawCount>(loadDrawCount);
-  const [daily, setDaily] = useState<DailyChallengePublic | null>(null);
-  const [dailyError, setDailyError] = useState<string | null>(null);
 
   useEffect(() => {
     localStorage.setItem(LS_DRAW_COUNT, String(drawCount));
   }, [drawCount]);
 
-  useEffect(() => {
-    fetchDailyChallenge()
-      .then(setDaily)
-      .catch((e) =>
-        setDailyError(e instanceof ApiError ? e.message : '일일 챌린지를 불러오지 못했습니다.'),
-      );
-  }, []);
+  const { data: daily, error: dailyErrorRaw } = useQuery({
+    queryKey: ['daily'],
+    queryFn: fetchDailyChallenge,
+  });
+  const dailyError = dailyErrorRaw
+    ? dailyErrorRaw instanceof ApiError
+      ? dailyErrorRaw.message
+      : '일일 챌린지를 불러오지 못했습니다.'
+    : null;
 
   function handleStartNormal() {
     onStartGame({ difficulty, drawCount });
@@ -51,7 +56,6 @@ export function SolitaireLobby({ onStartGame, onBackToHub }: Props) {
 
   function handleStartDaily() {
     if (!daily) return;
-    // 일일 챌린지는 매일 동일한 조건이어야 모두가 같은 게임을 풀게 됨 → drawCount 도 표준(3) 으로 고정.
     onStartGame({
       difficulty: daily.difficulty,
       isDaily: true,
@@ -60,125 +64,187 @@ export function SolitaireLobby({ onStartGame, onBackToHub }: Props) {
     });
   }
 
+  const diff = getDifficulty(difficulty);
+
   return (
     <div className="ds-page">
-      <div className="ds-page__inner">
+      <div className="ds-page__inner" style={{ maxWidth: 840 }}>
         <PageHeader
           eyebrow="클론다이크 솔리테어"
-          title="새 게임을 시작하세요"
+          title="새 게임"
           actions={
             onBackToHub ? (
               <Button variant="secondary" onClick={onBackToHub}>
-                ← 게임 허브로
+                ← 허브
               </Button>
             ) : undefined
           }
         />
 
-        {/* 일일 챌린지 배너 */}
-        <section
-          className="mb-12 p-6"
-          style={{
-            background: 'var(--color-canvas-elevated)',
-            border: '1px solid var(--color-hairline)',
-          }}
-        >
-          <div className="flex items-start justify-between gap-4 flex-wrap">
-            <div className="flex-1 min-w-0">
-              <Eyebrow>일일 챌린지</Eyebrow>
-              <h2 className="ds-display-sm mt-2 mb-2">
-                {daily ? `${daily.date} 의 덱` : '오늘의 덱'}
-              </h2>
-              <p className="ds-caption">
-                {daily?.attempted
-                  ? daily.won
-                    ? `오늘은 이미 우승하셨습니다. ${daily.duration_seconds ?? 0}초 / ${daily.moves ?? 0}수.`
-                    : '오늘은 이미 도전하셨습니다. 내일 다시 도전해 주세요.'
-                  : '모든 플레이어가 동일한 덱을 받습니다. 하루 한 번만 도전할 수 있습니다.'}
-              </p>
-              {dailyError && <div className="ds-field-error mt-2">{dailyError}</div>}
-            </div>
-            <Button
-              variant="primary"
-              onClick={handleStartDaily}
-              disabled={!daily || daily.attempted}
-            >
-              {daily?.attempted ? '도전 완료' : '일일 챌린지 시작'}
-            </Button>
-          </div>
-        </section>
+        {/* 일일 챌린지 — 컴팩트 한 줄 */}
+        <DailyStrip
+          daily={daily ?? null}
+          error={dailyError}
+          onStart={handleStartDaily}
+        />
 
-        {/* 일반 게임 */}
-        <section>
-          <Eyebrow>일반 게임</Eyebrow>
-          <h2 className="ds-display-sm mt-2 mb-2">난이도 선택</h2>
-          <p className="ds-caption mb-6">
-            현재 선택: <strong>{getDifficulty(difficulty).name}</strong> · Draw{' '}
-            <strong>{drawCount}</strong> 장씩
-          </p>
-
-          <DifficultyPicker value={difficulty} onChange={setDifficulty} />
-
-          {/* Draw count 선택 — 난이도와 독립 */}
-          <div className="mt-8">
-            <Eyebrow>한 번에 뽑는 카드 수</Eyebrow>
-            <h3 className="ds-display-sm mt-2 mb-3" style={{ fontSize: 18 }}>
-              Draw 1 vs Draw 3
-            </h3>
-            <p className="ds-caption mb-4">
-              난이도와 별개로 선택할 수 있습니다. 선택은 다음 게임에도 기억됩니다.
-            </p>
-            <div className="flex gap-3 flex-wrap">
-              <DrawOption
-                value={1}
-                selected={drawCount === 1}
-                onSelect={() => setDrawCount(1)}
-                title="Draw 1 · 1장씩"
-                tagline="한 번에 한 장씩 뽑기. 모든 카드를 차례대로 볼 수 있어 가장 쉽습니다."
-              />
-              <DrawOption
-                value={3}
-                selected={drawCount === 3}
-                onSelect={() => setDrawCount(3)}
-                title="Draw 3 · 3장씩"
-                tagline="한 번에 세 장 뽑고 맨 위 카드만 사용 가능. 전통 클론다이크 방식."
-              />
-            </div>
+        {/* 난이도 — 세그먼티드 선택 */}
+        <div className="mt-8">
+          <Eyebrow>난이도</Eyebrow>
+          <div className="ds-segmented mt-3" role="tablist">
+            {DIFFICULTIES.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                role="tab"
+                aria-selected={difficulty === d.id}
+                onClick={() => setDifficulty(d.id)}
+                className={`ds-segmented__btn ${
+                  difficulty === d.id ? 'ds-segmented__btn--active' : ''
+                }`}
+              >
+                {/* 별 아이콘으로 난이도 시각화 — 매우 어려움 = 별 4개 */}
+                <span className="ds-difficulty-stars" aria-hidden>
+                  {'★'.repeat(DIFFICULTIES.findIndex((x) => x.id === d.id) + 1)}
+                  {'☆'.repeat(4 - (DIFFICULTIES.findIndex((x) => x.id === d.id) + 1))}
+                </span>
+                <span className="ds-segmented__label">{d.name}</span>
+              </button>
+            ))}
           </div>
 
-          <div className="mt-8 flex justify-end">
-            <Button variant="primary" onClick={handleStartNormal}>
-              새 게임 시작
-            </Button>
+          {/* 현재 선택 — 시각적 메타데이터 카드 */}
+          <DifficultyDetail diff={diff} />
+        </div>
+
+        {/* Draw count — 미니 카드 비주얼 */}
+        <div className="mt-8">
+          <Eyebrow>한 번에 뽑는 카드 수</Eyebrow>
+          <div className="mt-3 flex gap-3">
+            <DrawPill
+              count={1}
+              selected={drawCount === 1}
+              onSelect={() => setDrawCount(1)}
+            />
+            <DrawPill
+              count={3}
+              selected={drawCount === 3}
+              onSelect={() => setDrawCount(3)}
+            />
           </div>
-        </section>
+        </div>
+
+        {/* 시작 버튼 — primary, 우측 정렬 */}
+        <div className="mt-10 flex justify-end">
+          <Button variant="primary" onClick={handleStartNormal}>
+            ▶ 새 게임 시작
+          </Button>
+        </div>
       </div>
     </div>
   );
 }
 
-function DrawOption({
+type DailyChallengePublicLike = {
+  date: string;
+  difficulty: Difficulty;
+  attempted: boolean;
+  won: boolean;
+  duration_seconds: number | null;
+  moves: number | null;
+};
+
+function DailyStrip({
+  daily,
+  error,
+  onStart,
+}: {
+  daily: DailyChallengePublicLike | null;
+  error: string | null;
+  onStart: () => void;
+}) {
+  const today = daily?.date ?? '오늘';
+  const isDone = !!daily?.attempted;
+  return (
+    <button
+      type="button"
+      onClick={onStart}
+      disabled={!daily || isDone}
+      className="ds-daily-strip"
+    >
+      <span className="ds-daily-strip__icon" aria-hidden>
+        ⭐
+      </span>
+      <span className="ds-daily-strip__text">
+        <span className="ds-eyebrow">일일 챌린지 — {today}</span>
+        <span className="ds-daily-strip__line">
+          {isDone
+            ? daily?.won
+              ? `오늘 우승 · ${daily.duration_seconds ?? 0}초 · ${daily.moves ?? 0}수`
+              : '오늘 도전 완료 — 내일 다시'
+            : '모두 같은 덱 · 하루 한 번'}
+        </span>
+        {error && <span className="ds-field-error">{error}</span>}
+      </span>
+      <span className="ds-daily-strip__arrow" aria-hidden>
+        {isDone ? '✓' : '→'}
+      </span>
+    </button>
+  );
+}
+
+function DifficultyDetail({ diff }: { diff: ReturnType<typeof getDifficulty> }) {
+  const recycleLabel = diff.recycleLimit === Infinity ? '무제한' : `${diff.recycleLimit}회`;
+  return (
+    <div className="ds-difficulty-detail mt-3">
+      <div className="ds-difficulty-detail__chip">
+        <span className="ds-difficulty-detail__chip-eyebrow">기본 뽑기</span>
+        <span className="ds-difficulty-detail__chip-value">{diff.drawCount}장</span>
+      </div>
+      <div className="ds-difficulty-detail__chip">
+        <span className="ds-difficulty-detail__chip-eyebrow">덱 순환</span>
+        <span className="ds-difficulty-detail__chip-value">{recycleLabel}</span>
+      </div>
+      <div className="ds-difficulty-detail__chip ds-difficulty-detail__chip--wide">
+        <span className="ds-difficulty-detail__chip-eyebrow">설명</span>
+        <span className="ds-difficulty-detail__chip-value" style={{ fontSize: 13, fontWeight: 500 }}>
+          {diff.description}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function DrawPill({
+  count,
   selected,
   onSelect,
-  title,
-  tagline,
 }: {
-  value: 1 | 3;
+  count: 1 | 3;
   selected: boolean;
   onSelect: () => void;
-  title: string;
-  tagline: string;
 }) {
   return (
     <button
       type="button"
       onClick={onSelect}
-      className={`ds-choice-card ${selected ? 'ds-choice-card--selected' : ''}`}
-      style={{ flex: '1 1 240px', maxWidth: 360 }}
+      aria-pressed={selected}
+      className={`ds-draw-pill ${selected ? 'ds-draw-pill--selected' : ''}`}
     >
-      {selected && <span className="ds-choice-card__badge">선택됨</span>}
-      <div className="ds-choice-card__title">{title}</div>
-      <div className="ds-caption">{tagline}</div>
+      <span className="ds-draw-pill__visual" aria-hidden>
+        {Array.from({ length: count }).map((_, i) => (
+          <span key={i} className="ds-draw-pill__card" style={{ left: i * 6 }} />
+        ))}
+      </span>
+      <span className="ds-draw-pill__label">
+        <span className="ds-draw-pill__title">Draw {count}</span>
+        <span className="ds-draw-pill__sub">{count === 1 ? '한 장씩 — 쉬움' : '세 장씩 — 정통'}</span>
+      </span>
+      {selected && (
+        <span className="ds-draw-pill__check" aria-hidden>
+          ✓
+        </span>
+      )}
     </button>
   );
 }

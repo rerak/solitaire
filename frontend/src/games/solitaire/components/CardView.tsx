@@ -1,7 +1,16 @@
-import type { Card } from '../types';
+import type { Card, Suit } from '../types';
 import { isRed, rankLabel, suitSymbol } from '../logic/logic';
 import type { CardDesign, FaceVariant } from '../cardDesigns';
 import { CardBack } from './CardBack';
+
+/** Starship face 에서 카드 무늬를 우주선/UFO/위성 emoji 로 매핑.
+ *  isRed/suit 데이터는 그대로 — 게임 규칙 영향 없음. */
+const STARSHIP_GLYPH: Record<Suit, string> = {
+  spades: '🚀', // 추진 우주선 (다크)
+  hearts: '🛸', // UFO (레드)
+  diamonds: '⭐', // 광채 별 (레드)
+  clubs: '🛰', // 위성 (다크)
+};
 
 type Props = {
   card: Card;
@@ -137,6 +146,46 @@ function FaceContent({ card, face, cardW }: { card: Card; face: FaceVariant; car
           suit={suit}
           rankSize={rankSize}
           suitSize={suitSmallSize}
+          pad={cornerPad}
+          position="bottom-right"
+        />
+      </>
+    );
+  }
+
+  if (face === 'starship') {
+    // 카드 무늬 대신 우주선 이모지 + 네온 글로우. 코너엔 rank + 미니 우주선.
+    const ship = STARSHIP_GLYPH[card.suit];
+    const shipBig = Math.max(24, Math.round(cardW * 0.5));
+    const shipSmall = Math.max(12, Math.round(cardW * 0.2));
+    const red = isRed(card.suit);
+    const glow = red ? 'rgba(244, 63, 94, 0.55)' : 'rgba(34, 211, 238, 0.55)';
+    return (
+      <>
+        <Corner
+          rank={rank}
+          suit={ship}
+          rankSize={rankSize}
+          suitSize={shipSmall}
+          pad={cornerPad}
+          position="top-left"
+        />
+        <div
+          className="absolute inset-0 flex items-center justify-center"
+          style={{
+            fontSize: shipBig,
+            lineHeight: 1,
+            filter: `drop-shadow(0 0 6px ${glow})`,
+            transition: 'transform 200ms ease',
+          }}
+        >
+          {ship}
+        </div>
+        <Corner
+          rank={rank}
+          suit={ship}
+          rankSize={rankSize}
+          suitSize={shipSmall}
           pad={cornerPad}
           position="bottom-right"
         />

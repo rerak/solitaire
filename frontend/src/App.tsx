@@ -7,7 +7,7 @@ import { SettingsPage } from './shared/components/SettingsPage';
 import { StatsPage } from './shared/components/StatsPage';
 import type { NavKey } from './shared/components/Sidebar';
 import { AuthProvider, useAuth } from './shared/auth/AuthContext';
-import { DEFAULT_THEME_ID } from './shared/themes';
+import { DEFAULT_THEME_ID, isValidThemeId } from './shared/themes';
 import { GameBoard, type GameStartOpts } from './games/solitaire/components/GameBoard';
 import { SolitaireLobby } from './games/solitaire/components/SolitaireLobby';
 import {
@@ -58,9 +58,12 @@ function AppContent() {
   const { user, loading } = useAuth();
   const [view, setView] = useState<View>('lobby');
   const [game, setGame] = useState<GameView>(null);
-  const [themeId, setThemeId] = useState<string>(
-    () => localStorage.getItem(LS_THEME) ?? DEFAULT_THEME_ID,
-  );
+  const [themeId, setThemeId] = useState<string>(() => {
+    // 옛 클래식 테마 id (modena-cupertino 등) 가 localStorage 에 남아 있으면
+    // 카탈로그에서 사라졌으므로 기본값으로 폴백.
+    const saved = localStorage.getItem(LS_THEME);
+    return saved && isValidThemeId(saved) ? saved : DEFAULT_THEME_ID;
+  });
   const [cardDesignId, setCardDesignId] = useState<string>(
     () => localStorage.getItem(LS_DESIGN) ?? DEFAULT_CARD_DESIGN_ID,
   );

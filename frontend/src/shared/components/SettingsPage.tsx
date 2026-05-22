@@ -18,6 +18,7 @@ const FACE_LABEL: Record<FaceVariant, string> = {
   classic: '클래식',
   racing: '레이싱',
   minimal: '미니멀',
+  starship: '우주선',
 };
 
 type Props = {
@@ -46,39 +47,18 @@ export function SettingsPage({
         <PageHeader eyebrow="설정" title="사용자 맞춤" />
 
         <Section
-          eyebrow="클래식 테마"
-          title="테이블과 타이포그래피"
-          tagline="기본 4종 테마 — 인터페이스 전체의 색상과 글꼴이 한 번에 바뀝니다."
-        >
-          <div className="ds-grid">
-            {THEMES.filter((t) => t.category === 'classic').map((theme) => (
-              <ChoiceCard
-                key={theme.id}
-                selected={theme.id === themeId}
-                onSelect={() => onThemeChange(theme.id)}
-                preview={<ThemePreview theme={theme} />}
-                eyebrow="테마"
-                title={theme.name}
-                tagline={theme.tagline}
-                accent={theme.preview.primary}
-              />
-            ))}
-          </div>
-        </Section>
-
-        <Section
-          eyebrow="우주 테마"
+          eyebrow="테마"
           title="동적 우주 정거장"
-          tagline="게임 허브에서 행성·오로라·플라즈마가 천천히 일렁이는 배경. 사이드바도 색깔에 맞춰 발광합니다."
+          tagline="사이트 전체에 행성·오로라·플라즈마가 천천히 일렁이는 배경. 사이드바·페이지 모든 곳에 적용됩니다."
         >
           <div className="ds-grid">
-            {THEMES.filter((t) => t.category === 'space').map((theme) => (
+            {THEMES.map((theme) => (
               <ChoiceCard
                 key={theme.id}
                 selected={theme.id === themeId}
                 onSelect={() => onThemeChange(theme.id)}
                 preview={<SpaceThemePreview theme={theme} />}
-                eyebrow="우주"
+                eyebrow={theme.light ? '밝은 우주' : '어두운 우주'}
                 title={theme.name}
                 tagline={theme.tagline}
                 accent={theme.preview.primary}
@@ -150,37 +130,6 @@ function Section({
       </div>
       {children}
     </section>
-  );
-}
-
-function ThemePreview({ theme }: { theme: Theme }) {
-  // 클래식 테마도 이제 허브에서 동적 배경을 가지므로, 미리보기에 자체 팔레트
-  // orb 두 개와 별을 살짝 깔아 어떤 분위기인지 한눈에 보이게 한다.
-  const { canvas, elevated, primary, ink } = theme.preview;
-  const orbs = theme.hubOrbs;
-  return (
-    <div className="ds-theme-preview" style={{ background: canvas, position: 'relative' }}>
-      {orbs && (
-        <>
-          <span
-            className="ds-theme-preview__orb"
-            style={{ background: orbs[0], top: -16, left: -16 }}
-          />
-          <span
-            className="ds-theme-preview__orb ds-theme-preview__orb--sm"
-            style={{ background: orbs[1], bottom: -10, right: 24 }}
-          />
-        </>
-      )}
-      <div className="ds-theme-preview__card" style={{ background: '#ffffff' }} />
-      <div className="ds-theme-preview__card" style={{ background: elevated, marginRight: 10 }} />
-      <div
-        className="ds-theme-preview__pill"
-        style={{ background: primary, color: ink === '#ffffff' ? '#fff' : '#fff' }}
-      >
-        버튼
-      </div>
-    </div>
   );
 }
 
@@ -318,7 +267,7 @@ function CustomBackEditor({
           <div>
             <div className="ds-eyebrow mb-2">앞면 변형</div>
             <div className="flex flex-wrap gap-2">
-              {(['classic', 'racing', 'minimal'] as FaceVariant[]).map((f) => (
+              {(['classic', 'racing', 'minimal', 'starship'] as FaceVariant[]).map((f) => (
                 <button
                   key={f}
                   type="button"
