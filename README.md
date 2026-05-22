@@ -86,6 +86,19 @@ pnpm dev
 - 브라우저: <http://localhost:5173>
 - Vite dev 서버가 `/api/*` 와 `/ws/*` 둘 다 백엔드(8000)로 프록시 ([frontend/vite.config.ts](frontend/vite.config.ts))
 
+### DB 스키마 변경 (alembic)
+
+ORM 모델([backend/app/shared/models.py](backend/app/shared/models.py)) 을 수정한 뒤:
+
+```powershell
+cd backend
+alembic revision --autogenerate -m "describe the change"
+# 생성된 alembic/versions/*.py 를 검토 — autogen 이 놓친 게 없는지 확인
+alembic upgrade head
+```
+
+앱 시작 시 `init_db()` 가 자동으로 `alembic upgrade head` 를 실행하므로 운영 deploy 시 별도 명령 불필요. 빈 DB 는 처음부터, 기존 DB 는 head 까지 적용.
+
 ### 윷놀이 멀티 로컬 테스트
 
 브라우저 두 개(시크릿 창 또는 다른 브라우저)에서 같은 URL 접속 → 한쪽 "방 만들기" → 다른 쪽 "방 참여" + 코드 입력.
