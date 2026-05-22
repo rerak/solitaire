@@ -1,4 +1,5 @@
 import { Eyebrow } from './Badge';
+import { GameHubBackground } from './GameHubBackground';
 import { PageHeader } from './PageHeader';
 
 type GameCardSpec = {
@@ -54,7 +55,8 @@ export function GameHub({ onPlaySolitaire, onPlayTetris, onPlayYutnori, onPlayBr
   ];
 
   return (
-    <div className="ds-page">
+    <div className="ds-page ds-page--hub">
+      <GameHubBackground />
       <div className="ds-page__inner">
         <PageHeader eyebrow="게임 허브" title="플레이할 게임을 골라주세요" />
         <div className="grid gap-6 sm:grid-cols-2">

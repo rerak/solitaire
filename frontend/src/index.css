@@ -539,6 +539,196 @@ body {
 }
 
 /* =====================================================================
+ * Game Hub — 우주 정거장 / 아케이드 룸 동적 배경
+ * ===================================================================== */
+
+/* 허브 페이지는 배경을 자체적으로 채워야 하므로 position context 가짐. */
+.ds-page--hub {
+  position: relative;
+  isolation: isolate; /* 배경이 외부 stacking context 와 섞이지 않게 */
+  overflow: hidden;
+  /* 사이드바를 제외한 메인 영역을 꽉 채울 수 있게 */
+  min-height: 100vh;
+}
+
+.ds-page--hub > .ds-page__inner {
+  position: relative;
+  z-index: 1;
+}
+
+.ds-hub-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ds-hub-bg__sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(76, 29, 149, 0.45) 0%, transparent 55%),
+    radial-gradient(ellipse at 80% 80%, rgba(6, 182, 212, 0.18) 0%, transparent 50%),
+    linear-gradient(180deg, #0a0a14 0%, #050510 60%, #02020a 100%);
+}
+
+/* 모서리에서 빛나는 거대한 발광 오브 — 정거장 외부의 행성/네뷸라 느낌. */
+.ds-hub-bg__orb {
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.4;
+  animation: ds-hub-orb-pulse 7s ease-in-out infinite alternate;
+}
+.ds-hub-bg__orb--tr {
+  top: -140px;
+  right: -140px;
+  background: radial-gradient(circle, #a855f7 0%, transparent 70%);
+}
+.ds-hub-bg__orb--bl {
+  bottom: -160px;
+  left: -160px;
+  background: radial-gradient(circle, #06b6d4 0%, transparent 70%);
+  animation-delay: -3.5s;
+}
+.ds-hub-bg__orb--mid {
+  top: 40%;
+  left: 60%;
+  width: 260px;
+  height: 260px;
+  background: radial-gradient(circle, #ec4899 0%, transparent 70%);
+  opacity: 0.22;
+  animation-duration: 9s;
+  animation-delay: -1.5s;
+}
+
+@keyframes ds-hub-orb-pulse {
+  from { opacity: 0.25; transform: scale(1); }
+  to { opacity: 0.55; transform: scale(1.18); }
+}
+
+/* 별 — 흰 점이 천천히 깜빡임. */
+.ds-hub-bg__star {
+  position: absolute;
+  background: #fff;
+  border-radius: 50%;
+  opacity: 0.4;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.6);
+  animation-name: ds-hub-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes ds-hub-twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+/* Sparkle — 컬러 별이 천천히 위→아래로 떠다님. 로고의 작은 별 모티프 차용. */
+.ds-hub-bg__sparkle {
+  position: absolute;
+  top: -32px;
+  opacity: 0;
+  text-shadow: 0 0 12px currentColor;
+  animation-name: ds-hub-sparkle-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  line-height: 1;
+  user-select: none;
+}
+
+@keyframes ds-hub-sparkle-drift {
+  0% { transform: translate3d(0, 0, 0) rotate(0); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translate3d(20px, 110vh, 0) rotate(540deg); opacity: 0; }
+}
+
+/* 네온 그리드 바닥 — 아케이드 룸의 플로어. perspective 로 멀리 사라지는 효과. */
+.ds-hub-bg__grid {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -20%;
+  height: 70%;
+  background:
+    /* 세로 라인 */
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 79px,
+      rgba(34, 211, 238, 0.55) 79px 80px
+    ),
+    /* 가로 라인 */
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 49px,
+      rgba(168, 85, 247, 0.45) 49px 50px
+    );
+  transform: perspective(600px) rotateX(62deg);
+  transform-origin: 50% 100%;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 80%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 80%, transparent 100%);
+  opacity: 0.55;
+  animation: ds-hub-grid-glow 6s ease-in-out infinite alternate;
+}
+
+@keyframes ds-hub-grid-glow {
+  from { opacity: 0.35; }
+  to { opacity: 0.7; }
+}
+
+/* CRT 모니터 느낌의 살짝 어두운 스캔라인 — 매우 옅게 깔아 깊이감만. */
+.ds-hub-bg__scanlines {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.012) 0 2px,
+      transparent 2px 4px
+    );
+  pointer-events: none;
+}
+
+/* 게임 허브의 게임 카드 — 네온 글로우로 게임룸 분위기 강조. */
+.ds-page--hub .ds-choice-card {
+  background: rgba(15, 15, 25, 0.65);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow:
+    0 0 0 1px rgba(34, 211, 238, 0.08) inset,
+    0 8px 32px rgba(0, 0, 0, 0.4),
+    0 0 24px rgba(168, 85, 247, 0.12);
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    transform 200ms ease;
+}
+.ds-page--hub .ds-choice-card:hover {
+  border-color: rgba(34, 211, 238, 0.7);
+  box-shadow:
+    0 0 0 1px rgba(34, 211, 238, 0.25) inset,
+    0 12px 40px rgba(0, 0, 0, 0.5),
+    0 0 32px rgba(34, 211, 238, 0.35);
+  transform: translateY(-3px);
+}
+
+/* 모션 줄이기 옵션이 켜진 사용자에겐 정적 배경만 보여줌. */
+@media (prefers-reduced-motion: reduce) {
+  .ds-hub-bg__orb,
+  .ds-hub-bg__star,
+  .ds-hub-bg__sparkle,
+  .ds-hub-bg__grid {
+    animation: none !important;
+  }
+  .ds-hub-bg__sparkle { opacity: 0.6; }
+}
+
+/* =====================================================================
  * Playing cards
  * ===================================================================== */
 
