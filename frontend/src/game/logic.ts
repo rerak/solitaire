@@ -276,3 +276,62 @@ export function autoFoundationTarget(state: GameState, cardId: string): PileId |
 export function elapsedSeconds(state: GameState, now: number = Date.now()): number {
   return Math.max(0, Math.floor((now - state.startedAt) / 1000));
 }
+
+
+/**
+ * 모든 tableau 카드가 면업이면 true.
+ * 이 시점부터는 "정렬만 남은" 상태 — 자동 완성 버튼이 의미가 있다.
+ */
+export function isAutoCompletable(state: GameState): boolean {
+  if (isWon(state)) return false;
+  for (const col of state.tableau) {
+    for (const card of col) {
+      if (!card.faceUp) return false;
+    }
+  }
+  return true;
+}
+
+
+/**
+ * 자동 완성 중 다음에 어떤 행동을 할지 결정.
+ * - 'move': foundation 으로 보낼 수 있는 카드가 있으면 그 카드 (가능한 한 작은 rank 우선)
+ * - 'draw': foundation 으로 못 보내지만 스톡에 남거나 순환 가능하면 스톡 뽑기
+ * - null: 더는 진행 불가 (모두 처리됐거나 막힘)
+ */
+export type AutoStep =
+  | { kind: 'move'; cardId: string; target: PileId }
+  | { kind: 'draw' };
+
+export function nextAutoStep(state: GameState): AutoStep | null {
+  if (isWon(state)) return null;
+
+  // 1. waste 맨 위
+  if (state.waste.length > 0) {
+    const top = state.waste[state.waste.length - 1];
+    const target = autoFoundationTarget(state, top.id);
+    if (target) return { kind: 'move', cardId: top.id, target };
+  }
+
+  // 2. tableau 맨 위 — 낮은 rank 부터 처리해야 막힘 없이 흐른다
+  const candidates: { cardId: string; target: PileId; rank: number }[] = [];
+  for (let i = 0; i < 7; i++) {
+    const col = state.tableau[i];
+    if (col.length === 0) continue;
+    const top = col[col.length - 1];
+    if (!top.faceUp) continue;
+    const target = autoFoundationTarget(state, top.id);
+    if (target) candidates.push({ cardId: top.id, target, rank: top.rank });
+  }
+  if (candidates.length > 0) {
+    candidates.sort((a, b) => a.rank - b.rank);
+    const c = candidates[0];
+    return { kind: 'move', cardId: c.cardId, target: c.target };
+  }
+
+  // 3. waste/tableau 에서 못 올리면 스톡에서 새 카드 시도
+  if (state.stock.length > 0) return { kind: 'draw' };
+  if (state.waste.length > 0 && state.recyclesLeft > 0) return { kind: 'draw' };
+
+  return null;
+}

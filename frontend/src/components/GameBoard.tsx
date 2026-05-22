@@ -5,9 +5,11 @@ import {
   autoFoundationTarget,
   drawFromStock,
   elapsedSeconds,
+  isAutoCompletable,
   isWon,
   moveCard,
   newGame,
+  nextAutoStep,
 } from '../game/logic';
 import { describeHint, findHint, type Hint } from '../game/hint';
 import { getDifficulty, type Difficulty } from '../game/difficulty';
@@ -96,6 +98,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   const [hint, setHint] = useState<Hint | null>(null);
   const [hintMessage, setHintMessage] = useState<string | null>(null);
   const hintTimeoutRef = useRef<number | null>(null);
+  const [autoPlaying, setAutoPlaying] = useState(false);
 
   const { wrapperRef, cardW } = useResponsiveCardWidth();
   useTick(!won);
@@ -153,6 +156,44 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
     };
   }
 
+  // 자동 완성 — 100ms 간격으로 한 수씩 진행. 더 둘 곳이 없거나 승리하면 정지.
+  useEffect(() => {
+    if (!autoPlaying) return;
+    if (won) {
+      setAutoPlaying(false);
+      return;
+    }
+    const step = nextAutoStep(state);
+    if (!step) {
+      setAutoPlaying(false);
+      return;
+    }
+    const id = window.setTimeout(() => {
+      setState((prev) => {
+        if (step.kind === 'draw') return drawFromStock(prev);
+        return moveCard(prev, step.cardId, step.target);
+      });
+    }, 110);
+    return () => window.clearTimeout(id);
+  }, [autoPlaying, state, won]);
+
+  const canAutoComplete = useMemo(
+    () => !autoPlaying && isAutoCompletable(state),
+    [autoPlaying, state],
+  );
+
+  function handleAutoComplete() {
+    if (won) return;
+    if (autoPlaying) {
+      setAutoPlaying(false);
+      return;
+    }
+    if (!canAutoComplete) return;
+    clearHint();
+    setHistory((h) => h.concat(state));
+    setAutoPlaying(true);
+  }
+
   // 승리 시 자동 API 보고
   useEffect(() => {
     if (!won || reported) return;
@@ -203,6 +244,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
 
   function handleNewGame() {
     clearHint();
+    setAutoPlaying(false);
     setHistory([]);
     setReported(false);
     setWinResp(null);
@@ -218,7 +260,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   }
 
   function handleUndo() {
-    if (!history.length) return;
+    if (!history.length || autoPlaying) return;
     clearHint();
     const prev = history[history.length - 1];
     setHistory((h) => h.slice(0, -1));
@@ -245,10 +287,28 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
           title={`${diffInfo.name} 게임`}
           actions={
             <>
-              <Button variant="secondary" onClick={handleHint} disabled={won}>
+              {(canAutoComplete || autoPlaying) && (
+                <Button
+                  variant="primary"
+                  onClick={handleAutoComplete}
+                  disabled={won}
+                  aria-label={autoPlaying ? '자동 완성 정지' : '자동 완성 시작'}
+                >
+                  {autoPlaying ? '정지' : '✨ 자동 완성'}
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                onClick={handleHint}
+                disabled={won || autoPlaying}
+              >
                 힌트
               </Button>
-              <Button variant="secondary" onClick={handleUndo} disabled={!history.length || won}>
+              <Button
+                variant="secondary"
+                onClick={handleUndo}
+                disabled={!history.length || won || autoPlaying}
+              >
                 되돌리기
               </Button>
               <Button variant="secondary" onClick={handleNewGame}>
@@ -260,6 +320,32 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
             </>
           }
         />
+
+        {/* 자동 완성 안내 배너 — 면업 완료된 시점부터 노출 */}
+        {canAutoComplete && !autoPlaying && (
+          <div
+            className="ds-caption mb-4 p-3"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              borderLeft: '3px solid var(--color-primary)',
+              color: 'var(--color-ink-on-canvas)',
+            }}
+          >
+            모든 카드가 열렸어요. <strong>✨ 자동 완성</strong> 으로 나머지를 한 번에 정리할 수 있습니다.
+          </div>
+        )}
+        {autoPlaying && (
+          <div
+            className="ds-caption mb-4 p-3"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              borderLeft: '3px solid var(--color-primary)',
+              color: 'var(--color-ink-on-canvas)',
+            }}
+          >
+            자동 완성 중… 정지하려면 다시 버튼을 누르세요.
+          </div>
+        )}
 
         {/* 상태 바 */}
         <div
