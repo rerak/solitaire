@@ -128,10 +128,13 @@ export function describeHint(state: GameState, hint: Hint): string {
     targetLabel = ftop
       ? `파운데이션 ${suitSymbol(ftop.suit)} (${cardLabel(ftop)} 위)`
       : '빈 파운데이션';
-  } else {
+  } else if (hint.target.kind === 'tableau') {
     const tcol = state.tableau[hint.target.index];
     const ttop = tcol[tcol.length - 1];
     targetLabel = ttop ? `${cardLabel(ttop)} 위` : `빈 ${hint.target.index + 1}번 컬럼`;
+  } else {
+    // findHint 는 stock/waste 를 target 으로 만들지 않지만 타입 narrowing 을 위해 fallback.
+    targetLabel = '강조된 자리';
   }
 
   return `${sourceLabel}${stackSuffix} 를 ${targetLabel} 로 옮겨 보세요.`;
