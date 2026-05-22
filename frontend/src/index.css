@@ -782,3 +782,49 @@ body {
 .ds-design-preview__card + .ds-design-preview__card {
   margin-left: -16px;
 }
+
+/* ---------- 윷놀이 ---------- */
+
+/* 윷 던지기 결과가 화면에 나타날 때의 강조 등장 애니메이션. */
+.ds-yut-throw-reveal {
+  display: inline-block;
+  animation: ds-yut-pop 720ms cubic-bezier(0.18, 0.89, 0.32, 1.28);
+  transform-origin: left center;
+}
+
+@keyframes ds-yut-pop {
+  0% {
+    transform: scale(0.4) rotate(-8deg);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(1.18) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+
+/* 윷가락 4개를 굴리는 듯한 인디케이터 — "던지는 중" 동안 표시. */
+.ds-yut-stick-roll {
+  display: inline-flex;
+  gap: 6px;
+}
+.ds-yut-stick-roll > span {
+  display: inline-block;
+  width: 6px;
+  height: 24px;
+  background: var(--color-primary);
+  border-radius: 2px;
+  animation: ds-yut-tumble 480ms ease-in-out infinite;
+}
+.ds-yut-stick-roll > span:nth-child(2) { animation-delay: 60ms; }
+.ds-yut-stick-roll > span:nth-child(3) { animation-delay: 120ms; }
+.ds-yut-stick-roll > span:nth-child(4) { animation-delay: 180ms; }
+
+@keyframes ds-yut-tumble {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-8px) rotate(180deg); }
+}

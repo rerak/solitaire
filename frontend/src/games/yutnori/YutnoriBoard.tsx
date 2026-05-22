@@ -129,7 +129,7 @@ export function YutnoriBoard({
         );
       })}
 
-      {/* 말 */}
+      {/* 말 — cx/cy 에 CSS transition 을 걸어 위치 변경 시 자연스럽게 슬라이드 */}
       {[...buckets.entries()].map(([pos, pieces]) => {
         const node = NODE_BY_ID[pos];
         if (!node) return null;
@@ -151,6 +151,7 @@ export function YutnoriBoard({
               style={{
                 cursor: isSelectable ? 'pointer' : 'default',
                 filter: isSelectable ? 'drop-shadow(0 0 1.5px rgba(255,255,255,0.5))' : undefined,
+                transition: 'cx 360ms cubic-bezier(0.4, 0.0, 0.2, 1), cy 360ms cubic-bezier(0.4, 0.0, 0.2, 1)',
               }}
             />
           );

@@ -34,7 +34,9 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
   const [selectedThrowIdx, setSelectedThrowIdx] = useState<number | null>(null);
   const [reconnecting, setReconnecting] = useState<number | null>(null);
   const [afkNotice, setAfkNotice] = useState<string | null>(null);
+  const [throwing, setThrowing] = useState(false);
   const sockRef = useRef<YutnoriSocket | null>(null);
+  const throwingTimer = useRef<number | null>(null);
 
   useEffect(() => {
     saveActiveYutnoriRoom({ roomCode, playerIdx, displayName });
@@ -49,6 +51,11 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
       },
       onYutResult: (thrower, throw_) => {
         setLastThrow({ thrower, throw: throw_ });
+        setThrowing(false);
+        if (throwingTimer.current !== null) {
+          window.clearTimeout(throwingTimer.current);
+          throwingTimer.current = null;
+        }
         window.setTimeout(() => setLastThrow(null), 1800);
       },
       onError: (msg) => {
@@ -73,7 +80,13 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
     });
     sock.connect();
     sockRef.current = sock;
-    return () => sock.close();
+    return () => {
+      sock.close();
+      if (throwingTimer.current !== null) {
+        window.clearTimeout(throwingTimer.current);
+        throwingTimer.current = null;
+      }
+    };
   }, [roomCode, playerIdx, user?.id, displayName]);
 
   const myTurn = !!state && state.current_player === playerIdx && state.phase !== 'finished';
@@ -102,7 +115,14 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
   }, [state, myTurn, selectedThrowIdx, playerIdx]);
 
   function handleThrow() {
+    setThrowing(true);
     sockRef.current?.throw_();
+    // 안전 장치: 서버 응답이 오지 않으면 3초 후 강제 해제
+    if (throwingTimer.current !== null) window.clearTimeout(throwingTimer.current);
+    throwingTimer.current = window.setTimeout(() => {
+      setThrowing(false);
+      throwingTimer.current = null;
+    }, 3000);
   }
 
   function handlePieceClick(p: Piece) {
@@ -231,6 +251,7 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
                 state={state}
                 myTurn={myTurn}
                 lastThrow={lastThrow}
+                throwing={throwing}
                 selectedThrowIdx={selectedThrowIdx}
                 onSelectThrow={setSelectedThrowIdx}
                 onThrow={handleThrow}
@@ -358,6 +379,7 @@ function PhasePanel({
   state,
   myTurn,
   lastThrow,
+  throwing,
   selectedThrowIdx,
   onSelectThrow,
   onThrow,
@@ -366,6 +388,7 @@ function PhasePanel({
   state: GameState;
   myTurn: boolean;
   lastThrow: { thrower: PlayerIdx; throw: YutThrow } | null;
+  throwing: boolean;
   selectedThrowIdx: number | null;
   onSelectThrow: (idx: number) => void;
   onThrow: () => void;
@@ -387,9 +410,19 @@ function PhasePanel({
         <TurnCountdown deadlineEpoch={state.turn_deadline_epoch} myTurn={myTurn} />
       )}
 
+      {throwing && !lastThrow && (
+        <div className="mt-3 flex items-center gap-3">
+          <span className="ds-yut-stick-roll" aria-hidden="true">
+            <span /><span /><span /><span />
+          </span>
+          <span className="ds-caption">던지는 중…</span>
+        </div>
+      )}
+
       {lastThrow && (
         <div
-          className="ds-display-sm mt-2"
+          key={`${lastThrow.thrower}-${lastThrow.throw}-${state.pending_throws.length}`}
+          className="ds-display-sm mt-2 ds-yut-throw-reveal"
           style={{ color: 'var(--color-primary)' }}
         >
           {THROW_LABEL[lastThrow.throw]} ({state.players[lastThrow.thrower]?.name ?? '?'})
@@ -397,8 +430,13 @@ function PhasePanel({
       )}
 
       {state.phase === 'throw' && myTurn && (
-        <Button variant="primary" onClick={onThrow} className="w-full mt-3">
-          윷 던지기
+        <Button
+          variant="primary"
+          onClick={onThrow}
+          disabled={throwing}
+          className="w-full mt-3"
+        >
+          {throwing ? '던지는 중…' : '윷 던지기'}
         </Button>
       )}
 
