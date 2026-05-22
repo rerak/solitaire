@@ -577,8 +577,11 @@ body {
     inset 3px 0 0 var(--color-primary),
     inset 0 0 20px -10px var(--color-primary);
 }
-[data-theme='cupertino-pearl'] .ds-sidebar::before,
-[data-theme='cupertino-pearl'] .ds-sidebar::after {
+[data-theme='space-dawn'] .ds-nav-item--active {
+  text-shadow: none;
+}
+[data-theme='space-dawn'] .ds-sidebar::before,
+[data-theme='space-dawn'] .ds-sidebar::after {
   opacity: 0.22;
 }
 
@@ -1032,8 +1035,8 @@ body {
 }
 
 @keyframes ds-hub-orb-pulse {
-  from { opacity: 0.25; transform: scale(1); }
-  to { opacity: 0.55; transform: scale(1.18); }
+  from { opacity: 0.25; }
+  to { opacity: 0.55; }
 }
 
 /* 별 — 천천히 깜빡임. 색/투명도는 테마가 결정. */
@@ -1051,11 +1054,9 @@ body {
 @keyframes ds-hub-twinkle {
   0%, 100% {
     opacity: var(--hub-star-opacity-min, 0.15);
-    transform: scale(0.85);
   }
   50% {
     opacity: var(--hub-star-opacity-max, 1);
-    transform: scale(1.15);
   }
 }
 
@@ -1123,6 +1124,337 @@ body {
       transparent 2px 4px
     );
   pointer-events: none;
+}
+
+/* =====================================================================
+ * 패럴랙스 — 마우스 위치 기반 미세 시차
+ * `--px` `--py` (-1..1) 는 GameHubBackground 가 JS 로 set.
+ * 요소마다 `data-depth` (0..1) 가 곱셈 계수 — 깊이가 깊을수록 적게 움직임.
+ * ===================================================================== */
+.ds-hub-bg [data-depth] {
+  --d: attr(data-depth);
+  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* 별 / 작은 요소 — 적게 움직임 */
+.ds-hub-bg__star[data-depth] {
+  transform: translate3d(
+    calc(var(--px, 0) * 14px * var(--d, 0.3)),
+    calc(var(--py, 0) * 8px * var(--d, 0.3)),
+    0
+  );
+}
+/* 오브 / 큰 요소 — 더 많이 움직임 (깊이감) */
+.ds-hub-bg__orb[data-depth],
+.ds-hub-bg__sun[data-depth],
+.ds-hub-bg__soft-sun[data-depth] {
+  transform: translate3d(
+    calc(var(--px, 0) * 28px * var(--d, 0.5)),
+    calc(var(--py, 0) * 18px * var(--d, 0.5)),
+    0
+  );
+}
+/* 소행성 — 자기 진행 방향(가로 슬라이드) 위에 미세 시차 추가 */
+.ds-hub-bg__asteroid[data-depth] {
+  --parallax-tx: calc(var(--px, 0) * 12px * var(--d, 0.4));
+  --parallax-ty: calc(var(--py, 0) * 8px * var(--d, 0.4));
+}
+/* 구름 — 좌→우 흐름에 약한 시차 */
+.ds-hub-bg__cloud[data-depth] {
+  --parallax-tx: calc(var(--px, 0) * 20px * var(--d, 0.5));
+  --parallax-ty: calc(var(--py, 0) * 10px * var(--d, 0.5));
+}
+
+/* =====================================================================
+ * 변형별 고유 요소
+ * ===================================================================== */
+
+/* === Sunset — 거대한 태양 + 지평선 글로우 + 별똥별 === */
+
+.ds-hub-bg__sun {
+  position: absolute;
+  top: 18%;
+  right: 8%;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 35%, #fef3c7 0%, transparent 20%),
+    radial-gradient(circle, var(--hub-orb-1) 0%, var(--hub-orb-3) 40%, transparent 70%);
+  filter: blur(2px);
+  box-shadow:
+    0 0 80px var(--hub-orb-1),
+    0 0 160px var(--hub-orb-3);
+  animation: ds-hub-orb-pulse 9s ease-in-out infinite alternate;
+}
+
+.ds-hub-bg__horizon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 35%;
+  background:
+    radial-gradient(
+      ellipse at 50% 100%,
+      color-mix(in srgb, var(--hub-orb-2) 60%, transparent) 0%,
+      transparent 70%
+    );
+  pointer-events: none;
+}
+
+.ds-hub-bg__shooting {
+  position: absolute;
+  left: -10%;
+  width: 120px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, #fff 50%, transparent 100%);
+  border-radius: 999px;
+  box-shadow: 0 0 8px #fff, 0 0 16px rgba(255, 255, 255, 0.5);
+  transform: rotate(15deg);
+  opacity: 0;
+  animation-name: ds-hub-shoot;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes ds-hub-shoot {
+  0%,
+  85% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(15deg);
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(140vw, 30vh, 0) rotate(15deg);
+  }
+}
+
+/* === Aurora — 위에서 흐르는 빛 커튼 === */
+
+.ds-hub-bg__aurora {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  height: 40%;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 60% 100% at 30% 0%,
+      color-mix(in srgb, var(--hub-orb-1) 70%, transparent) 0%,
+      transparent 60%
+    ),
+    radial-gradient(
+      ellipse 50% 100% at 70% 0%,
+      color-mix(in srgb, var(--hub-orb-2) 65%, transparent) 0%,
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse 40% 100% at 50% 0%,
+      color-mix(in srgb, var(--hub-orb-3) 60%, transparent) 0%,
+      transparent 50%
+    );
+  filter: blur(20px);
+  mix-blend-mode: screen;
+  animation: ds-hub-aurora-flow 12s ease-in-out infinite alternate;
+}
+.ds-hub-bg__aurora--1 {
+  top: -10%;
+  opacity: 0.7;
+}
+.ds-hub-bg__aurora--2 {
+  top: 5%;
+  opacity: 0.45;
+  animation-duration: 16s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes ds-hub-aurora-flow {
+  0% {
+    transform: translateX(-3%) skewX(-2deg);
+  }
+  100% {
+    transform: translateX(3%) skewX(2deg);
+  }
+}
+
+/* === Plasma — 추가 행성 위치 + 가로 스캐닝 빔 === */
+
+.ds-hub-bg__orb--tl {
+  top: -100px;
+  left: 30%;
+  width: 280px;
+  height: 280px;
+  background: radial-gradient(circle, var(--hub-orb-2) 0%, transparent 70%);
+  opacity: 0.32;
+  filter: blur(70px);
+  animation: ds-hub-orb-pulse 8s ease-in-out infinite alternate;
+  animation-delay: -2.5s;
+  border-radius: 50%;
+  position: absolute;
+}
+.ds-hub-bg__orb--br {
+  bottom: 20%;
+  right: 25%;
+  width: 200px;
+  height: 200px;
+  background: radial-gradient(circle, var(--hub-orb-1) 0%, transparent 70%);
+  opacity: 0.28;
+  filter: blur(60px);
+  animation: ds-hub-orb-pulse 6.5s ease-in-out infinite alternate;
+  animation-delay: -1s;
+  border-radius: 50%;
+  position: absolute;
+}
+
+.ds-hub-bg__scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--hub-orb-1) 50%,
+    transparent 100%
+  );
+  filter: blur(2px);
+  box-shadow: 0 0 16px var(--hub-orb-1);
+  opacity: 0.5;
+  animation: ds-hub-scan-beam 7s linear infinite;
+  pointer-events: none;
+}
+@keyframes ds-hub-scan-beam {
+  0% { top: -5%; opacity: 0; }
+  10% { opacity: 0.5; }
+  90% { opacity: 0.5; }
+  100% { top: 105%; opacity: 0; }
+}
+
+/* === Nebula — 떠다니는 소행성 === */
+
+.ds-hub-bg__asteroid {
+  position: absolute;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle at 30% 30%,
+      rgba(255, 255, 255, 0.18) 0%,
+      transparent 35%
+    ),
+    radial-gradient(circle at 70% 70%, rgba(0, 0, 0, 0.5) 0%, transparent 50%),
+    #3a3548;
+  box-shadow:
+    inset -8px -8px 16px rgba(0, 0, 0, 0.4),
+    0 0 20px rgba(168, 85, 247, 0.2);
+  opacity: 0.6;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  /* CSS 변수로 자체 드리프트 + 패럴랙스 합성 */
+  --parallax-tx: 0px;
+  --parallax-ty: 0px;
+}
+.ds-hub-bg__asteroid--ltr {
+  left: -10%;
+  animation-name: ds-hub-asteroid-ltr;
+}
+.ds-hub-bg__asteroid--rtl {
+  right: -10%;
+  animation-name: ds-hub-asteroid-rtl;
+}
+@keyframes ds-hub-asteroid-ltr {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(120vw, 5vh, 0) rotate(360deg);
+  }
+}
+@keyframes ds-hub-asteroid-rtl {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(-120vw, -5vh, 0) rotate(-360deg);
+  }
+}
+
+/* === Dawn (라이트) — 부드러운 태양 + 떠다니는 구름 === */
+
+.ds-hub-bg__soft-sun {
+  position: absolute;
+  top: 10%;
+  left: 15%;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(251, 191, 36, 0.4) 0%,
+    rgba(244, 114, 182, 0.2) 50%,
+    transparent 75%
+  );
+  filter: blur(40px);
+  animation: ds-hub-orb-pulse 12s ease-in-out infinite alternate;
+}
+
+.ds-hub-bg__cloud {
+  position: absolute;
+  left: -15%;
+  width: 280px;
+  height: 80px;
+  background:
+    radial-gradient(ellipse 60% 80% at 25% 50%, rgba(255, 255, 255, 0.85), transparent 70%),
+    radial-gradient(ellipse 50% 70% at 55% 40%, rgba(255, 255, 255, 0.9), transparent 70%),
+    radial-gradient(ellipse 50% 70% at 80% 55%, rgba(255, 255, 255, 0.8), transparent 70%);
+  filter: blur(8px);
+  opacity: 0.7;
+  pointer-events: none;
+  animation-name: ds-hub-cloud-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes ds-hub-cloud-drift {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(140vw);
+  }
+}
+
+/* === 정거장 창틀 — 코너 브래킷 (모든 테마 공통, 매우 옅게) === */
+
+.ds-hub-bg__frame {
+  position: absolute;
+  inset: 16px;
+  pointer-events: none;
+  /* 4개 모서리에 직각 브래킷 — 네 개의 그라데이션을 모서리에 깐다 */
+  background:
+    /* 좌상 - 가로 */
+    linear-gradient(90deg, var(--color-primary) 0 60px, transparent 60px) 0 0 / 100% 1px no-repeat,
+    /* 좌상 - 세로 */
+    linear-gradient(180deg, var(--color-primary) 0 60px, transparent 60px) 0 0 / 1px 100% no-repeat,
+    /* 우상 - 가로 */
+    linear-gradient(270deg, var(--color-primary) 0 60px, transparent 60px) 100% 0 / 100% 1px no-repeat,
+    /* 우상 - 세로 */
+    linear-gradient(180deg, var(--color-primary) 0 60px, transparent 60px) 100% 0 / 1px 100% no-repeat,
+    /* 좌하 - 가로 */
+    linear-gradient(90deg, var(--color-primary) 0 60px, transparent 60px) 0 100% / 100% 1px no-repeat,
+    /* 좌하 - 세로 */
+    linear-gradient(0deg, var(--color-primary) 0 60px, transparent 60px) 0 100% / 1px 100% no-repeat,
+    /* 우하 - 가로 */
+    linear-gradient(270deg, var(--color-primary) 0 60px, transparent 60px) 100% 100% / 100% 1px no-repeat,
+    /* 우하 - 세로 */
+    linear-gradient(0deg, var(--color-primary) 0 60px, transparent 60px) 100% 100% / 1px 100% no-repeat;
+  opacity: 0.4;
+  mix-blend-mode: screen;
+}
+
+[data-theme='space-dawn'] .ds-hub-bg__frame {
+  mix-blend-mode: multiply;
+  opacity: 0.25;
 }
 
 /* 게임 허브의 게임 카드 — 네온 글로우로 게임룸 분위기 강조. */
