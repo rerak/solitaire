@@ -24,10 +24,12 @@ import { WinOverlay } from './WinOverlay';
 const CARD_W_MAX = 80;
 const CARD_W_MIN = 40;
 const GAP_RATIO = 0.2;
-const TABLEAU_OFFSET_UP_RATIO = 0.22;
+// 겹친 카드의 노출 영역. rank+suit 코너 표시(폰트+패딩 ~24px) 보다 충분히
+// 커야 뒷장이 무슨 카드인지 한눈에 들어옴.
+const TABLEAU_OFFSET_UP_RATIO = 0.3;
 const TABLEAU_OFFSET_DOWN_RATIO = 0.07;
 // 작은 화면에서도 카드 코너(rank+suit)가 충분히 보이도록 픽셀 단위 최소값.
-const TABLEAU_OFFSET_UP_MIN_PX = 20;
+const TABLEAU_OFFSET_UP_MIN_PX = 26;
 
 function useResponsiveCardWidth() {
   const wrapperRef = useRef<HTMLDivElement>(null);
