@@ -30,8 +30,10 @@ def _generate_room_code() -> str:
     return "".join(secrets.choice(alphabet) for _ in range(4))
 
 
-def new_room(host_name: str) -> GameState:
-    """호스트가 만든 새 방. 두 번째 플레이어를 기다리는 상태."""
+def new_room(host_name: str, max_players: int = 2) -> GameState:
+    """호스트가 만든 새 방. 추가 플레이어를 기다리는 상태."""
+    if max_players < 2 or max_players > 4:
+        max_players = 2
     code = _generate_room_code()
     host = Player(
         idx=0,
@@ -41,23 +43,61 @@ def new_room(host_name: str) -> GameState:
     return GameState(
         room_code=code,
         players=[host],
+        max_players=max_players,
         current_player=0,
         phase="waiting",
     )
 
 
-def add_guest(state: GameState, guest_name: str) -> bool:
-    """게스트 참가. 자리가 차면 게임 시작 (phase=throw)."""
-    if len(state.players) >= 2:
-        return False
+def add_guest(state: GameState, guest_name: str) -> int | None:
+    """
+    게스트 참가. 자리가 차면 게임 시작 (phase=throw).
+    반환: 부여된 player_idx (0..max-1) 또는 None (자리 없음).
+    """
+    if len(state.players) >= state.max_players:
+        return None
+    idx = len(state.players)
     guest = Player(
-        idx=1,
-        name=guest_name or "Player 2",
-        pieces=[Piece(id=i, owner=1, position=board.START) for i in range(4)],
+        idx=idx,
+        name=guest_name or f"Player {idx + 1}",
+        pieces=[Piece(id=i, owner=idx, position=board.START) for i in range(4)],
     )
     state.players.append(guest)
+    # 모든 자리가 차면 게임 시작
+    if len(state.players) == state.max_players:
+        state.phase = "throw"
+    return idx
+
+
+def reset_game(state: GameState) -> None:
+    """
+    같은 방, 같은 플레이어로 새 게임 시작 (재대국).
+    승자/이름은 유지, 말/턴/페이즈만 초기 상태로.
+    rematch_votes 도 비움.
+    """
+    for player in state.players:
+        player.pieces = [Piece(id=i, owner=player.idx, position=board.START) for i in range(4)]
+        player.finished_count = 0
+    state.current_player = 0
     state.phase = "throw"
-    return True
+    state.pending_throws.clear()
+    state.last_throw = None
+    state.winner = None
+    state.rematch_votes.clear()
+    state.stats_recorded = False
+
+
+def vote_rematch(state: GameState, player_idx: PlayerIdx) -> bool:
+    """
+    재대국 동의 투표. 모든 플레이어가 동의하면 reset_game 을 호출하고 True 반환.
+    """
+    if state.phase != "finished":
+        return False
+    state.rematch_votes.add(player_idx)
+    if len(state.rematch_votes) >= len(state.players):
+        reset_game(state)
+        return True
+    return False
 
 
 # ---------- 윷 던지기 ----------
@@ -205,7 +245,7 @@ def move_piece(
         return False, "추가 이동을 진행하세요."
 
     # throw 다 썼으면 다음 플레이어
-    state.current_player = (state.current_player + 1) % len(state.players)  # type: ignore[assignment]
+    state.current_player = (state.current_player + 1) % len(state.players)
     state.phase = "throw"
     state.last_throw = None
     return False, "다음 플레이어 차례."
@@ -219,6 +259,6 @@ def end_turn_skip(state: GameState) -> None:
     if state.phase != "move":
         return
     state.pending_throws.clear()
-    state.current_player = (state.current_player + 1) % len(state.players)  # type: ignore[assignment]
+    state.current_player = (state.current_player + 1) % len(state.players)
     state.phase = "throw"
     state.last_throw = None

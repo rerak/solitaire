@@ -33,6 +33,7 @@ class Game(Base):
     게임 종류(`game_type`)별로 사용하는 컬럼이 다르다:
     - solitaire: difficulty, won, moves, is_daily, daily_date
     - tetris:    score, lines, tetris_level
+    - yutnori:   yutnori_finished_pieces, yutnori_player_count
 
     공통: duration_seconds, completed_at.
     """
@@ -59,6 +60,12 @@ class Game(Base):
     score: Mapped[int | None] = mapped_column(Integer, nullable=True)
     lines: Mapped[int | None] = mapped_column(Integer, nullable=True)
     tetris_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    # --- 윷놀이 ---
+    # 게임 종료 시점의 본인 완주 말 개수 (0..4). 4 면 won=True.
+    yutnori_finished_pieces: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 그 게임의 총 플레이어 수 (2/3/4)
+    yutnori_player_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # --- 공통 ---
     duration_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

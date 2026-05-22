@@ -103,6 +103,34 @@ def _daily_consecutive_days(daily_dates: list[date]) -> int:
 
 
 @dataclass(frozen=True)
+class YutnoriStats:
+    total_games: int
+    total_wins: int
+    win_rate: float
+    best_player_count: int | None  # 가장 많이 함께 한 인원수
+
+
+def compute_yutnori_stats(db: Session, user_id: int) -> YutnoriStats:
+    games = list(
+        db.scalars(
+            select(Game)
+            .where(Game.user_id == user_id, Game.game_type == "yutnori")
+        )
+    )
+    total = len(games)
+    if total == 0:
+        return YutnoriStats(total_games=0, total_wins=0, win_rate=0.0, best_player_count=None)
+    wins = sum(1 for g in games if g.won)
+    counts = [g.yutnori_player_count for g in games if g.yutnori_player_count]
+    return YutnoriStats(
+        total_games=total,
+        total_wins=wins,
+        win_rate=wins / total,
+        best_player_count=max(counts) if counts else None,
+    )
+
+
+@dataclass(frozen=True)
 class TetrisStats:
     total_games: int
     best_score: int | None

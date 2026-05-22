@@ -88,6 +88,8 @@ class GamePublic(BaseModel):
     score: int | None
     lines: int | None
     tetris_level: int | None
+    yutnori_finished_pieces: int | None = None
+    yutnori_player_count: int | None = None
     completed_at: datetime
 
 
@@ -128,9 +130,17 @@ class TetrisStatsPublic(BaseModel):
     longest_duration_seconds: int | None
 
 
+class YutnoriStatsPublic(BaseModel):
+    total_games: int
+    total_wins: int
+    win_rate: float
+    best_player_count: int | None
+
+
 class CombinedStatsPublic(BaseModel):
     solitaire: SolitaireStatsPublic
     tetris: TetrisStatsPublic
+    yutnori: YutnoriStatsPublic
 
 
 # ----- 도전과제 -----

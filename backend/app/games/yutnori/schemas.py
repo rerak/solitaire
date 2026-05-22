@@ -29,10 +29,12 @@ def player_to_dict(p) -> dict[str, Any]:
 def state_to_dict(s: GameState) -> dict[str, Any]:
     return {
         "room_code": s.room_code,
+        "max_players": s.max_players,
         "players": [player_to_dict(pl) for pl in s.players],
         "current_player": s.current_player,
         "phase": s.phase,
         "pending_throws": [t.value for t in s.pending_throws],
         "last_throw": s.last_throw.value if s.last_throw else None,
         "winner": s.winner,
+        "rematch_votes": sorted(list(s.rematch_votes)),
     }

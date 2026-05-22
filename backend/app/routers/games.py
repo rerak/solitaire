@@ -26,6 +26,7 @@ from ..schemas import (
     GamePublic,
     SolitaireStatsPublic,
     TetrisStatsPublic,
+    YutnoriStatsPublic,
 )
 from ..services import achievements as achievement_svc
 from ..services import stats as stats_svc
@@ -72,12 +73,23 @@ def _tetris_to_public(t: stats_svc.TetrisStats) -> TetrisStatsPublic:
     )
 
 
+def _yutnori_to_public(y: stats_svc.YutnoriStats) -> YutnoriStatsPublic:
+    return YutnoriStatsPublic(
+        total_games=y.total_games,
+        total_wins=y.total_wins,
+        win_rate=y.win_rate,
+        best_player_count=y.best_player_count,
+    )
+
+
 def _combined(db, user_id: int) -> CombinedStatsPublic:
     sol = stats_svc.compute_user_stats(db, user_id)
     tet = stats_svc.compute_tetris_stats(db, user_id)
+    yut = stats_svc.compute_yutnori_stats(db, user_id)
     return CombinedStatsPublic(
         solitaire=_solitaire_to_public(sol),
         tetris=_tetris_to_public(tet),
+        yutnori=_yutnori_to_public(yut),
     )
 
 
