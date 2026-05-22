@@ -91,14 +91,33 @@ export function getCardDesign(id: string): CardDesign {
 
 export const CUSTOM_DESIGN_ID = 'custom';
 
-export type CustomBackPattern = 'stripes' | 'diagonal' | 'dots' | 'grid' | 'check';
+export type CustomBackPattern =
+  | 'stripes'
+  | 'h-stripes'
+  | 'diagonal'
+  | 'crosshatch'
+  | 'dots'
+  | 'dots-large'
+  | 'grid'
+  | 'check'
+  | 'chevron'
+  | 'triangles'
+  | 'plus'
+  | 'solid';
 
 export const CUSTOM_PATTERNS: { id: CustomBackPattern; name: string }[] = [
-  { id: 'stripes', name: '세로 줄무늬' },
+  { id: 'stripes', name: '세로 줄' },
+  { id: 'h-stripes', name: '가로 줄' },
   { id: 'diagonal', name: '대각선' },
+  { id: 'crosshatch', name: '교차 빗금' },
   { id: 'dots', name: '도트' },
+  { id: 'dots-large', name: '큰 도트' },
   { id: 'grid', name: '그리드' },
   { id: 'check', name: '체크' },
+  { id: 'chevron', name: '셰브론' },
+  { id: 'triangles', name: '삼각' },
+  { id: 'plus', name: '플러스' },
+  { id: 'solid', name: '단색' },
 ];
 
 export type CustomCardBack = {
@@ -120,25 +139,59 @@ export const DEFAULT_CUSTOM_BACK: CustomCardBack = {
 
 /**
  * 두 색 + 패턴으로부터 CSS background 문자열 생성.
- * 두 번째 색은 알파 33~55 로 깔아 너무 진하지 않게.
+ * 두 번째 색은 알파를 깔아 너무 진하지 않게 (`#RRGGBB` + 2자리 alpha).
  */
 export function buildCustomBack({ color1, color2, pattern }: CustomCardBack): string {
   const a = (hex: string, alpha: string) => `${hex}${alpha}`;
+  const soft = a(color2, '33');
+  const med = a(color2, '55');
+  const strong = a(color2, '80');
+
   switch (pattern) {
     case 'stripes':
-      return `repeating-linear-gradient(90deg, ${a(color2, '33')} 0 2px, transparent 2px 14px), ${color1}`;
+      return `repeating-linear-gradient(90deg, ${soft} 0 2px, transparent 2px 14px), ${color1}`;
+    case 'h-stripes':
+      return `repeating-linear-gradient(0deg, ${soft} 0 2px, transparent 2px 14px), ${color1}`;
     case 'diagonal':
-      return `repeating-linear-gradient(45deg, ${a(color2, '33')} 0 1px, transparent 1px 12px), ${color1}`;
+      return `repeating-linear-gradient(45deg, ${soft} 0 1px, transparent 1px 12px), ${color1}`;
+    case 'crosshatch':
+      // 좌상→우하 + 우상→좌하 두 빗금이 교차해 격자 같은 느낌이지만 회전된 모양.
+      return `repeating-linear-gradient(45deg, ${soft} 0 1px, transparent 1px 8px),
+              repeating-linear-gradient(-45deg, ${soft} 0 1px, transparent 1px 8px),
+              ${color1}`;
     case 'dots':
-      return `radial-gradient(${a(color2, '55')} 1.5px, transparent 2px) 0 0 / 10px 10px, ${color1}`;
+      return `radial-gradient(${med} 1.5px, transparent 2px) 0 0 / 10px 10px, ${color1}`;
+    case 'dots-large':
+      // 더 큰 도트를 더 넓게 — 강조감.
+      return `radial-gradient(${med} 3px, transparent 4px) 0 0 / 18px 18px, ${color1}`;
     case 'grid':
-      return `linear-gradient(${a(color2, '33')} 1px, transparent 1px) 0 0 / 14px 14px,
-              linear-gradient(90deg, ${a(color2, '33')} 1px, transparent 1px) 0 0 / 14px 14px,
+      return `linear-gradient(${soft} 1px, transparent 1px) 0 0 / 14px 14px,
+              linear-gradient(90deg, ${soft} 1px, transparent 1px) 0 0 / 14px 14px,
               ${color1}`;
     case 'check':
       return `linear-gradient(45deg, ${a(color2, '40')} 25%, transparent 25%, transparent 75%, ${a(color2, '40')} 75%) 0 0 / 16px 16px,
               linear-gradient(45deg, ${a(color2, '40')} 25%, transparent 25%, transparent 75%, ${a(color2, '40')} 75%) 8px 8px / 16px 16px,
               ${color1}`;
+    case 'chevron':
+      // V 자 반복. 두 개의 대각선 그라데이션을 같은 타일에 겹쳐 V 모양 형성.
+      return `linear-gradient(135deg, ${soft} 25%, transparent 25%) 0 0 / 14px 14px,
+              linear-gradient(225deg, ${soft} 25%, transparent 25%) 0 0 / 14px 14px,
+              linear-gradient(135deg, ${soft} 25%, transparent 25%) 7px 7px / 14px 14px,
+              linear-gradient(225deg, ${soft} 25%, transparent 25%) 7px 7px / 14px 14px,
+              ${color1}`;
+    case 'triangles':
+      // 작은 삼각형 타일 — 두 개의 60도 그라데이션이 만나 삼각 모양.
+      return `linear-gradient(60deg, ${soft} 25%, transparent 25.5%, transparent 75%, ${soft} 75.5%) 0 0 / 12px 21px,
+              linear-gradient(-60deg, ${soft} 25%, transparent 25.5%, transparent 75%, ${soft} 75.5%) 6px 10.5px / 12px 21px,
+              ${color1}`;
+    case 'plus':
+      // 작은 + 기호. 한 칸 안에 가로 막대 + 세로 막대 두 줄을 겹친다.
+      return `linear-gradient(${strong} 1px, transparent 1px) 4px 0 / 12px 12px,
+              linear-gradient(90deg, ${strong} 1px, transparent 1px) 0 4px / 12px 12px,
+              ${color1}`;
+    case 'solid':
+      // 패턴 없이 단색. color2 는 무시.
+      return color1;
   }
 }
 
