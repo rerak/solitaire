@@ -103,6 +103,29 @@ class Game(Base):
     )
 
 
+class UserCharacter(Base):
+    """플레이어 아바타 — 3D 허브에서 걸어다니는 보셀 캐릭터의 외형 설정.
+
+    한 유저당 한 캐릭터(1:1). 행이 없으면 기본값 사용.
+    Phase 1 에서는 기본값 그대로 쓰고, Phase 3 에서 커스터마이즈 UI 추가 시
+    실제 값을 채워 넣는다.
+    """
+
+    __tablename__ = "user_characters"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    # 피부/머리/옷/바지 색 (CSS hex 문자열)
+    skin_color: Mapped[str] = mapped_column(String(16), nullable=False, default="#fcd5b5", server_default="#fcd5b5")
+    hair_color: Mapped[str] = mapped_column(String(16), nullable=False, default="#3a2a1a", server_default="#3a2a1a")
+    top_color: Mapped[str] = mapped_column(String(16), nullable=False, default="#3b82f6", server_default="#3b82f6")
+    bottom_color: Mapped[str] = mapped_column(String(16), nullable=False, default="#1f2937", server_default="#1f2937")
+    # 머리 모양: 'short' | 'long' | 'cap'
+    hair_style: Mapped[str] = mapped_column(String(16), nullable=False, default="short", server_default="short")
+    # 액세서리: 'none' | 'wizard' | 'crown' (레벨로도 잠금 해제 가능 — 클라가 판단)
+    accessory: Mapped[str] = mapped_column(String(16), nullable=False, default="none", server_default="none")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
 class AchievementUnlock(Base):
     """잠금 해제된 도전과제 기록.
 

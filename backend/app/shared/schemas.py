@@ -234,3 +234,29 @@ class DailyChallengePublic(BaseModel):
     won: bool
     duration_seconds: int | None
     moves: int | None
+
+
+# ----- 캐릭터 (3D 허브 아바타) -----
+
+class CharacterPublic(BaseModel):
+    """3D 허브 캐릭터의 외형 설정."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    skin_color: str
+    hair_color: str
+    top_color: str
+    bottom_color: str
+    hair_style: str
+    accessory: str
+
+
+class CharacterUpdate(BaseModel):
+    """캐릭터 외형 일부/전체 수정."""
+
+    skin_color: str | None = Field(default=None, max_length=16)
+    hair_color: str | None = Field(default=None, max_length=16)
+    top_color: str | None = Field(default=None, max_length=16)
+    bottom_color: str | None = Field(default=None, max_length=16)
+    hair_style: str | None = Field(default=None, max_length=16)
+    accessory: str | None = Field(default=None, max_length=16)

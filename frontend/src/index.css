@@ -2541,3 +2541,65 @@ body {
     animation-duration: 200ms !important;
   }
 }
+
+/* =====================================================================
+ * 3D 메인 허브 (Hub3D) — 보셀 캐릭터가 우주정거장 바닥을 걸어다니는 공간.
+ *
+ * Canvas 는 고정 비율 컨테이너에 채워 넣음. 마우스 드래그로 카메라 회전.
+ * ===================================================================== */
+
+.ds-hub3d {
+  position: relative;
+  width: 100%;
+  height: clamp(360px, 52vh, 520px);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 16px;
+  background: linear-gradient(180deg, #0a0214 0%, #04020a 100%);
+  border: 1px solid rgba(168, 85, 247, 0.32);
+  box-shadow:
+    0 0 0 1px rgba(34, 211, 238, 0.08) inset,
+    0 12px 40px rgba(0, 0, 0, 0.5),
+    0 0 32px rgba(168, 85, 247, 0.14);
+}
+
+.ds-hub3d canvas {
+  cursor: grab;
+  display: block;
+}
+.ds-hub3d canvas:active {
+  cursor: grabbing;
+}
+
+.ds-hub3d__hint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  background: rgba(10, 5, 20, 0.7);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  border-radius: 999px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: rgba(229, 231, 235, 0.85);
+  pointer-events: none;
+}
+.ds-hub3d__hint kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 2px 5px;
+  background: rgba(168, 85, 247, 0.22);
+  border: 1px solid rgba(168, 85, 247, 0.5);
+  border-radius: 4px;
+  font-family: var(--font-text, monospace);
+  font-size: 10px;
+  color: #fbeeff;
+  text-align: center;
+}

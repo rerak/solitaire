@@ -1,5 +1,6 @@
 import { Eyebrow } from './Badge';
 import { PageHeader } from './PageHeader';
+import { Hub3D } from '../hub3d/Hub3D';
 
 type GameCardSpec = {
   id: 'solitaire' | 'tetris' | 'yutnori' | 'breakout' | 'freecell';
@@ -72,7 +73,8 @@ export function GameHub({
     <div className="ds-page ds-page--hub">
       <div className="ds-page__inner">
         <PageHeader eyebrow="게임 허브" title="플레이할 게임을 골라주세요" />
-        <div className="grid gap-6 sm:grid-cols-2">
+        <Hub3D />
+        <div className="grid gap-6 sm:grid-cols-2" style={{ marginTop: 32 }}>
           {games.map((g) => (
             <button
               key={g.id}
