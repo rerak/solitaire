@@ -10,7 +10,12 @@ import { AuthProvider, useAuth } from './shared/auth/AuthContext';
 import { DEFAULT_THEME_ID } from './shared/themes';
 import { GameBoard, type GameStartOpts } from './games/solitaire/components/GameBoard';
 import { SolitaireLobby } from './games/solitaire/components/SolitaireLobby';
-import { DEFAULT_CARD_DESIGN_ID, getCardDesign } from './games/solitaire/cardDesigns';
+import {
+  DEFAULT_CARD_DESIGN_ID,
+  DEFAULT_CUSTOM_BACK,
+  resolveCardDesign,
+  type CustomCardBack,
+} from './games/solitaire/cardDesigns';
 import { TetrisGame } from './games/tetris/TetrisGame';
 import { YutnoriGame } from './games/yutnori/YutnoriGame';
 import { YutnoriLobby } from './games/yutnori/YutnoriLobby';
@@ -34,6 +39,18 @@ type GameView =
 
 const LS_THEME = 'solitaire-theme';
 const LS_DESIGN = 'solitaire-card-design';
+const LS_CUSTOM_BACK = 'solitaire-card-design-custom';
+
+function loadCustomBack(): CustomCardBack {
+  try {
+    const raw = localStorage.getItem(LS_CUSTOM_BACK);
+    if (!raw) return DEFAULT_CUSTOM_BACK;
+    const parsed = JSON.parse(raw);
+    return { ...DEFAULT_CUSTOM_BACK, ...parsed };
+  } catch {
+    return DEFAULT_CUSTOM_BACK;
+  }
+}
 
 function AppContent() {
   const { user, loading } = useAuth();
@@ -45,6 +62,7 @@ function AppContent() {
   const [cardDesignId, setCardDesignId] = useState<string>(
     () => localStorage.getItem(LS_DESIGN) ?? DEFAULT_CARD_DESIGN_ID,
   );
+  const [customBack, setCustomBack] = useState<CustomCardBack>(loadCustomBack);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeId);
@@ -54,6 +72,10 @@ function AppContent() {
   useEffect(() => {
     localStorage.setItem(LS_DESIGN, cardDesignId);
   }, [cardDesignId]);
+
+  useEffect(() => {
+    localStorage.setItem(LS_CUSTOM_BACK, JSON.stringify(customBack));
+  }, [customBack]);
 
   // 로그인 후 진행 중이던 윷놀이 방이 있으면 자동 재입장.
   // 방이 이미 사라졌으면 (서버 재시작 / 완주) localStorage 도 정리.
@@ -112,6 +134,8 @@ function AppContent() {
           onThemeChange={setThemeId}
           cardDesignId={cardDesignId}
           onCardDesignChange={setCardDesignId}
+          customBack={customBack}
+          onCustomBackChange={setCustomBack}
         />
       );
     }
@@ -139,7 +163,7 @@ function AppContent() {
     if (game.kind === 'solitaire-play') {
       return (
         <GameBoard
-          design={getCardDesign(cardDesignId)}
+          design={resolveCardDesign(cardDesignId, customBack)}
           startOpts={game.opts}
           onEndGame={() => setGame(null)}
         />

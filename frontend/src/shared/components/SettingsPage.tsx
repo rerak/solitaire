@@ -1,5 +1,14 @@
 import { THEMES, type Theme } from '../themes';
-import { CARD_DESIGNS, type CardDesign, type FaceVariant } from '../../games/solitaire/cardDesigns';
+import {
+  CARD_DESIGNS,
+  CUSTOM_DESIGN_ID,
+  CUSTOM_PATTERNS,
+  buildCustomDesign,
+  type CardDesign,
+  type CustomBackPattern,
+  type CustomCardBack,
+  type FaceVariant,
+} from '../../games/solitaire/cardDesigns';
 import { ChoiceCard } from './ChoiceCard';
 import { PageHeader } from './PageHeader';
 
@@ -14,9 +23,21 @@ type Props = {
   onThemeChange: (id: string) => void;
   cardDesignId: string;
   onCardDesignChange: (id: string) => void;
+  customBack: CustomCardBack;
+  onCustomBackChange: (next: CustomCardBack) => void;
 };
 
-export function SettingsPage({ themeId, onThemeChange, cardDesignId, onCardDesignChange }: Props) {
+export function SettingsPage({
+  themeId,
+  onThemeChange,
+  cardDesignId,
+  onCardDesignChange,
+  customBack,
+  onCustomBackChange,
+}: Props) {
+  const customDesign = buildCustomDesign(customBack);
+  const customSelected = cardDesignId === CUSTOM_DESIGN_ID;
+
   return (
     <div className="ds-page">
       <div className="ds-page__inner">
@@ -61,7 +82,21 @@ export function SettingsPage({ themeId, onThemeChange, cardDesignId, onCardDesig
                 accent={design.accent}
               />
             ))}
+            <ChoiceCard
+              key={CUSTOM_DESIGN_ID}
+              selected={customSelected}
+              onSelect={() => onCardDesignChange(CUSTOM_DESIGN_ID)}
+              preview={<CardDesignPreview design={customDesign} />}
+              eyebrow={`앞면 — ${FACE_LABEL[customDesign.face]}`}
+              title="내 디자인"
+              tagline="색과 패턴을 직접 골라 뒷면을 만듭니다"
+              accent={customDesign.accent}
+            />
           </div>
+
+          {customSelected && (
+            <CustomBackEditor value={customBack} onChange={onCustomBackChange} />
+          )}
         </Section>
       </div>
     </div>
@@ -125,5 +160,133 @@ function CardDesignPreview({ design }: { design: CardDesign }) {
         />
       ))}
     </div>
+  );
+}
+
+function CustomBackEditor({
+  value,
+  onChange,
+}: {
+  value: CustomCardBack;
+  onChange: (next: CustomCardBack) => void;
+}) {
+  function update<K extends keyof CustomCardBack>(key: K, v: CustomCardBack[K]) {
+    onChange({ ...value, [key]: v });
+  }
+  return (
+    <div
+      className="mt-6 p-5"
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: '1px solid var(--color-hairline)',
+      }}
+    >
+      <div className="ds-eyebrow mb-3">내 디자인 편집</div>
+
+      <div className="grid gap-6 sm:grid-cols-[1fr_auto] items-start">
+        <div className="flex flex-col gap-4">
+          <ColorRow
+            label="배경색"
+            value={value.color1}
+            onChange={(c) => update('color1', c)}
+          />
+          <ColorRow
+            label="패턴색"
+            value={value.color2}
+            onChange={(c) => update('color2', c)}
+          />
+
+          <div>
+            <div className="ds-eyebrow mb-2">패턴</div>
+            <div className="flex flex-wrap gap-2">
+              {CUSTOM_PATTERNS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => update('pattern', p.id as CustomBackPattern)}
+                  className="ds-btn ds-btn--secondary"
+                  style={{
+                    height: 32,
+                    padding: '6px 12px',
+                    borderColor:
+                      value.pattern === p.id ? 'var(--color-primary)' : undefined,
+                    borderWidth: value.pattern === p.id ? 2 : 1,
+                  }}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="ds-eyebrow mb-2">앞면 변형</div>
+            <div className="flex flex-wrap gap-2">
+              {(['classic', 'racing', 'minimal'] as FaceVariant[]).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => update('face', f)}
+                  className="ds-btn ds-btn--secondary"
+                  style={{
+                    height: 32,
+                    padding: '6px 12px',
+                    borderColor: value.face === f ? 'var(--color-primary)' : undefined,
+                    borderWidth: value.face === f ? 2 : 1,
+                  }}
+                >
+                  {FACE_LABEL[f]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="self-start">
+          <div className="ds-eyebrow mb-2">미리보기</div>
+          <CardDesignPreview design={buildCustomDesign(value)} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ColorRow({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="flex items-center gap-3">
+      <span className="ds-eyebrow" style={{ minWidth: 64 }}>
+        {label}
+      </span>
+      <input
+        type="color"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        style={{
+          width: 44,
+          height: 32,
+          border: '1px solid var(--color-hairline)',
+          background: 'transparent',
+          padding: 2,
+          cursor: 'pointer',
+        }}
+      />
+      <code
+        style={{
+          fontFamily: 'var(--font-mono, monospace)',
+          fontSize: 13,
+          color: 'var(--color-body-muted)',
+        }}
+      >
+        {value.toUpperCase()}
+      </code>
+    </label>
   );
 }

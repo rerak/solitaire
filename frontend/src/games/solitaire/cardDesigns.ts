@@ -83,3 +83,80 @@ export const DEFAULT_CARD_DESIGN_ID = 'rosso-classic';
 export function getCardDesign(id: string): CardDesign {
   return CARD_DESIGNS.find((d) => d.id === id) ?? CARD_DESIGNS[0];
 }
+
+
+// ===================================================================
+// 사용자 커스텀 카드 뒷면
+// ===================================================================
+
+export const CUSTOM_DESIGN_ID = 'custom';
+
+export type CustomBackPattern = 'stripes' | 'diagonal' | 'dots' | 'grid' | 'check';
+
+export const CUSTOM_PATTERNS: { id: CustomBackPattern; name: string }[] = [
+  { id: 'stripes', name: '세로 줄무늬' },
+  { id: 'diagonal', name: '대각선' },
+  { id: 'dots', name: '도트' },
+  { id: 'grid', name: '그리드' },
+  { id: 'check', name: '체크' },
+];
+
+export type CustomCardBack = {
+  /** 기본 배경색 */
+  color1: string;
+  /** 패턴(무늬) 색 */
+  color2: string;
+  pattern: CustomBackPattern;
+  /** 앞면 변형 — 기존 6개 디자인과 동일한 옵션 중 하나 */
+  face: FaceVariant;
+};
+
+export const DEFAULT_CUSTOM_BACK: CustomCardBack = {
+  color1: '#1f1f21',
+  color2: '#da291c',
+  pattern: 'diagonal',
+  face: 'classic',
+};
+
+/**
+ * 두 색 + 패턴으로부터 CSS background 문자열 생성.
+ * 두 번째 색은 알파 33~55 로 깔아 너무 진하지 않게.
+ */
+export function buildCustomBack({ color1, color2, pattern }: CustomCardBack): string {
+  const a = (hex: string, alpha: string) => `${hex}${alpha}`;
+  switch (pattern) {
+    case 'stripes':
+      return `repeating-linear-gradient(90deg, ${a(color2, '33')} 0 2px, transparent 2px 14px), ${color1}`;
+    case 'diagonal':
+      return `repeating-linear-gradient(45deg, ${a(color2, '33')} 0 1px, transparent 1px 12px), ${color1}`;
+    case 'dots':
+      return `radial-gradient(${a(color2, '55')} 1.5px, transparent 2px) 0 0 / 10px 10px, ${color1}`;
+    case 'grid':
+      return `linear-gradient(${a(color2, '33')} 1px, transparent 1px) 0 0 / 14px 14px,
+              linear-gradient(90deg, ${a(color2, '33')} 1px, transparent 1px) 0 0 / 14px 14px,
+              ${color1}`;
+    case 'check':
+      return `linear-gradient(45deg, ${a(color2, '40')} 25%, transparent 25%, transparent 75%, ${a(color2, '40')} 75%) 0 0 / 16px 16px,
+              linear-gradient(45deg, ${a(color2, '40')} 25%, transparent 25%, transparent 75%, ${a(color2, '40')} 75%) 8px 8px / 16px 16px,
+              ${color1}`;
+  }
+}
+
+export function buildCustomDesign(params: CustomCardBack): CardDesign {
+  return {
+    id: CUSTOM_DESIGN_ID,
+    name: '내 디자인',
+    tagline: '색과 패턴을 직접 골라 만든 뒷면',
+    back: buildCustomBack(params),
+    face: params.face,
+    accent: params.color2,
+  };
+}
+
+/**
+ * id 가 'custom' 이면 사용자 파라미터로 동적 생성, 아니면 카탈로그 조회.
+ */
+export function resolveCardDesign(id: string, custom: CustomCardBack): CardDesign {
+  if (id === CUSTOM_DESIGN_ID) return buildCustomDesign(custom);
+  return getCardDesign(id);
+}
