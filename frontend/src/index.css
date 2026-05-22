@@ -716,8 +716,11 @@ body {
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  overflow: hidden;
+  animation: ds-win-fade-in 360ms ease-out;
 }
 .ds-win-overlay__panel {
+  position: relative;
   background: rgba(218, 41, 28, 0.94);
   padding: 32px 48px;
   border-radius: 0;
@@ -725,12 +728,86 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+  animation: ds-win-panel-in 520ms cubic-bezier(0.18, 0.89, 0.32, 1.28) both;
 }
 .ds-win-overlay__panel .ds-eyebrow,
 .ds-win-overlay__panel .ds-display-md {
   color: #fff;
 }
 .ds-win-overlay__panel .ds-eyebrow { opacity: 0.85; }
+
+/* "승리" 텍스트에 미세한 펄스 — 잠깐 한 번만 강조 */
+.ds-win-overlay__panel .ds-display-md {
+  animation: ds-win-headline 1400ms ease-out 200ms 1;
+}
+
+@keyframes ds-win-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes ds-win-panel-in {
+  0%   { transform: scale(0.6) translateY(20px); opacity: 0; }
+  60%  { transform: scale(1.04) translateY(0);   opacity: 1; }
+  100% { transform: scale(1) translateY(0);      opacity: 1; }
+}
+
+@keyframes ds-win-headline {
+  0%   { transform: scale(0.9); }
+  35%  { transform: scale(1.08); text-shadow: 0 0 18px rgba(255, 255, 255, 0.7); }
+  100% { transform: scale(1);    text-shadow: none; }
+}
+
+/* 승리 직후 파운데이션 4칸이 순차적으로 빛남 */
+.ds-foundation--win {
+  animation: ds-foundation-glow 1200ms ease-out 1;
+}
+@keyframes ds-foundation-glow {
+  0% {
+    filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+    transform: scale(1);
+  }
+  50% {
+    filter: drop-shadow(0 0 18px rgba(255, 220, 120, 0.85));
+    transform: scale(1.06);
+  }
+  100% {
+    filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+    transform: scale(1);
+  }
+}
+
+/* 컨페티 — 화면 위에서 떨어지면서 좌우로 살짝 흔들림 */
+.ds-win-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ds-win-confetti__piece {
+  position: absolute;
+  top: -12px;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0;
+  animation-name: ds-win-confetti-fall;
+  animation-timing-function: cubic-bezier(0.3, 0.1, 0.7, 1);
+  animation-iteration-count: infinite;
+}
+@keyframes ds-win-confetti-fall {
+  0% {
+    transform: translate3d(0, -20px, 0) rotate(0);
+    opacity: 0;
+  }
+  10% { opacity: 1; }
+  100% {
+    transform: translate3d(var(--drift, 0px), 110%, 0) rotate(540deg);
+    opacity: 0.85;
+  }
+}
 
 /* =====================================================================
  * Theme preview swatch (used inside ChoiceCard)

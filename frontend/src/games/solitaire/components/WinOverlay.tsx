@@ -15,6 +15,10 @@ function formatDuration(seconds: number): string {
   return `${m}분 ${String(s).padStart(2, '0')}초`;
 }
 
+// 색상 팔레트는 themes 의 primary 와 잘 어울리도록 — 흰색/노랑/파랑/녹색 위주.
+const CONFETTI_COLORS = ['#ffffff', '#facc15', '#2997ff', '#22c55e', '#f97316'];
+const CONFETTI_COUNT = 36;
+
 export function WinOverlay({
   onPlayAgain,
   durationSeconds,
@@ -24,6 +28,29 @@ export function WinOverlay({
 }: Props) {
   return (
     <div className="ds-win-overlay">
+      <div className="ds-win-confetti" aria-hidden="true">
+        {Array.from({ length: CONFETTI_COUNT }).map((_, i) => {
+          const left = (i / CONFETTI_COUNT) * 100;
+          // 결정론적 의사난수 — 매 렌더마다 같은 패턴이 나오도록 i 만 사용
+          const delay = ((i * 137) % 100) / 100;
+          const dur = 1.6 + ((i * 53) % 100) / 100;
+          const drift = (((i * 71) % 100) - 50) / 1.2;
+          const color = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+          return (
+            <span
+              key={i}
+              className="ds-win-confetti__piece"
+              style={{
+                left: `${left}%`,
+                background: color,
+                animationDelay: `${delay}s`,
+                animationDuration: `${dur}s`,
+                ['--drift' as string]: `${drift}px`,
+              }}
+            />
+          );
+        })}
+      </div>
       <div className="ds-win-overlay__panel">
         <Eyebrow>레이스 우승</Eyebrow>
         <div className="ds-display-md" style={{ marginTop: 8 }}>

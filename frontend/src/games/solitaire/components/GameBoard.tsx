@@ -31,6 +31,9 @@ const TABLEAU_OFFSET_UP_RATIO = 0.3;
 const TABLEAU_OFFSET_DOWN_RATIO = 0.07;
 // 작은 화면에서도 카드 코너(rank+suit)가 충분히 보이도록 픽셀 단위 최소값.
 const TABLEAU_OFFSET_UP_MIN_PX = 26;
+// 태블로 컬럼이 카드 적재 깊이와 무관하게 항상 이만큼 차지 — 보드가 게임
+// 진행 중 위아래로 출렁이지 않도록 고정.
+const TABLEAU_RESERVED_FACEUP_CARDS = 12;
 
 function useResponsiveCardWidth() {
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -116,6 +119,9 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   const downOffset = Math.round(cardH * TABLEAU_OFFSET_DOWN_RATIO);
   const boardWidth = 7 * cardW + 6 * colGap;
   const wrapperMax = 7 * CARD_W_MAX + 6 * Math.round(CARD_W_MAX * GAP_RATIO);
+  // 모든 태블로 컬럼이 동일한 고정 높이를 유지 — 카드 적재/제거에 따라
+  // 보드 전체가 위아래로 늘었다 줄지 않도록.
+  const tableauHeight = cardH + TABLEAU_RESERVED_FACEUP_CARDS * upOffset;
 
   // 카드/슬롯이 하이라이트 대상인지 빠르게 조회하기 위한 셋
   const highlightedCardId =
@@ -151,18 +157,26 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
     if (hintTimeoutRef.current !== null) window.clearTimeout(hintTimeoutRef.current);
   }, []);
 
-  // 키보드 단축키: H 로 힌트.
+  const handleUndoRef = useRef<() => void>(() => {});
+
+  // 키보드 단축키:
+  //   H — 힌트
+  //   R — 되돌리기
   // input/textarea/contentEditable 포커스 중일 땐 무시 — 일반 타이핑을 방해하지 않도록.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key !== 'h' && e.key !== 'H') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       const tag = t?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || t?.isContentEditable) return;
       if (won || autoPlaying) return;
-      e.preventDefault();
-      handleHint();
+      if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        handleHint();
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        handleUndoRef.current();
+      }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -286,6 +300,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
     setHistory((h) => h.slice(0, -1));
     setState(prev);
   }
+  handleUndoRef.current = handleUndo;
 
   function isHighlightedTarget(target: PileId): boolean {
     if (!highlightedTarget) return false;
@@ -329,8 +344,9 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                 variant="secondary"
                 onClick={handleUndo}
                 disabled={!history.length || won || autoPlaying}
+                title="단축키: R"
               >
-                되돌리기
+                되돌리기 (R)
               </Button>
               <Button variant="secondary" onClick={handleNewGame}>
                 다시 시작
@@ -453,8 +469,12 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
               const pile = state.foundations[i];
               const top = pile[pile.length - 1];
               return (
-                <PileSlot
+                <div
                   key={i}
+                  className={won ? 'ds-foundation--win' : undefined}
+                  style={{ animationDelay: won ? `${i * 80}ms` : undefined }}
+                >
+                <PileSlot
                   width={cardW}
                   height={cardH}
                   highlighted={isHighlightedTarget(target)}
@@ -475,6 +495,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                     <div className="ds-pile-slot__label">A</div>
                   )}
                 </PileSlot>
+                </div>
               );
             })}
           </div>
@@ -486,53 +507,52 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                 kind: 'tableau',
                 index: i as 0 | 1 | 2 | 3 | 4 | 5 | 6,
               };
-              const height = Math.max(
-                cardH,
-                col.reduce((acc, _c, idx) => {
-                  if (idx === 0) return cardH;
-                  const prev = col[idx - 1];
-                  return acc + (prev.faceUp ? upOffset : downOffset);
-                }, cardH),
-              );
               let offset = 0;
+              // 각 컬럼은 항상 동일한 고정 높이를 차지. 내부 PileSlot 은
+              // 빈 슬롯 표시용으로 한 장 크기만 유지하고, 쌓인 카드들은
+              // 그 위에 absolute 로 흘러내림.
               return (
-                <PileSlot
+                <div
                   key={i}
-                  width={cardW}
-                  height={height}
-                  hideBorder={col.length > 0}
-                  highlighted={col.length === 0 && isHighlightedTarget(target)}
-                  onDragOver={handleDragOver}
-                  onDrop={(e) => handleDrop(e, target)}
+                  style={{ width: cardW, height: tableauHeight, position: 'relative' }}
                 >
-                  {col.map((card, idx) => {
-                    const top = offset;
-                    if (idx < col.length - 1) {
-                      offset += card.faceUp ? upOffset : downOffset;
-                    }
-                    // 비어 있지 않은 컬럼의 강조 표시 — 마지막 카드 위에 outline
-                    const isTopHighlighted =
-                      idx === col.length - 1 &&
-                      col.length > 0 &&
-                      isHighlightedTarget(target) &&
-                      highlightedCardId !== card.id;
-                    return (
-                      <CardView
-                        key={card.id}
-                        card={card}
-                        design={design}
-                        cardW={cardW}
-                        stackOffset={top}
-                        draggable={card.faceUp}
-                        onDragStart={handleDragStart}
-                        onDoubleClick={handleDoubleClick}
-                        highlighted={
-                          highlightedCardId === card.id || isTopHighlighted
-                        }
-                      />
-                    );
-                  })}
-                </PileSlot>
+                  <PileSlot
+                    width={cardW}
+                    height={cardH}
+                    hideBorder={col.length > 0}
+                    highlighted={col.length === 0 && isHighlightedTarget(target)}
+                    onDragOver={handleDragOver}
+                    onDrop={(e) => handleDrop(e, target)}
+                  >
+                    {col.map((card, idx) => {
+                      const top = offset;
+                      if (idx < col.length - 1) {
+                        offset += card.faceUp ? upOffset : downOffset;
+                      }
+                      // 비어 있지 않은 컬럼의 강조 표시 — 마지막 카드 위에 outline
+                      const isTopHighlighted =
+                        idx === col.length - 1 &&
+                        col.length > 0 &&
+                        isHighlightedTarget(target) &&
+                        highlightedCardId !== card.id;
+                      return (
+                        <CardView
+                          key={card.id}
+                          card={card}
+                          design={design}
+                          cardW={cardW}
+                          stackOffset={top}
+                          draggable={card.faceUp}
+                          onDragStart={handleDragStart}
+                          onDoubleClick={handleDoubleClick}
+                          highlighted={
+                            highlightedCardId === card.id || isTopHighlighted
+                          }
+                        />
+                      );
+                    })}
+                  </PileSlot>
+                </div>
               );
             })}
           </div>
@@ -550,7 +570,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
 
         <p className="ds-caption" style={{ marginTop: 24 }}>
           스톡을 클릭해서 카드를 뽑습니다. 카드를 드래그해 이동하고, 더블클릭하면 파운데이션으로 보냅니다.
-          막힐 때는 <strong>H</strong> 키 또는 "힌트" 버튼으로 다음 한 수를 확인할 수 있습니다.
+          단축키: <strong>H</strong> 힌트, <strong>R</strong> 되돌리기.
         </p>
       </div>
     </div>
