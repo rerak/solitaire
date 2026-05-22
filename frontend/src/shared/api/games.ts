@@ -1,5 +1,10 @@
+/**
+ * 게임 결과/통계 — 모든 게임에서 공유하는 타입과 fetch 함수.
+ *
+ * 게임별 complete 요청은 각 게임 폴더 (games/<game>/api.ts) 로 분리.
+ */
 import { apiRequest } from './client';
-import type { Difficulty } from '../game/difficulty';
+import type { Difficulty } from '../../games/solitaire/difficulty';
 
 export type GamePublic = {
   id: number;
@@ -76,43 +81,6 @@ export type GameCompleteResponse = {
   stats: CombinedStatsPublic;
   newly_unlocked: AchievementPublic[];
 };
-
-
-export type CompleteSolitaireBody = {
-  game_type: 'solitaire';
-  difficulty: Difficulty;
-  won: boolean;
-  moves: number;
-  duration_seconds: number;
-  is_daily?: boolean;
-  daily_date?: string; // YYYY-MM-DD
-};
-
-export type CompleteTetrisBody = {
-  game_type: 'tetris';
-  score: number;
-  lines: number;
-  level: number;
-  duration_seconds: number;
-};
-
-
-export function completeSolitaireGame(body: Omit<CompleteSolitaireBody, 'game_type'>): Promise<GameCompleteResponse> {
-  return apiRequest<GameCompleteResponse>('/api/games/complete', {
-    method: 'POST',
-    body: { game_type: 'solitaire', ...body },
-  });
-}
-
-export function completeTetrisGame(body: Omit<CompleteTetrisBody, 'game_type'>): Promise<GameCompleteResponse> {
-  return apiRequest<GameCompleteResponse>('/api/games/complete', {
-    method: 'POST',
-    body: { game_type: 'tetris', ...body },
-  });
-}
-
-/** 하위 호환 — 솔리테어 완료 호출. */
-export const completeGame = completeSolitaireGame;
 
 export function fetchStats(): Promise<CombinedStatsPublic> {
   return apiRequest<CombinedStatsPublic>('/api/games/stats');

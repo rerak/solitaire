@@ -1,4 +1,4 @@
-import type { Card, GameState, PileId } from './types';
+import type { Card, GameState, PileId } from '../types';
 import {
   autoFoundationTarget,
   canMove,

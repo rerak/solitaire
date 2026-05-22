@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CardDesign } from '../themes';
-import type { GameState, PileId } from '../game/types';
+import type { CardDesign } from '../cardDesigns';
+import type { GameState, PileId } from '../types';
 import {
   autoFoundationTarget,
   drawFromStock,
@@ -10,14 +10,15 @@ import {
   moveCard,
   newGame,
   nextAutoStep,
-} from '../game/logic';
-import { describeHint, findHint, type Hint } from '../game/hint';
-import { getDifficulty, type Difficulty } from '../game/difficulty';
-import { completeGame, type GameCompleteResponse } from '../api/games';
-import { Button } from './Button';
+} from '../logic/logic';
+import { describeHint, findHint, type Hint } from '../logic/hint';
+import { getDifficulty, type Difficulty } from '../difficulty';
+import { completeSolitaireGame } from '../api';
+import type { GameCompleteResponse } from '../../../shared/api/games';
+import { Button } from '../../../shared/components/Button';
+import { PageHeader } from '../../../shared/components/PageHeader';
 import { CardBack } from './CardBack';
 import { CardView } from './CardView';
-import { PageHeader } from './PageHeader';
 import { PileSlot } from './PileSlot';
 import { WinOverlay } from './WinOverlay';
 
@@ -217,7 +218,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   useEffect(() => {
     if (!won || reported) return;
     setReported(true);
-    completeGame({
+    completeSolitaireGame({
       difficulty: state.difficulty,
       won: true,
       moves: state.moves,

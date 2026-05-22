@@ -1,5 +1,5 @@
-import { DIFFICULTIES, type Difficulty } from '../game/difficulty';
-import { Eyebrow } from './Badge';
+import { DIFFICULTIES, type Difficulty } from '../difficulty';
+import { Eyebrow } from '../../../shared/components/Badge';
 
 type Props = {
   value: Difficulty;

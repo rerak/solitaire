@@ -1,5 +1,5 @@
-import { Button } from './Button';
-import { Eyebrow } from './Badge';
+import { Button } from '../../../shared/components/Button';
+import { Eyebrow } from '../../../shared/components/Badge';
 
 type Props = {
   onPlayAgain: () => void;

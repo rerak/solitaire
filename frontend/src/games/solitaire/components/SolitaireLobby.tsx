@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { fetchDailyChallenge, type DailyChallengePublic } from '../api/daily';
-import { ApiError } from '../api/client';
-import { DEFAULT_DIFFICULTY, type Difficulty, getDifficulty } from '../game/difficulty';
-import { Button } from './Button';
+import { fetchDailyChallenge, type DailyChallengePublic } from '../../../shared/api/daily';
+import { ApiError } from '../../../shared/api/client';
+import { DEFAULT_DIFFICULTY, type Difficulty, getDifficulty } from '../difficulty';
+import { Button } from '../../../shared/components/Button';
+import { Eyebrow } from '../../../shared/components/Badge';
+import { PageHeader } from '../../../shared/components/PageHeader';
 import { DifficultyPicker } from './DifficultyPicker';
-import { Eyebrow } from './Badge';
-import { PageHeader } from './PageHeader';
 
 type DrawCount = 1 | 3;
 
@@ -27,7 +27,7 @@ type Props = {
   onBackToHub?: () => void;
 };
 
-export function LobbyPage({ onStartGame, onBackToHub }: Props) {
+export function SolitaireLobby({ onStartGame, onBackToHub }: Props) {
   const [difficulty, setDifficulty] = useState<Difficulty>(DEFAULT_DIFFICULTY);
   const [drawCount, setDrawCount] = useState<DrawCount>(loadDrawCount);
   const [daily, setDaily] = useState<DailyChallengePublic | null>(null);

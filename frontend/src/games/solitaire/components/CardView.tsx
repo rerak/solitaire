@@ -1,6 +1,6 @@
-import type { Card } from '../game/types';
-import { isRed, rankLabel, suitSymbol } from '../game/logic';
-import type { CardDesign, FaceVariant } from '../themes';
+import type { Card } from '../types';
+import { isRed, rankLabel, suitSymbol } from '../logic/logic';
+import type { CardDesign, FaceVariant } from '../cardDesigns';
 import { CardBack } from './CardBack';
 
 type Props = {

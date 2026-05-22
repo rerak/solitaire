@@ -1,5 +1,5 @@
-import { apiRequest } from './client';
-import type { PlayerIdx } from '../games/yutnori/types';
+import { apiRequest } from '../../shared/api/client';
+import type { PlayerIdx } from './types';
 
 export type CreateRoomResp = {
   code: string;

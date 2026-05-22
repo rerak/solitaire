@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button } from '../../components/Button';
-import { Eyebrow } from '../../components/Badge';
-import { PageHeader } from '../../components/PageHeader';
-import { useAuth } from '../../auth/AuthContext';
-import { YutnoriSocket } from '../../ws/yutnoriSocket';
+import { Button } from '../../shared/components/Button';
+import { Eyebrow } from '../../shared/components/Badge';
+import { PageHeader } from '../../shared/components/PageHeader';
+import { useAuth } from '../../shared/auth/AuthContext';
+import { YutnoriSocket } from './socket';
 import { saveActiveYutnoriRoom, clearActiveYutnoriRoom } from './session';
 import { YutnoriBoard } from './YutnoriBoard';
 import {

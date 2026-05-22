@@ -1,5 +1,5 @@
 import { apiRequest } from './client';
-import type { Difficulty } from '../game/difficulty';
+import type { Difficulty } from '../../games/solitaire/difficulty';
 
 export type DailyChallengePublic = {
   date: string; // YYYY-MM-DD

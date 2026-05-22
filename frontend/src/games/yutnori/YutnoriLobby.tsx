@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { ApiError } from '../../api/client';
-import { createYutnoriRoom, joinYutnoriRoom } from '../../api/yutnori';
-import { Button } from '../../components/Button';
-import { Eyebrow } from '../../components/Badge';
-import { FormField } from '../../components/FormField';
-import { PageHeader } from '../../components/PageHeader';
+import { ApiError } from '../../shared/api/client';
+import { createYutnoriRoom, joinYutnoriRoom } from './api';
+import { Button } from '../../shared/components/Button';
+import { Eyebrow } from '../../shared/components/Badge';
+import { FormField } from '../../shared/components/FormField';
+import { PageHeader } from '../../shared/components/PageHeader';
 import type { PlayerIdx } from './types';
 
 

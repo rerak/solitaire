@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { completeTetrisGame, type GameCompleteResponse } from '../../api/games';
-import { Button } from '../../components/Button';
-import { Eyebrow } from '../../components/Badge';
-import { PageHeader } from '../../components/PageHeader';
+import { completeTetrisGame } from './api';
+import type { GameCompleteResponse } from '../../shared/api/games';
+import { Button } from '../../shared/components/Button';
+import { Eyebrow } from '../../shared/components/Badge';
+import { PageHeader } from '../../shared/components/PageHeader';
 import { PIECES } from './pieces';
 import {
   createGame,

@@ -1,6 +1,6 @@
-import type { Card, GameState, PileId, Rank, Suit } from './types';
-import type { Difficulty } from './difficulty';
-import { getDifficulty } from './difficulty';
+import type { Card, GameState, PileId, Rank, Suit } from '../types';
+import type { Difficulty } from '../difficulty';
+import { getDifficulty } from '../difficulty';
 
 const SUITS: Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
 

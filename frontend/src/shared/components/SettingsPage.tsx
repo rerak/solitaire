@@ -1,10 +1,9 @@
+import { THEMES, type Theme } from '../themes';
 import {
   CARD_DESIGNS,
-  THEMES,
   type CardDesign,
   type FaceVariant,
-  type Theme,
-} from '../themes';
+} from '../../games/solitaire/cardDesigns';
 import { ChoiceCard } from './ChoiceCard';
 import { PageHeader } from './PageHeader';
 

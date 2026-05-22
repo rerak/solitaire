@@ -10,7 +10,7 @@
  *   sock.connect();
  *   sock.throw_(); sock.move(...); sock.close();
  */
-import type { GameState, PlayerIdx, YutThrow } from '../games/yutnori/types';
+import type { GameState, PlayerIdx, YutThrow } from './types';
 
 
 export type YutnoriHandlers = {
