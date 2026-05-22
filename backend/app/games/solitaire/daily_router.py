@@ -11,10 +11,10 @@ from datetime import date, datetime, timezone
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from ..data.difficulty import DAILY_DIFFICULTY
-from ..deps import CurrentUser, DbSession
-from ..models import Game
-from ..schemas import DailyChallengePublic
+from .difficulty import DAILY_DIFFICULTY
+from ...shared.deps import CurrentUser, DbSession
+from ...shared.models import Game
+from ...shared.schemas import DailyChallengePublic
 
 
 router = APIRouter(prefix="/api/daily", tags=["daily"])

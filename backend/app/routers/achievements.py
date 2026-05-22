@@ -6,10 +6,10 @@ from __future__ import annotations
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from ..data.achievements import ACHIEVEMENTS
-from ..deps import CurrentUser, DbSession
-from ..models import AchievementUnlock
-from ..schemas import AchievementPublic, AchievementsResponse
+from ..shared.data.achievements import ACHIEVEMENTS
+from ..shared.deps import CurrentUser, DbSession
+from ..shared.models import AchievementUnlock
+from ..shared.schemas import AchievementPublic, AchievementsResponse
 
 
 router = APIRouter(prefix="/api/achievements", tags=["achievements"])

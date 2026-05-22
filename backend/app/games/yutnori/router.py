@@ -33,17 +33,17 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel, Field
 
-from ..deps import CurrentUser, DbSession
-from ..games.yutnori.logic import (
+from ...shared.deps import CurrentUser, DbSession
+from .logic import (
     end_turn_skip,
     force_afk_skip,
     move_piece,
     perform_throw,
     vote_rematch,
 )
-from ..games.yutnori.room import Connection, Room, manager
-from ..games.yutnori.schemas import state_to_dict
-from ..models import Game
+from .room import Connection, Room, manager
+from .schemas import state_to_dict
+from ...shared.models import Game
 
 
 router = APIRouter(prefix="/api/yutnori", tags=["yutnori"])
@@ -285,7 +285,7 @@ async def _record_yutnori_results(room) -> None:
     승리한 게임 결과를 모든 인증된 플레이어의 games 테이블에 기록.
     user_id=0 (익명) 인 플레이어는 건너뜀.
     """
-    from ..database import SessionLocal
+    from ...shared.database import SessionLocal
 
     state = room.state
     if state.winner is None:

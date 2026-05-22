@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Final
 
-from .difficulty import DIFFICULTIES
+from ...games.solitaire.difficulty import DIFFICULTIES
 
 
 @dataclass(frozen=True)
