@@ -72,11 +72,20 @@ export type BreakoutStatsPublic = {
   total_items: number;
 };
 
+export type FreeCellStatsPublic = {
+  total_games: number;
+  total_wins: number;
+  win_rate: number;
+  fastest_win_seconds: number | null;
+  best_moves: number | null;
+};
+
 export type CombinedStatsPublic = {
   solitaire: SolitaireStatsPublic;
   tetris: TetrisStatsPublic;
   yutnori: YutnoriStatsPublic;
   breakout: BreakoutStatsPublic;
+  freecell: FreeCellStatsPublic;
 };
 
 export type AchievementPublic = {

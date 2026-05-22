@@ -15,9 +15,10 @@ import {
   DEFAULT_CUSTOM_BACK,
   resolveCardDesign,
   type CustomCardBack,
-} from './games/solitaire/cardDesigns';
+} from './shared/cards/designs';
 import { TetrisGame } from './games/tetris/TetrisGame';
 import { BreakoutGame } from './games/breakout/BreakoutGame';
+import { FreeCellGame } from './games/freecell/FreeCellGame';
 import { YutnoriGame } from './games/yutnori/YutnoriGame';
 import { YutnoriLobby } from './games/yutnori/YutnoriLobby';
 import { clearActiveYutnoriRoom, loadActiveYutnoriRoom } from './games/yutnori/session';
@@ -36,6 +37,7 @@ type GameView =
   | { kind: 'solitaire-play'; opts: GameStartOpts }
   | { kind: 'tetris' }
   | { kind: 'breakout' }
+  | { kind: 'freecell' }
   | { kind: 'yutnori-lobby' }
   | { kind: 'yutnori-play'; roomCode: string; playerIdx: PlayerIdx; displayName: string };
 
@@ -159,6 +161,7 @@ function AppContent() {
           onPlayTetris={() => setGame({ kind: 'tetris' })}
           onPlayYutnori={() => setGame({ kind: 'yutnori-lobby' })}
           onPlayBreakout={() => setGame({ kind: 'breakout' })}
+          onPlayFreeCell={() => setGame({ kind: 'freecell' })}
         />
       );
     }
@@ -184,6 +187,14 @@ function AppContent() {
     }
     if (game.kind === 'breakout') {
       return <BreakoutGame onEndGame={() => setGame(null)} />;
+    }
+    if (game.kind === 'freecell') {
+      return (
+        <FreeCellGame
+          design={resolveCardDesign(cardDesignId, customBack)}
+          onEndGame={() => setGame(null)}
+        />
+      );
     }
     if (game.kind === 'yutnori-lobby') {
       return (

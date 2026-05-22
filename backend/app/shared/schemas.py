@@ -151,11 +151,20 @@ class BreakoutStatsPublic(BaseModel):
     total_items: int
 
 
+class FreeCellStatsPublic(BaseModel):
+    total_games: int
+    total_wins: int
+    win_rate: float
+    fastest_win_seconds: int | None
+    best_moves: int | None
+
+
 class CombinedStatsPublic(BaseModel):
     solitaire: SolitaireStatsPublic
     tetris: TetrisStatsPublic
     yutnori: YutnoriStatsPublic
     breakout: BreakoutStatsPublic
+    freecell: FreeCellStatsPublic
 
 
 # ----- 도전과제 -----

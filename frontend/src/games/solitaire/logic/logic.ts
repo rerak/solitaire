@@ -1,33 +1,12 @@
 import type { Card, GameState, PileId, Rank, Suit } from '../types';
 import type { Difficulty } from '../difficulty';
 import { getDifficulty } from '../difficulty';
+// 카드 헬퍼들은 공통 모듈로 이전 — 솔리테어 내부 코드는 같은 경로에서 부르도록 re-export
+import { isRed, rankLabel, suitSymbol } from '../../../shared/cards/helpers';
+
+export { isRed, rankLabel, suitSymbol };
 
 const SUITS: Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
-
-export function isRed(suit: Suit): boolean {
-  return suit === 'hearts' || suit === 'diamonds';
-}
-
-export function rankLabel(rank: Rank): string {
-  if (rank === 1) return 'A';
-  if (rank === 11) return 'J';
-  if (rank === 12) return 'Q';
-  if (rank === 13) return 'K';
-  return String(rank);
-}
-
-export function suitSymbol(suit: Suit): string {
-  switch (suit) {
-    case 'spades':
-      return '♠';
-    case 'hearts':
-      return '♥';
-    case 'diamonds':
-      return '♦';
-    case 'clubs':
-      return '♣';
-  }
-}
 
 function makeDeck(): Card[] {
   const deck: Card[] = [];

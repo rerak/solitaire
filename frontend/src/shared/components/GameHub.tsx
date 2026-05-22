@@ -2,7 +2,7 @@ import { Eyebrow } from './Badge';
 import { PageHeader } from './PageHeader';
 
 type GameCardSpec = {
-  id: 'solitaire' | 'tetris' | 'yutnori' | 'breakout';
+  id: 'solitaire' | 'tetris' | 'yutnori' | 'breakout' | 'freecell';
   eyebrow: string;
   title: string;
   tagline: string;
@@ -15,9 +15,16 @@ type Props = {
   onPlayTetris: () => void;
   onPlayYutnori: () => void;
   onPlayBreakout: () => void;
+  onPlayFreeCell: () => void;
 };
 
-export function GameHub({ onPlaySolitaire, onPlayTetris, onPlayYutnori, onPlayBreakout }: Props) {
+export function GameHub({
+  onPlaySolitaire,
+  onPlayTetris,
+  onPlayYutnori,
+  onPlayBreakout,
+  onPlayFreeCell,
+}: Props) {
   const games: GameCardSpec[] = [
     {
       id: 'solitaire',
@@ -26,6 +33,14 @@ export function GameHub({ onPlaySolitaire, onPlayTetris, onPlayYutnori, onPlayBr
       tagline: '4단계 난이도와 일일 챌린지가 준비된 정통 카드 게임.',
       preview: <SolitairePreview />,
       onClick: onPlaySolitaire,
+    },
+    {
+      id: 'freecell',
+      eyebrow: '카드 · 1인',
+      title: 'FreeCell',
+      tagline: '모든 카드가 처음부터 보이는 전략 솔리테어. 자유 칸 4개로 풀어보세요.',
+      preview: <FreeCellPreview />,
+      onClick: onPlayFreeCell,
     },
     {
       id: 'tetris',
@@ -144,6 +159,56 @@ function TetrisPreview() {
           />
         );
       })}
+    </div>
+  );
+}
+
+function FreeCellPreview() {
+  // 4개 빈 셀 + 4개 파운데이션 + 살짝 펼쳐진 카드 묶음
+  return (
+    <div style={{ height: 96, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ display: 'flex', gap: 4 }}>
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+          <div
+            key={i}
+            style={{
+              width: 16,
+              height: 22,
+              background: i === 0 || i === 4 ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.02)',
+              border: '1px dashed rgba(255,255,255,0.18)',
+              borderRadius: 2,
+            }}
+          />
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+          <div key={i} style={{ position: 'relative', width: 16 }}>
+            {[0, 1, 2].map((r) => (
+              <div
+                key={r}
+                style={{
+                  position: 'absolute',
+                  top: r * 6,
+                  left: 0,
+                  width: 16,
+                  height: 22,
+                  background: '#ffffff',
+                  borderRadius: 2,
+                  boxShadow: '1px 1px 2px rgba(0,0,0,0.4)',
+                  color: (i + r) % 2 === 0 ? '#da291c' : '#1d1d1f',
+                  fontSize: 7,
+                  fontWeight: 700,
+                  padding: '1px 2px',
+                  fontFamily: 'var(--font-display)',
+                }}
+              >
+                {['A', '2', '3', '4', '5', '6', '7', '8'][i]}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

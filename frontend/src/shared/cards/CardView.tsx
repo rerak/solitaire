@@ -1,6 +1,6 @@
-import type { Card, Suit } from '../types';
-import { isRed, rankLabel, suitSymbol } from '../logic/logic';
-import type { CardDesign, FaceVariant } from '../cardDesigns';
+import type { Card, Suit } from './types';
+import { isRed, rankLabel, suitSymbol } from './helpers';
+import type { CardDesign, FaceVariant } from './designs';
 import { CardBack } from './CardBack';
 
 /** Starship face 에서 카드 무늬를 우주선/UFO/위성 emoji 로 매핑.

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { CardDesign } from '../cardDesigns';
+import type { CardDesign } from '../../../shared/cards/designs';
 import type { GameState, PileId } from '../types';
 import {
   autoFoundationTarget,
@@ -18,9 +18,9 @@ import { completeSolitaireGame } from '../api';
 import type { GameCompleteResponse } from '../../../shared/api/games';
 import { Button } from '../../../shared/components/Button';
 import { PageHeader } from '../../../shared/components/PageHeader';
-import { CardBack } from './CardBack';
-import { CardView } from './CardView';
-import { PileSlot } from './PileSlot';
+import { CardBack } from '../../../shared/cards/CardBack';
+import { CardView } from '../../../shared/cards/CardView';
+import { PileSlot } from '../../../shared/cards/PileSlot';
 import { WinOverlay } from './WinOverlay';
 
 const CARD_W_MAX = 80;

@@ -10,7 +10,7 @@ import {
   type CustomBackPattern,
   type CustomCardBack,
   type FaceVariant,
-} from '../../games/solitaire/cardDesigns';
+} from '../cards/designs';
 import { ChoiceCard } from './ChoiceCard';
 import { PageHeader } from './PageHeader';
 

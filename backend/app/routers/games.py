@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import desc, select
 
 from ..games.breakout import stats as breakout_stats
+from ..games.freecell import stats as freecell_stats
 from ..games.solitaire import stats as solitaire_stats
 from ..games.solitaire.difficulty import is_valid_difficulty
 from ..games.tetris import stats as tetris_stats
@@ -26,6 +27,7 @@ from ..shared.schemas import (
     BreakoutStatsPublic,
     CombinedStatsPublic,
     DifficultyStatsPublic,
+    FreeCellStatsPublic,
     GameComplete,
     GameCompleteResponse,
     GamePublic,
@@ -99,16 +101,28 @@ def _breakout_to_public(b: breakout_stats.BreakoutStats) -> BreakoutStatsPublic:
     )
 
 
+def _freecell_to_public(f: freecell_stats.FreeCellStats) -> FreeCellStatsPublic:
+    return FreeCellStatsPublic(
+        total_games=f.total_games,
+        total_wins=f.total_wins,
+        win_rate=f.win_rate,
+        fastest_win_seconds=f.fastest_win_seconds,
+        best_moves=f.best_moves,
+    )
+
+
 def _combined(db, user_id: int) -> CombinedStatsPublic:
     sol = solitaire_stats.compute_user_stats(db, user_id)
     tet = tetris_stats.compute_tetris_stats(db, user_id)
     yut = yutnori_stats.compute_yutnori_stats(db, user_id)
     brk = breakout_stats.compute_breakout_stats(db, user_id)
+    fcl = freecell_stats.compute_freecell_stats(db, user_id)
     return CombinedStatsPublic(
         solitaire=_solitaire_to_public(sol),
         tetris=_tetris_to_public(tet),
         yutnori=_yutnori_to_public(yut),
         breakout=_breakout_to_public(brk),
+        freecell=_freecell_to_public(fcl),
     )
 
 
@@ -129,6 +143,8 @@ def complete_game(
         game = _record_tetris(payload, user, db)
     elif payload.game_type == "breakout":
         game = _record_breakout(payload, user, db)
+    elif payload.game_type == "freecell":
+        game = _record_freecell(payload, user, db)
     else:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -231,6 +247,30 @@ def _record_tetris(payload: GameComplete, user, db) -> Game:
         score=payload.score,
         lines=payload.lines,
         tetris_level=payload.level,
+        is_daily=False,
+        daily_date=None,
+        completed_at=datetime.now(UTC),
+    )
+    db.add(game)
+    db.flush()
+    return game
+
+
+def _record_freecell(payload: GameComplete, user, db) -> Game:
+    """FreeCell — won/moves/duration 만 기록. 점수 시스템 없음.
+    score/lines/tetris_level 같은 다른 게임 컬럼은 사용하지 않음."""
+    if payload.won is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="FreeCell 게임은 won 필드가 필요합니다.",
+        )
+    game = Game(
+        user_id=user.id,
+        game_type="freecell",
+        difficulty="standard",
+        won=bool(payload.won),
+        moves=payload.moves or 0,
+        duration_seconds=payload.duration_seconds,
         is_daily=False,
         daily_date=None,
         completed_at=datetime.now(UTC),

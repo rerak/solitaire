@@ -1,14 +1,9 @@
 import type { Difficulty } from './difficulty';
+import type { Card } from '../../shared/cards/types';
 
-export type Suit = 'spades' | 'hearts' | 'diamonds' | 'clubs';
-export type Rank = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
-
-export type Card = {
-  id: string;
-  suit: Suit;
-  rank: Rank;
-  faceUp: boolean;
-};
+// 카드 도메인은 공통 모듈로 통합됨. 솔리테어 내부 코드는 여전히 이 경로에서
+// 가져오도록 re-export — 외부에서 가져갈 땐 shared/cards/types 를 직접 사용.
+export type { Card, Suit, Rank } from '../../shared/cards/types';
 
 export type PileKind = 'stock' | 'waste' | 'foundation' | 'tableau';
 

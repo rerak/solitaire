@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   fetchStats,
   type BreakoutStatsPublic,
+  type FreeCellStatsPublic,
   type SolitaireStatsPublic,
   type TetrisStatsPublic,
   type YutnoriStatsPublic,
@@ -49,6 +50,7 @@ export function StatsPage() {
         {stats && (
           <>
             <SolitaireSection stats={stats.solitaire} />
+            <FreeCellSection stats={stats.freecell} />
             <TetrisSection stats={stats.tetris} />
             <BreakoutSection stats={stats.breakout} />
             <YutnoriSection stats={stats.yutnori} />
@@ -133,6 +135,34 @@ function TetrisSection({ stats }: { stats: TetrisStatsPublic }) {
           <StatTile label="한 판 최대 라인" value={formatNumber(stats.best_lines)} />
           <StatTile label="최고 레벨" value={formatNumber(stats.highest_level)} />
           <StatTile label="최장 플레이" value={formatDuration(stats.longest_duration_seconds)} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function FreeCellSection({ stats }: { stats: FreeCellStatsPublic }) {
+  return (
+    <section className="ds-section">
+      <Eyebrow>FreeCell</Eyebrow>
+      <h2 className="ds-display-sm mt-2 mb-4">프리셀 기록</h2>
+      {stats.total_games === 0 ? (
+        <div
+          className="ds-caption p-6"
+          style={{
+            background: 'var(--color-canvas-elevated)',
+            border: '1px solid var(--color-hairline)',
+          }}
+        >
+          아직 플레이한 게임이 없습니다. 한 판 끝내면 기록이 여기에 쌓입니다.
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile label="총 게임" value={String(stats.total_games)} />
+          <StatTile label="총 승수" value={String(stats.total_wins)} />
+          <StatTile label="승률" value={`${Math.round(stats.win_rate * 100)}%`} />
+          <StatTile label="최단 시간" value={formatDuration(stats.fastest_win_seconds)} />
+          <StatTile label="최소 이동" value={stats.best_moves ? `${stats.best_moves}수` : '—'} />
         </div>
       )}
     </section>
