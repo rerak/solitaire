@@ -272,3 +272,25 @@ class DailyMissionPublic(BaseModel):
     threshold: int
     current: int
     completed: bool
+
+
+# ----- 마이룸 / 친구 방문 -----
+
+class RoomPublic(BaseModel):
+    """다른 유저의 마이룸 공개 정보 — 친구가 방문해서 볼 수 있는 안전한 슬라이스.
+
+    이메일이나 게임 통계는 노출하지 않음. 룸 코드 = user_id (간단함).
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    room_code: int  # = user_id, 친구가 입력하는 코드
+    display_name: str  # 이메일 prefix
+    level: int
+    # 캐릭터 외형 (없으면 기본값 적용)
+    skin_color: str
+    hair_color: str
+    top_color: str
+    bottom_color: str
+    hair_style: str
+    accessory: str

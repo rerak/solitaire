@@ -136,6 +136,10 @@ export function guestMockResponse(path: string, method: string): unknown | null 
   if (path.startsWith('/api/meta/')) {
     return null; // 실제 서버로 보내도록
   }
+  // 다른 유저의 룸 정보 — 게스트는 친구 방문 불가. 명시적으로 차단.
+  if (path.startsWith('/api/rooms/')) {
+    return null; // null 이면 위에서 throw "게스트는 사용할 수 없는 기능"
+  }
   // 일일 미션 — 게스트는 진행 안 됨 (저장 안 되니까). 미션 목록만 노출, current=0.
   if (path === '/api/daily-missions') {
     const missions = [

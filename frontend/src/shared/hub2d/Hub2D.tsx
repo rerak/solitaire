@@ -29,10 +29,11 @@ export type Hub2DProps = {
   onPlayYutnori: () => void;
   onPlayBreakout: () => void;
   onPlayFreeCell: () => void;
+  onEnterMyRoom: () => void;
   yutnoriDisabled?: boolean;
 };
 
-type PortalId = 'solitaire' | 'freecell' | 'tetris' | 'breakout' | 'yutnori';
+type PortalId = 'solitaire' | 'freecell' | 'tetris' | 'breakout' | 'yutnori' | 'myroom';
 
 type Portal = {
   id: PortalId;
@@ -57,6 +58,7 @@ export function Hub2D(props: Hub2DProps) {
       y: CENTER_Y + Math.sin(angle(i)) * PORTAL_RADIUS,
     });
     return [
+      { id: 'myroom', label: 'MY ROOM', color: '#e879f9', x: CENTER_X, y: CENTER_Y, onEnter: props.onEnterMyRoom },
       { id: 'tetris', label: '테트리스', color: '#fde047', ...at(0), onEnter: props.onPlayTetris },
       { id: 'breakout', label: '벽돌깨기', color: '#f97316', ...at(1), onEnter: props.onPlayBreakout },
       { id: 'yutnori', label: '윷놀이', color: '#22c55e', ...at(2), onEnter: props.onPlayYutnori, disabled: props.yutnoriDisabled },
@@ -69,6 +71,7 @@ export function Hub2D(props: Hub2DProps) {
     props.onPlayTetris,
     props.onPlayBreakout,
     props.onPlayYutnori,
+    props.onEnterMyRoom,
     props.yutnoriDisabled,
   ]);
 
@@ -228,55 +231,29 @@ export function Hub2D(props: Hub2DProps) {
         <circle cx={CENTER_X} cy={CENTER_Y} r={PORTAL_RADIUS + 40} fill="url(#hub2d-center)" />
 
         {/* 길 (중앙 → 포털) — 두꺼운 stroke. 클릭 가능 (해당 포털로 진입) */}
-        {portals.map((p) => (
-          <line
-            key={`path-${p.id}`}
-            x1={CENTER_X}
-            y1={CENTER_Y}
-            x2={p.x}
-            y2={p.y}
-            stroke={p.color}
-            strokeWidth="20"
-            strokeOpacity={p.disabled ? 0.15 : 0.35}
-            strokeLinecap="round"
-          />
-        ))}
-
-        {/* 중앙 허브 */}
-        <g>
-          <circle
-            cx={CENTER_X}
-            cy={CENTER_Y}
-            r="46"
-            fill="rgba(168, 85, 247, 0.22)"
-            stroke="#a855f7"
-            strokeWidth="3"
-          />
-          <circle
-            cx={CENTER_X}
-            cy={CENTER_Y}
-            r="32"
-            fill="rgba(15, 5, 30, 0.85)"
-            stroke="rgba(168, 85, 247, 0.6)"
-            strokeWidth="1.5"
-          />
-          <text
-            x={CENTER_X}
-            y={CENTER_Y + 6}
-            textAnchor="middle"
-            fill="#e9d5ff"
-            fontSize="16"
-            fontWeight="700"
-            fontFamily="var(--font-title, sans-serif)"
-            letterSpacing="3"
-          >
-            HUB
-          </text>
-        </g>
+        {portals.map((p) => {
+          if (p.id === 'myroom') return null; // 중앙 자체는 길 없음
+          return (
+            <line
+              key={`path-${p.id}`}
+              x1={CENTER_X}
+              y1={CENTER_Y}
+              x2={p.x}
+              y2={p.y}
+              stroke={p.color}
+              strokeWidth="20"
+              strokeOpacity={p.disabled ? 0.15 : 0.35}
+              strokeLinecap="round"
+            />
+          );
+        })}
 
         {/* 포털 타일 */}
         {portals.map((p) => {
           const isNearby = nearbyId === p.id;
+          if (p.id === 'myroom') {
+            return <SpaceshipCenter key={p.id} isNearby={isNearby} onClick={() => handlePortalClick(p)} />;
+          }
           return (
             <g
               key={p.id}
@@ -355,6 +332,90 @@ export function Hub2D(props: Hub2DProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * 중앙 우주선 — MyRoom 진입 포털. SVG 로 그린 비행접시 (saucer + dome).
+ * 호버/근접 시 글로우, 회전하는 작은 안테나 + 깜빡이는 창문 라이트.
+ */
+function SpaceshipCenter({
+  isNearby,
+  onClick,
+}: {
+  isNearby: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <g
+      data-portal-id="myroom"
+      transform={`translate(${CENTER_X}, ${CENTER_Y})`}
+      style={{ cursor: 'pointer' }}
+      onClick={onClick}
+      className="ds-hub2d__spaceship"
+    >
+      {/* 글로우 헤일로 */}
+      <circle
+        r="100"
+        fill="#e879f9"
+        opacity={isNearby ? 0.18 : 0.07}
+        className="ds-hub2d__portal-glow"
+      />
+      <circle
+        r="78"
+        fill="#e879f9"
+        opacity={isNearby ? 0.22 : 0.09}
+      />
+
+      {/* 새서(아래 접시) */}
+      <ellipse cx="0" cy="14" rx="68" ry="20" fill="#374151" stroke="#9ca3af" strokeWidth="2" />
+      <ellipse cx="0" cy="10" rx="68" ry="16" fill="#4b5563" stroke="#9ca3af" strokeWidth="2" />
+      {/* 창문/포트홀 라이트 3개 */}
+      <circle cx="-30" cy="10" r="4" fill="#fde047" className="ds-hub2d__porthole" />
+      <circle cx="0" cy="10" r="4" fill="#22d3ee" className="ds-hub2d__porthole ds-hub2d__porthole--2" />
+      <circle cx="30" cy="10" r="4" fill="#f472b6" className="ds-hub2d__porthole ds-hub2d__porthole--3" />
+
+      {/* 돔 (위쪽 유리) */}
+      <path
+        d="M -36 4 Q -36 -28 0 -28 Q 36 -28 36 4 Z"
+        fill="rgba(34, 211, 238, 0.45)"
+        stroke="#22d3ee"
+        strokeWidth="2"
+      />
+      <path
+        d="M -28 -4 Q -28 -22 0 -22 Q 28 -22 28 -4"
+        fill="rgba(255, 255, 255, 0.18)"
+        stroke="none"
+      />
+
+      {/* 안테나 */}
+      <line x1="0" y1="-28" x2="0" y2="-40" stroke="#9ca3af" strokeWidth="2" />
+      <circle cx="0" cy="-42" r="3.5" fill="#ef4444" className="ds-hub2d__antenna">
+        <animate
+          attributeName="opacity"
+          values="0.4;1;0.4"
+          dur="1.4s"
+          repeatCount="indefinite"
+        />
+      </circle>
+
+      {/* 하단 그라데이션 글로우 (착륙 빔) */}
+      <ellipse cx="0" cy="40" rx="50" ry="6" fill="#e879f9" opacity="0.28" />
+
+      {/* 라벨 */}
+      <text
+        y="64"
+        textAnchor="middle"
+        fill="#f9a8d4"
+        fontSize="13"
+        fontWeight="700"
+        fontFamily="var(--font-title, sans-serif)"
+        letterSpacing="3"
+        style={{ pointerEvents: 'none', textShadow: '0 0 10px #e879f9' }}
+      >
+        MY ROOM
+      </text>
+    </g>
   );
 }
 

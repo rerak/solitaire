@@ -1,0 +1,61 @@
+"""
+마이룸 라우터 — 다른 유저가 방문해서 볼 수 있는 공개 룸 정보.
+
+설계: 룸 코드 = user_id (정수). 친구가 코드를 입력하면 그 유저의 외형 +
+레벨을 받아와 자기 화면에 그린다. 이메일이나 게임 통계는 노출 X.
+
+엔드포인트
+- GET /api/rooms/{room_code}   해당 룸 공개 정보
+"""
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException, status
+
+from ..shared.deps import CurrentUser, DbSession
+from ..shared.models import User, UserCharacter
+from ..shared.schemas import RoomPublic
+from ..shared.services.progression import ProgressionSnapshot
+
+router = APIRouter(prefix="/api/rooms", tags=["rooms"])
+
+# 기본 외형 — UserCharacter 행이 없는 유저용 폴백.
+_DEFAULTS = {
+    "skin_color": "#fcd5b5",
+    "hair_color": "#3a2a1a",
+    "top_color": "#3b82f6",
+    "bottom_color": "#1f2937",
+    "hair_style": "short",
+    "accessory": "none",
+}
+
+
+@router.get("/{room_code}", response_model=RoomPublic, summary="다른 유저의 룸 공개 정보")
+def get_room(room_code: int, _: CurrentUser, db: DbSession) -> RoomPublic:
+    """user_id 로 룸 공개 정보를 조회. 본인 룸도 같은 엔드포인트로 가능."""
+    user = db.get(User, room_code)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="존재하지 않는 룸 코드입니다.")
+
+    snap = ProgressionSnapshot.from_xp(user.total_xp or 0)
+    char = db.get(UserCharacter, room_code)
+    if char is None:
+        appearance = _DEFAULTS
+    else:
+        appearance = {
+            "skin_color": char.skin_color,
+            "hair_color": char.hair_color,
+            "top_color": char.top_color,
+            "bottom_color": char.bottom_color,
+            "hair_style": char.hair_style,
+            "accessory": char.accessory,
+        }
+
+    # 이메일 prefix 를 표시명으로. 다른 유저에게 전체 이메일은 노출하지 않음.
+    display_name = user.email.split("@", 1)[0] if user.email else f"player-{user.id}"
+
+    return RoomPublic(
+        room_code=user.id,
+        display_name=display_name,
+        level=snap.level,
+        **appearance,
+    )

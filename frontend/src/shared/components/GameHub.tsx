@@ -18,6 +18,7 @@ type Props = {
   onPlayYutnori: () => void;
   onPlayBreakout: () => void;
   onPlayFreeCell: () => void;
+  onEnterMyRoom: () => void;
 };
 
 export function GameHub({
@@ -26,6 +27,7 @@ export function GameHub({
   onPlayYutnori,
   onPlayBreakout,
   onPlayFreeCell,
+  onEnterMyRoom,
 }: Props) {
   const { isGuest } = useAuth();
   const games: (GameCardSpec & { disabled?: boolean; disabledReason?: string })[] = [
@@ -87,6 +89,7 @@ export function GameHub({
           onPlayYutnori={onPlayYutnori}
           onPlayBreakout={onPlayBreakout}
           onPlayFreeCell={onPlayFreeCell}
+          onEnterMyRoom={onEnterMyRoom}
           yutnoriDisabled={isGuest}
         />
         {/* 빠른 진입 — 3D 가 불편하거나 키보드/접근성 유저용 fallback */}

@@ -23,6 +23,7 @@ import {
 import { TetrisGame } from './games/tetris/TetrisGame';
 import { BreakoutGame } from './games/breakout/BreakoutGame';
 import { FreeCellGame } from './games/freecell/FreeCellGame';
+import { MyRoom } from './shared/hub2d/MyRoom';
 import { YutnoriGame } from './games/yutnori/YutnoriGame';
 import { YutnoriLobby } from './games/yutnori/YutnoriLobby';
 import { clearActiveYutnoriRoom, loadActiveYutnoriRoom } from './games/yutnori/session';
@@ -43,7 +44,8 @@ type GameView =
   | { kind: 'breakout' }
   | { kind: 'freecell' }
   | { kind: 'yutnori-lobby' }
-  | { kind: 'yutnori-play'; roomCode: string; playerIdx: PlayerIdx; displayName: string };
+  | { kind: 'yutnori-play'; roomCode: string; playerIdx: PlayerIdx; displayName: string }
+  | { kind: 'myroom'; visitingRoomCode: number | null };
 
 const LS_THEME = 'solitaire-theme';
 const LS_DESIGN = 'solitaire-card-design';
@@ -177,6 +179,17 @@ function AppContent() {
           onPlayYutnori={() => setGame({ kind: 'yutnori-lobby' })}
           onPlayBreakout={() => setGame({ kind: 'breakout' })}
           onPlayFreeCell={() => setGame({ kind: 'freecell' })}
+          onEnterMyRoom={() => setGame({ kind: 'myroom', visitingRoomCode: null })}
+        />
+      );
+    }
+    if (game.kind === 'myroom') {
+      return (
+        <MyRoom
+          visitingRoomCode={game.visitingRoomCode}
+          onVisit={(roomCode) => setGame({ kind: 'myroom', visitingRoomCode: roomCode })}
+          onBackHome={() => setGame({ kind: 'myroom', visitingRoomCode: null })}
+          onBackToHub={() => setGame(null)}
         />
       );
     }

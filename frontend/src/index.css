@@ -2674,6 +2674,98 @@ body {
   }
 }
 
+/* === 중앙 우주선 살짝 떠다니는 효과 + 포트홀 깜빡임 === */
+.ds-hub2d__spaceship {
+  animation: ds-hub2d-spaceship-hover 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes ds-hub2d-spaceship-hover {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+.ds-hub2d__porthole {
+  animation: ds-hub2d-porthole 1.8s ease-in-out infinite;
+}
+.ds-hub2d__porthole--2 { animation-delay: 0.6s; }
+.ds-hub2d__porthole--3 { animation-delay: 1.2s; }
+@keyframes ds-hub2d-porthole {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* =====================================================================
+ * MyRoom — 자기 방 또는 친구 방. 인테리어 + 캐릭터.
+ * ===================================================================== */
+.ds-myroom__canvas {
+  position: relative;
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #1f1633;
+  border: 1px solid rgba(168, 85, 247, 0.32);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.ds-myroom__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ds-myroom__footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 16px;
+  background: var(--color-canvas-elevated);
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+}
+@media (max-width: 720px) {
+  .ds-myroom__footer {
+    grid-template-columns: 1fr;
+  }
+}
+.ds-myroom__code {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.ds-myroom__code code {
+  display: inline-block;
+  padding: 6px 14px;
+  background: rgba(168, 85, 247, 0.18);
+  border: 1px solid rgba(168, 85, 247, 0.5);
+  border-radius: 6px;
+  font-family: var(--font-mono, monospace);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #fbeeff;
+}
+.ds-myroom__visit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.ds-myroom__input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  background: rgba(10, 5, 20, 0.7);
+  border: 1px solid var(--color-hairline);
+  border-radius: 6px;
+  font-family: var(--font-mono, monospace);
+  font-size: 14px;
+  color: var(--color-ink-on-canvas);
+}
+.ds-myroom__input:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
 /* =====================================================================
  * 2D 탑다운 게임 허브 — 중앙 + 5 문어발 길 + 게임 포털 타일.
  * ===================================================================== */

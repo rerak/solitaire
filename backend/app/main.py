@@ -23,6 +23,7 @@ from .routers import character as character_router
 from .routers import daily_missions as daily_missions_router
 from .routers import games as games_router
 from .routers import meta as meta_router
+from .routers import rooms as rooms_router
 from .shared.config import CORS_ORIGINS
 from .shared.database import init_db
 
@@ -64,5 +65,6 @@ app.include_router(solitaire_daily.router)
 app.include_router(meta_router.router)
 app.include_router(character_router.router)
 app.include_router(daily_missions_router.router)
+app.include_router(rooms_router.router)
 app.include_router(yutnori_router.router)
 app.include_router(yutnori_router.ws_router)
