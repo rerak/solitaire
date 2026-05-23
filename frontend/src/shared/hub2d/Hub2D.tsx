@@ -1,0 +1,442 @@
+/**
+ * 2D 탑다운 게임 허브 — 중앙 허브 + 5 방향 문어발 길 + 끝의 게임 포털.
+ *
+ * 인터랙션:
+ *   - WASD / 화살표: 캐릭터 이동 (자유 이동, 맵 경계 클램프)
+ *   - 포털 타일 클릭: 즉시 해당 게임 시작
+ *   - 포털 근처(50px 이내) + E 키: 캐릭터 위치에서 진입
+ *
+ * 캐릭터는 사용자가 설정한 외형 색을 사용한 작은 SVG 아바타 (top-down).
+ * 3D Hub 보다 훨씬 가볍고 직관적이며, 어디서 어떤 게임으로 가는지 한눈에 보임.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCharacter } from '../character/CharacterContext';
+import { playSfx } from '../fx/sound';
+import type { CharacterAppearance } from '../api/character';
+
+const MAP_W = 1000;
+const MAP_H = 600;
+const CENTER_X = MAP_W / 2;
+const CENTER_Y = MAP_H / 2;
+const PORTAL_RADIUS = 240; // 중앙에서 포털까지 거리
+const PORTAL_TILE_R = 56; // 포털 타일 원 반지름
+const MOVE_SPEED = 240; // SVG 단위/초
+const PROXIMITY = 60; // 포털 활성 거리
+
+export type Hub2DProps = {
+  onPlaySolitaire: () => void;
+  onPlayTetris: () => void;
+  onPlayYutnori: () => void;
+  onPlayBreakout: () => void;
+  onPlayFreeCell: () => void;
+  yutnoriDisabled?: boolean;
+};
+
+type PortalId = 'solitaire' | 'freecell' | 'tetris' | 'breakout' | 'yutnori';
+
+type Portal = {
+  id: PortalId;
+  label: string;
+  color: string;
+  /** 포털 위치 (SVG 좌표) */
+  x: number;
+  y: number;
+  onEnter: () => void;
+  disabled?: boolean;
+};
+
+export function Hub2D(props: Hub2DProps) {
+  const { appearance } = useCharacter();
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  const portals: Portal[] = useMemo(() => {
+    // 5 포털을 72도 간격으로 배치, 첫 번째는 위쪽 (-90도).
+    const angle = (i: number) => (i * 72 - 90) * (Math.PI / 180);
+    const at = (i: number) => ({
+      x: CENTER_X + Math.cos(angle(i)) * PORTAL_RADIUS,
+      y: CENTER_Y + Math.sin(angle(i)) * PORTAL_RADIUS,
+    });
+    return [
+      { id: 'tetris', label: '테트리스', color: '#fde047', ...at(0), onEnter: props.onPlayTetris },
+      { id: 'breakout', label: '벽돌깨기', color: '#f97316', ...at(1), onEnter: props.onPlayBreakout },
+      { id: 'yutnori', label: '윷놀이', color: '#22c55e', ...at(2), onEnter: props.onPlayYutnori, disabled: props.yutnoriDisabled },
+      { id: 'freecell', label: 'FreeCell', color: '#a855f7', ...at(3), onEnter: props.onPlayFreeCell },
+      { id: 'solitaire', label: '솔리테어', color: '#22d3ee', ...at(4), onEnter: props.onPlaySolitaire },
+    ];
+  }, [
+    props.onPlaySolitaire,
+    props.onPlayFreeCell,
+    props.onPlayTetris,
+    props.onPlayBreakout,
+    props.onPlayYutnori,
+    props.yutnoriDisabled,
+  ]);
+
+  const [pos, setPos] = useState({ x: CENTER_X, y: CENTER_Y });
+  const posRef = useRef(pos);
+  const [nearbyId, setNearbyId] = useState<PortalId | null>(null);
+  const nearbyIdRef = useRef<PortalId | null>(null);
+  const keysRef = useRef({ up: false, down: false, left: false, right: false });
+  const [facing, setFacing] = useState<'down' | 'up' | 'left' | 'right'>('down');
+
+  // 키 입력
+  useEffect(() => {
+    function down(e: KeyboardEvent) {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'w' || k === 'arrowup') keysRef.current.up = true;
+      else if (k === 's' || k === 'arrowdown') keysRef.current.down = true;
+      else if (k === 'a' || k === 'arrowleft') keysRef.current.left = true;
+      else if (k === 'd' || k === 'arrowright') keysRef.current.right = true;
+      else if (k === 'e') {
+        const id = nearbyIdRef.current;
+        if (!id) return;
+        const p = portals.find((x) => x.id === id);
+        if (p && !p.disabled) {
+          playSfx('portalEnter');
+          p.onEnter();
+        }
+      }
+    }
+    function up(e: KeyboardEvent) {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || k === 'arrowup') keysRef.current.up = false;
+      else if (k === 's' || k === 'arrowdown') keysRef.current.down = false;
+      else if (k === 'a' || k === 'arrowleft') keysRef.current.left = false;
+      else if (k === 'd' || k === 'arrowright') keysRef.current.right = false;
+    }
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, [portals]);
+
+  // 이동 + 근접 체크 루프
+  useEffect(() => {
+    let raf = 0;
+    let lastT = performance.now();
+    function tick(t: number) {
+      const dt = Math.min(0.05, (t - lastT) / 1000);
+      lastT = t;
+
+      let dx = 0;
+      let dy = 0;
+      if (keysRef.current.up) dy -= 1;
+      if (keysRef.current.down) dy += 1;
+      if (keysRef.current.left) dx -= 1;
+      if (keysRef.current.right) dx += 1;
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        posRef.current.x += (dx / len) * MOVE_SPEED * dt;
+        posRef.current.y += (dy / len) * MOVE_SPEED * dt;
+        // 맵 안에 가두기
+        posRef.current.x = Math.max(40, Math.min(MAP_W - 40, posRef.current.x));
+        posRef.current.y = Math.max(40, Math.min(MAP_H - 40, posRef.current.y));
+        setPos({ ...posRef.current });
+        // 방향 — 가장 강한 축 기준
+        if (Math.abs(dx) > Math.abs(dy)) {
+          setFacing(dx > 0 ? 'right' : 'left');
+        } else {
+          setFacing(dy > 0 ? 'down' : 'up');
+        }
+      }
+
+      // 근접 포털
+      let nearest: PortalId | null = null;
+      let minDist = PROXIMITY + PORTAL_TILE_R;
+      for (const p of portals) {
+        const d = Math.hypot(p.x - posRef.current.x, p.y - posRef.current.y);
+        if (d < minDist) {
+          nearest = p.id;
+          minDist = d;
+        }
+      }
+      if (nearest !== nearbyIdRef.current) {
+        nearbyIdRef.current = nearest;
+        setNearbyId(nearest);
+      }
+
+      raf = requestAnimationFrame(tick);
+    }
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [portals]);
+
+  // SVG 클릭 — 빈 공간 클릭 시 그쪽으로 캐릭터를 텔레포트 (간단한 빠른 이동).
+  // 포털 클릭은 g 의 onClick 으로 따로 처리.
+  function handleMapClick(e: React.MouseEvent<SVGSVGElement>) {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const target = e.target as Element | null;
+    // 포털을 클릭한 경우는 별도 핸들러가 처리하므로 여기선 무시.
+    if (target && target.closest('[data-portal-id]')) return;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return;
+    const loc = pt.matrixTransform(ctm.inverse());
+    // 클릭한 위치로 매끄럽게 이동시키지는 않고 즉시 이동 (구현 단순화)
+    posRef.current.x = Math.max(40, Math.min(MAP_W - 40, loc.x));
+    posRef.current.y = Math.max(40, Math.min(MAP_H - 40, loc.y));
+    setPos({ ...posRef.current });
+  }
+
+  function handlePortalClick(p: Portal) {
+    if (p.disabled) return;
+    playSfx('portalEnter');
+    p.onEnter();
+  }
+
+  const nearbyPortal = nearbyId ? portals.find((p) => p.id === nearbyId) : null;
+
+  return (
+    <div className="ds-hub2d">
+      <svg
+        ref={svgRef}
+        viewBox={`0 0 ${MAP_W} ${MAP_H}`}
+        preserveAspectRatio="xMidYMid meet"
+        className="ds-hub2d__svg"
+        onClick={handleMapClick}
+        role="application"
+        aria-label="게임 허브 맵"
+      >
+        <defs>
+          {/* 배경 그리드 */}
+          <pattern id="hub2d-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path
+              d="M 40 0 L 0 0 0 40"
+              fill="none"
+              stroke="rgba(168, 85, 247, 0.1)"
+              strokeWidth="1"
+            />
+          </pattern>
+          {/* 중앙 별빛 */}
+          <radialGradient id="hub2d-center" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="rgba(168, 85, 247, 0.55)" />
+            <stop offset="100%" stopColor="rgba(168, 85, 247, 0)" />
+          </radialGradient>
+        </defs>
+
+        <rect width="100%" height="100%" fill="rgba(8, 4, 16, 0.6)" />
+        <rect width="100%" height="100%" fill="url(#hub2d-grid)" />
+
+        {/* 중앙 빛무리 */}
+        <circle cx={CENTER_X} cy={CENTER_Y} r={PORTAL_RADIUS + 40} fill="url(#hub2d-center)" />
+
+        {/* 길 (중앙 → 포털) — 두꺼운 stroke. 클릭 가능 (해당 포털로 진입) */}
+        {portals.map((p) => (
+          <line
+            key={`path-${p.id}`}
+            x1={CENTER_X}
+            y1={CENTER_Y}
+            x2={p.x}
+            y2={p.y}
+            stroke={p.color}
+            strokeWidth="20"
+            strokeOpacity={p.disabled ? 0.15 : 0.35}
+            strokeLinecap="round"
+          />
+        ))}
+
+        {/* 중앙 허브 */}
+        <g>
+          <circle
+            cx={CENTER_X}
+            cy={CENTER_Y}
+            r="46"
+            fill="rgba(168, 85, 247, 0.22)"
+            stroke="#a855f7"
+            strokeWidth="3"
+          />
+          <circle
+            cx={CENTER_X}
+            cy={CENTER_Y}
+            r="32"
+            fill="rgba(15, 5, 30, 0.85)"
+            stroke="rgba(168, 85, 247, 0.6)"
+            strokeWidth="1.5"
+          />
+          <text
+            x={CENTER_X}
+            y={CENTER_Y + 6}
+            textAnchor="middle"
+            fill="#e9d5ff"
+            fontSize="16"
+            fontWeight="700"
+            fontFamily="var(--font-title, sans-serif)"
+            letterSpacing="3"
+          >
+            HUB
+          </text>
+        </g>
+
+        {/* 포털 타일 */}
+        {portals.map((p) => {
+          const isNearby = nearbyId === p.id;
+          return (
+            <g
+              key={p.id}
+              data-portal-id={p.id}
+              transform={`translate(${p.x}, ${p.y})`}
+              style={{
+                cursor: p.disabled ? 'not-allowed' : 'pointer',
+                opacity: p.disabled ? 0.4 : 1,
+              }}
+              onClick={() => handlePortalClick(p)}
+            >
+              {/* 외곽 글로우 (근접 또는 호버 시 강조) — 호버는 CSS 클래스로 */}
+              <circle
+                r={PORTAL_TILE_R + 8}
+                fill={p.color}
+                opacity={isNearby ? 0.25 : 0.08}
+                className="ds-hub2d__portal-glow"
+              />
+              <circle
+                r={PORTAL_TILE_R}
+                fill="rgba(10, 5, 20, 0.85)"
+                stroke={p.color}
+                strokeWidth={isNearby ? 4 : 2.5}
+                className="ds-hub2d__portal-ring"
+              />
+              <text
+                y="6"
+                textAnchor="middle"
+                fill={p.disabled ? '#9ca3af' : '#fff'}
+                fontSize="15"
+                fontWeight="700"
+                fontFamily="var(--font-title, sans-serif)"
+                letterSpacing="1"
+                style={{ pointerEvents: 'none' }}
+              >
+                {p.label}
+              </text>
+              {p.disabled && (
+                <text
+                  y="24"
+                  textAnchor="middle"
+                  fill="#6b7280"
+                  fontSize="10"
+                  style={{ pointerEvents: 'none' }}
+                >
+                  게스트 불가
+                </text>
+              )}
+            </g>
+          );
+        })}
+
+        {/* 캐릭터 */}
+        <CharacterAvatar appearance={appearance} x={pos.x} y={pos.y} facing={facing} />
+      </svg>
+
+      {/* 키보드 힌트 — 데스크탑 */}
+      <div className="ds-hub2d__hint">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</span>
+        <span><kbd>E</kbd> 들어가기</span>
+        <span>맵 클릭: 즉시 진입 / 위치 이동</span>
+      </div>
+
+      {/* 근접 포털 안내 */}
+      {nearbyPortal && (
+        <div
+          className={`ds-hub2d__prompt${nearbyPortal.disabled ? ' ds-hub2d__prompt--disabled' : ''}`}
+          style={{ borderColor: nearbyPortal.color }}
+        >
+          <span className="ds-hub2d__prompt-name" style={{ color: nearbyPortal.color }}>
+            {nearbyPortal.label}
+          </span>
+          <span className="ds-hub2d__prompt-action">
+            {nearbyPortal.disabled ? '게스트는 멀티 게임을 즐길 수 없습니다' : <><kbd>E</kbd> 또는 클릭</>}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 캐릭터 탑다운 SVG — 어깨 + 머리. appearance 의 색을 사용.
+ * facing 에 따라 머리/눈 위치 살짝 회전 — 어느 쪽 보고 있는지 표시.
+ */
+function CharacterAvatar({
+  appearance,
+  x,
+  y,
+  facing,
+}: {
+  appearance: CharacterAppearance;
+  x: number;
+  y: number;
+  facing: 'down' | 'up' | 'left' | 'right';
+}) {
+  const eyeOffsetX = facing === 'left' ? -3 : facing === 'right' ? 3 : 0;
+  const eyeOffsetY = facing === 'up' ? -3 : 0;
+  const showEyes = facing !== 'up'; // 위 보면 뒤통수 — 눈 안 보임
+
+  return (
+    <g transform={`translate(${x}, ${y})`} style={{ pointerEvents: 'none' }}>
+      {/* 그림자 */}
+      <ellipse cx="0" cy="14" rx="14" ry="4" fill="rgba(0, 0, 0, 0.4)" />
+      {/* 어깨/몸 */}
+      <rect
+        x="-13"
+        y="-2"
+        width="26"
+        height="18"
+        rx="4"
+        fill={appearance.top_color}
+        stroke="rgba(0,0,0,0.4)"
+        strokeWidth="1"
+      />
+      {/* 머리 */}
+      <circle r="13" fill={appearance.skin_color} stroke="rgba(0,0,0,0.45)" strokeWidth="1" />
+      {/* 머리카락 — 스타일별 */}
+      {appearance.hair_style === 'short' && (
+        <path d="M -13 -4 L -13 -8 Q 0 -16 13 -8 L 13 -4 Z" fill={appearance.hair_color} />
+      )}
+      {appearance.hair_style === 'long' && (
+        <>
+          <path d="M -13 -4 L -13 -8 Q 0 -16 13 -8 L 13 -4 Z" fill={appearance.hair_color} />
+          <path
+            d="M -13 -2 L -16 8 L -10 9 L -10 -2 Z M 13 -2 L 16 8 L 10 9 L 10 -2 Z"
+            fill={appearance.hair_color}
+          />
+        </>
+      )}
+      {appearance.hair_style === 'cap' && (
+        <path
+          d="M -14 -2 L -14 -8 Q 0 -18 14 -8 L 14 -2 Z"
+          fill={appearance.hair_color}
+          stroke="rgba(0,0,0,0.3)"
+          strokeWidth="1"
+        />
+      )}
+      {/* 액세서리 */}
+      {appearance.accessory === 'wizard' && (
+        <polygon points="-7,-7 0,-22 7,-7" fill="#a855f7" stroke="#5b21b6" strokeWidth="1" />
+      )}
+      {appearance.accessory === 'crown' && (
+        <g>
+          <polygon
+            points="-12,-6 -8,-12 -4,-7 0,-14 4,-7 8,-12 12,-6"
+            fill="#fbbf24"
+            stroke="#92400e"
+            strokeWidth="1"
+          />
+          <rect x="-12" y="-6" width="24" height="4" fill="#fbbf24" stroke="#92400e" strokeWidth="1" />
+        </g>
+      )}
+      {/* 눈 */}
+      {showEyes && (
+        <>
+          <circle cx={-4 + eyeOffsetX} cy={1 + eyeOffsetY} r="2" fill="#0c0a1a" />
+          <circle cx={4 + eyeOffsetX} cy={1 + eyeOffsetY} r="2" fill="#0c0a1a" />
+        </>
+      )}
+    </g>
+  );
+}

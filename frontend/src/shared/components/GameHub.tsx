@@ -1,5 +1,5 @@
 import { PageHeader } from './PageHeader';
-import { Hub3D } from '../hub3d/Hub3D';
+import { Hub2D } from '../hub2d/Hub2D';
 import { useAuth } from '../auth/AuthContext';
 import { DailyMissionsPanel } from './DailyMissionsPanel';
 
@@ -81,7 +81,7 @@ export function GameHub({
           title="캐릭터를 움직여 포털로 들어가세요"
         />
         <DailyMissionsPanel />
-        <Hub3D
+        <Hub2D
           onPlaySolitaire={onPlaySolitaire}
           onPlayTetris={onPlayTetris}
           onPlayYutnori={onPlayYutnori}
