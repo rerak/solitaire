@@ -3193,24 +3193,13 @@ body {
 
 
 /* === 솔리테어 드롭 존 표시 ===
-   사각 outline 은 게임 오류처럼 보여서 제거. 부드러운 radial 글로우만 사용.
-   카드가 자리잡을 곳에 빛이 모이는 느낌 — 라인 없이. */
+   사용자 요청 — 드래그 중 어디에 놓을 수 있는지 시각 힌트를 표시하지 않는다.
+   .ds-drop-zone--valid 셀렉터는 React 가 여전히 부여하지만 CSS 효과는 없음. */
 .ds-drop-zone {
-  transition: background 200ms ease;
   border-radius: 8px;
 }
 .ds-drop-zone--valid {
-  background: radial-gradient(
-    ellipse at center,
-    color-mix(in srgb, var(--color-primary, #22d3ee) 22%, transparent) 0%,
-    color-mix(in srgb, var(--color-primary, #22d3ee) 6%, transparent) 55%,
-    transparent 100%
-  );
-  animation: ds-drop-zone-breathe 1.6s ease-in-out infinite;
-}
-@keyframes ds-drop-zone-breathe {
-  0%, 100% { opacity: 0.85; }
-  50%      { opacity: 1; }
+  /* 의도적으로 비움 — 표시 안 함. */
 }
 
 /* === 통합 알림 페이지 === */
