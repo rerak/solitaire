@@ -84,7 +84,9 @@ def seed_super_account() -> None:
 
         current_step = "unlocks_query"
         _log_step(current_step)
-        existing_unlocks = {
+        # 같은 commit 안에서도 카탈로그 내부 중복으로 두 번 INSERT 하지 않도록,
+        # DB 조회 결과로 시작한 set 을 동적으로 갱신.
+        seen_unlocks: set[str] = {
             row[0]
             for row in db.query(UserUnlock.item_id).filter(UserUnlock.user_id == user.id).all()
         }
@@ -92,19 +94,24 @@ def seed_super_account() -> None:
         current_step = "unlocks_insert"
         _log_step(current_step)
         for item in SHOP_ITEMS:
-            if item["id"] in existing_unlocks:
+            item_id = item["id"]
+            if item_id in seen_unlocks:
                 continue
             db.add(
                 UserUnlock(
                     user_id=user.id,
-                    item_id=item["id"],
+                    item_id=item_id,
                     unlocked_at=datetime.now(UTC),
                 )
             )
+            seen_unlocks.add(item_id)
 
         current_step = "achievements_query"
         _log_step(current_step)
-        existing_achievements = {
+        # 카탈로그(ACHIEVEMENTS) 가 같은 code 를 두 번 등록할 수도 있으므로 (실제
+        # 운영 카탈로그에서 그런 케이스가 발견됨), seen 을 동적으로 갱신해
+        # unique (user_id, code) 위반을 예방.
+        seen_achievements: set[str] = {
             row[0]
             for row in db.query(AchievementUnlock.code).filter(
                 AchievementUnlock.user_id == user.id
@@ -115,7 +122,7 @@ def seed_super_account() -> None:
         _log_step(current_step)
         for ach in ACHIEVEMENTS:
             code = getattr(ach, "code", None) or (ach.get("code") if isinstance(ach, dict) else None)
-            if code is None or code in existing_achievements:
+            if code is None or code in seen_achievements:
                 continue
             db.add(
                 AchievementUnlock(
@@ -124,6 +131,7 @@ def seed_super_account() -> None:
                     unlocked_at=datetime.now(UTC),
                 )
             )
+            seen_achievements.add(code)
 
         current_step = "character_check"
         _log_step(current_step)

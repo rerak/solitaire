@@ -354,14 +354,7 @@ ACHIEVEMENTS: Final[list[Achievement]] = [
         group="tetris",
         sort_order=40,
     ),
-    Achievement(
-        code="tetris_score_5k",
-        name="5천 점수",
-        description="테트리스 한 게임에서 5,000점.",
-        check=lambda s: s.tetris_best_score is not None and s.tetris_best_score >= 5000,
-        group="tetris",
-        sort_order=41,
-    ),
+    # tetris_score_5k 는 위쪽 카탈로그에 이미 정의됨 (sort_order=52). 중복 제거.
     Achievement(
         code="tetris_score_20k",
         name="2만 점수",
