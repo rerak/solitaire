@@ -117,9 +117,12 @@ export function SolitaireLobby({ onStartGame, onBackToHub }: Props) {
           <DifficultyDetail diff={diff} />
         </div>
 
-        {/* Draw count — 미니 카드 비주얼 */}
+        {/* Draw count — 난이도와 별개로 자유 선택 */}
         <div className="mt-8">
-          <Eyebrow>한 번에 뽑는 카드 수</Eyebrow>
+          <Eyebrow>한 번에 뽑는 카드 수 (난이도와 무관)</Eyebrow>
+          <p className="ds-caption" style={{ marginTop: 4, marginBottom: 12, opacity: 0.7 }}>
+            1장이 더 쉽고, 3장이 정통 룰입니다. 어떤 난이도에서든 둘 다 가능해요.
+          </p>
           <div className="mt-3 flex gap-3">
             <DrawPill
               count={1}
@@ -197,10 +200,6 @@ function DifficultyDetail({ diff }: { diff: ReturnType<typeof getDifficulty> }) 
   const recycleLabel = diff.recycleLimit === Infinity ? '무제한' : `${diff.recycleLimit}회`;
   return (
     <div className="ds-difficulty-detail mt-3">
-      <div className="ds-difficulty-detail__chip">
-        <span className="ds-difficulty-detail__chip-eyebrow">기본 뽑기</span>
-        <span className="ds-difficulty-detail__chip-value">{diff.drawCount}장</span>
-      </div>
       <div className="ds-difficulty-detail__chip">
         <span className="ds-difficulty-detail__chip-eyebrow">덱 순환</span>
         <span className="ds-difficulty-detail__chip-value">{recycleLabel}</span>
