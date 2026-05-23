@@ -30,13 +30,16 @@ class _MissionSpec(TypedDict):
 
 
 # 일일 미션 카탈로그 — 모두 "한 판 플레이". threshold=1 이라 어떤 결과든
-# (이기든 지든) 게임이 끝나기만 하면 완료.
+# (이기든 지든) 게임이 끝나기만 하면 완료. 누구나 의지만 있으면 100% 깰 수 있다.
+# 새 게임을 추가할 때마다 여기에도 항목을 추가해야 한다.
 _MISSIONS: list[_MissionSpec] = [
     {"game_type": "solitaire", "label": "솔리테어 한 판 플레이", "threshold": 1},
     {"game_type": "freecell", "label": "FreeCell 한 판 플레이", "threshold": 1},
     {"game_type": "tetris", "label": "테트리스 한 판 플레이", "threshold": 1},
+    {"game_type": "g2048", "label": "2048 한 판 플레이", "threshold": 1},
+    {"game_type": "match3", "label": "로얄 정원 한 판 플레이", "threshold": 1},
     {"game_type": "breakout", "label": "벽돌깨기 한 판 플레이", "threshold": 1},
-    {"game_type": "yutnori", "label": "윷놀이 한 판 플레이", "threshold": 1},
+    {"game_type": "yutnori", "label": "윷놀이 한 판 (봇 모드 포함)", "threshold": 1},
 ]
 
 

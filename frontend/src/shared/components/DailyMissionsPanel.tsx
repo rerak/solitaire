@@ -12,6 +12,8 @@ const ICON: Record<DailyMission['game_type'], string> = {
   solitaire: '♠',
   freecell: '♥',
   tetris: '◫',
+  g2048: '⊞',
+  match3: '🍓',
   breakout: '⬢',
   yutnori: '⚂',
 };

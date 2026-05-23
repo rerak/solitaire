@@ -1,7 +1,14 @@
 import { apiRequest } from './client';
 
 export type DailyMission = {
-  game_type: 'solitaire' | 'freecell' | 'tetris' | 'breakout' | 'yutnori';
+  game_type:
+    | 'solitaire'
+    | 'freecell'
+    | 'tetris'
+    | 'breakout'
+    | 'yutnori'
+    | 'g2048'
+    | 'match3';
   label: string;
   threshold: number;
   current: number;
