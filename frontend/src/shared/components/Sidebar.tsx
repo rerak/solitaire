@@ -1,5 +1,7 @@
 import { useAuth } from '../auth/AuthContext';
 import { useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { fetchUnreadGuestbook } from '../api/rooms';
 
 export type NavKey = 'lobby' | 'stats' | 'achievements' | 'leaderboards' | 'settings';
 
@@ -36,6 +38,14 @@ export function Sidebar({
 }: Props) {
   const { user, isGuest, logout } = useAuth();
   const [logoBroken, setLogoBroken] = useState(false);
+  const { data: unread } = useQuery({
+    queryKey: ['guestbook-unread'],
+    queryFn: fetchUnreadGuestbook,
+    enabled: !!user && !isGuest,
+    refetchInterval: 60_000, // 1분마다 갱신
+    staleTime: 30_000,
+  });
+  const unreadCount = unread?.count ?? 0;
 
   return (
     <aside className="ds-sidebar">
@@ -92,6 +102,19 @@ export function Sidebar({
           >
             <span className="ds-nav-dot" />
             <span>게임으로</span>
+          </button>
+        )}
+
+        {unreadCount > 0 && (
+          <button
+            type="button"
+            onClick={() => onNavigate('lobby')}
+            className="ds-inbox-badge"
+            title="내 방에 새 방명록"
+          >
+            <span>📨</span>
+            <span>방명록</span>
+            <span className="ds-inbox-badge__count">{unreadCount}</span>
           </button>
         )}
       </nav>

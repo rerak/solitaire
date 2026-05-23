@@ -210,6 +210,24 @@ async def room_ws(
                     {"type": "joined", "visitor": visitor.public_dict()},
                     exclude_user=user_id,
                 )
+            elif mtype == "chat":
+                # 채팅 — 빈 메시지/너무 긴 메시지 무시
+                raw = msg.get("message")
+                if not isinstance(raw, str):
+                    continue
+                text_msg = raw.strip()
+                if not text_msg or len(text_msg) > 200:
+                    continue
+                # 모든 참가자 (본인 포함) 에게 broadcast — 본인 채팅이 채팅창에 보이도록.
+                await _broadcast(
+                    room,
+                    {
+                        "type": "chat",
+                        "user_id": user_id,
+                        "name": visitor.name,
+                        "message": text_msg,
+                    },
+                )
     except WebSocketDisconnect:
         pass
     except Exception as e:

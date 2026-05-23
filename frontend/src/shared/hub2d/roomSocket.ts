@@ -16,11 +16,19 @@ export type Visitor = {
   facing: 'down' | 'up' | 'left' | 'right';
 };
 
+export type ChatMessage = {
+  user_id: number;
+  name: string;
+  message: string;
+  at: number; // 클라 수신 시각 (ms)
+};
+
 export type RoomSocketHandlers = {
   onPresence?: (visitors: Visitor[]) => void;
   onJoined?: (v: Visitor) => void;
   onLeft?: (userId: number) => void;
   onMove?: (userId: number, x: number, y: number, facing: Visitor['facing']) => void;
+  onChat?: (m: ChatMessage) => void;
   onOpen?: () => void;
   onClose?: () => void;
   onError?: (msg: string) => void;
@@ -76,6 +84,13 @@ export class RoomSocket {
     this._send({ type: 'move', x, y, facing });
   }
 
+  /** 채팅 메시지 보내기 — 200자 제한, 서버가 검증. */
+  sendChat(message: string): void {
+    const trimmed = message.trim();
+    if (!trimmed) return;
+    this._send({ type: 'chat', message: trimmed.slice(0, 200) });
+  }
+
   private _send(payload: unknown): void {
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(payload));
@@ -116,6 +131,13 @@ export class RoomSocket {
           Number(m.y),
           (m.facing as Visitor['facing']) ?? 'down',
         );
+      } else if (t === 'chat') {
+        this.handlers.onChat?.({
+          user_id: Number(m.user_id),
+          name: String(m.name ?? ''),
+          message: String(m.message ?? ''),
+          at: Date.now(),
+        });
       } else if (t === 'error') {
         this.handlers.onError?.(String(m.message ?? '오류'));
       }

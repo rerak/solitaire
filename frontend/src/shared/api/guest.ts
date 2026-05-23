@@ -136,6 +136,10 @@ export function guestMockResponse(path: string, method: string): unknown | null 
   if (path.startsWith('/api/meta/')) {
     return null; // 실제 서버로 보내도록
   }
+  // 게스트도 안 읽은 방명록 카운트는 0 으로 noop — 사이드바 배지가 throw 안 하도록.
+  if (path === '/api/rooms/guestbook/unread-count') {
+    return { count: 0 };
+  }
   // 다른 유저의 룸 정보 — 게스트는 친구 방문 불가. 명시적으로 차단.
   if (path.startsWith('/api/rooms/')) {
     return null; // null 이면 위에서 throw "게스트는 사용할 수 없는 기능"

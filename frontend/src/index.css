@@ -2695,6 +2695,177 @@ body {
 }
 
 /* =====================================================================
+ * 룸 채팅 패널 — MyRoom 우하단 토글 가능 채팅창
+ * ===================================================================== */
+.ds-roomchat {
+  position: absolute;
+  right: 12px;
+  bottom: 56px;
+  width: 280px;
+  max-width: calc(100% - 24px);
+  background: rgba(10, 5, 20, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 5;
+}
+.ds-roomchat--closed {
+  width: 70px;
+}
+.ds-roomchat__toggle {
+  align-self: flex-end;
+  padding: 4px 10px;
+  background: transparent;
+  border: none;
+  color: #fbeeff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ds-roomchat__toggle:hover {
+  background: rgba(168, 85, 247, 0.15);
+}
+.ds-roomchat__list {
+  max-height: 160px;
+  overflow-y: auto;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ds-roomchat__empty {
+  margin: 0;
+  font-size: 11px;
+  color: rgba(229, 231, 235, 0.5);
+  text-align: center;
+  padding: 12px 0;
+}
+.ds-roomchat__line {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #fbeeff;
+  word-break: break-word;
+}
+.ds-roomchat__name {
+  font-weight: 700;
+  color: #c084fc;
+  margin-right: 6px;
+}
+.ds-roomchat__form {
+  border-top: 1px solid rgba(168, 85, 247, 0.3);
+  padding: 6px 8px;
+}
+.ds-roomchat__input {
+  width: 100%;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  border-radius: 4px;
+  color: #fbeeff;
+  font-size: 12px;
+}
+.ds-roomchat__input:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* === Inbox 배지 — 사이드바 === */
+.ds-inbox-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0 0;
+  padding: 8px 12px;
+  background: rgba(168, 85, 247, 0.18);
+  border: 1px solid rgba(168, 85, 247, 0.5);
+  border-radius: 6px;
+  color: #fbeeff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  animation: ds-inbox-glow 2s ease-in-out infinite;
+}
+.ds-inbox-badge:hover {
+  background: rgba(168, 85, 247, 0.28);
+}
+.ds-inbox-badge__count {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  background: var(--color-primary, #a855f7);
+  border-radius: 11px;
+  font-size: 11px;
+  color: #fff;
+  font-weight: 700;
+}
+@keyframes ds-inbox-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0); }
+  50% { box-shadow: 0 0 8px 2px rgba(168, 85, 247, 0.4); }
+}
+
+/* === MyRoom 액션 버튼들 (디스코, 스크린샷) === */
+.ds-myroom__actions {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 5;
+}
+.ds-myroom__action-btn {
+  padding: 6px 12px;
+  background: rgba(10, 5, 20, 0.7);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  border-radius: 999px;
+  color: #fbeeff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  letter-spacing: 0.5px;
+}
+.ds-myroom__action-btn:hover {
+  background: rgba(168, 85, 247, 0.25);
+  border-color: rgba(168, 85, 247, 0.7);
+}
+
+/* === 디스코 모드 — 바닥/배경 색이 비트에 맞춰 변함 === */
+.ds-myroom__canvas--disco {
+  animation: ds-myroom-disco 0.8s linear infinite;
+}
+@keyframes ds-myroom-disco {
+  0%   { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0) inset, 0 12px 40px rgba(0, 0, 0, 0.5); }
+  25%  { box-shadow: 0 0 80px 20px rgba(168, 85, 247, 0.35) inset, 0 12px 40px rgba(0, 0, 0, 0.5); }
+  50%  { box-shadow: 0 0 80px 20px rgba(244, 114, 182, 0.35) inset, 0 12px 40px rgba(0, 0, 0, 0.5); }
+  75%  { box-shadow: 0 0 80px 20px rgba(34, 211, 238, 0.35) inset, 0 12px 40px rgba(0, 0, 0, 0.5); }
+  100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0) inset, 0 12px 40px rgba(0, 0, 0, 0.5); }
+}
+.ds-myroom__canvas--disco .ds-myroom__svg {
+  animation: ds-myroom-disco-hue 0.8s linear infinite;
+}
+@keyframes ds-myroom-disco-hue {
+  0%   { filter: hue-rotate(0deg) brightness(1.05); }
+  25%  { filter: hue-rotate(60deg) brightness(1.15); }
+  50%  { filter: hue-rotate(180deg) brightness(1.1); }
+  75%  { filter: hue-rotate(300deg) brightness(1.15); }
+  100% { filter: hue-rotate(360deg) brightness(1.05); }
+}
+
+/* =====================================================================
  * 방명록 — MyRoom 하단 메시지 패널
  * ===================================================================== */
 .ds-guestbook {

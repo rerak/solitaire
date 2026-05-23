@@ -20,7 +20,7 @@ import {
 } from '../api/rooms';
 import { PageHeader } from '../components/PageHeader';
 import { Button } from '../components/Button';
-import { RoomSocket, type Visitor } from './roomSocket';
+import { RoomSocket, type ChatMessage, type Visitor } from './roomSocket';
 
 const ROOM_W = 1000;
 const ROOM_H = 580;
@@ -33,6 +33,7 @@ type Props = {
   onBackHome: () => void;
   onBackToHub: () => void;
 };
+
 
 export function MyRoom({ visitingRoomCode, onVisit, onBackHome, onBackToHub }: Props) {
   const { user, isGuest } = useAuth();
@@ -81,7 +82,7 @@ export function MyRoom({ visitingRoomCode, onVisit, onBackHome, onBackToHub }: P
           <ErrorPanel onBack={onBackHome} />
         )}
 
-        {room && <RoomCanvas room={room} />}
+        {room && <RoomCanvas room={room} onUseComputer={onBackToHub} />}
         {room && !isGuest && <GuestbookPanel roomCode={room.room_code} isOwn={isOwn} />}
 
         {isOwn && !isGuest && room && (
@@ -191,7 +192,13 @@ type Vec2 = { x: number; y: number };
  * WebSocket 으로 같은 방 모든 참가자의 위치를 실시간 공유.
  * 내 입력은 즉시 로컬 렌더 + 서버 broadcast.
  */
-function RoomCanvas({ room }: { room: RoomPublic }) {
+function RoomCanvas({
+  room,
+  onUseComputer,
+}: {
+  room: RoomPublic;
+  onUseComputer?: () => void;
+}) {
   const { appearance: myAppearance } = useCharacter();
   const { user } = useAuth();
 
@@ -211,6 +218,22 @@ function RoomCanvas({ room }: { room: RoomPublic }) {
   const sockRef = useRef<RoomSocket | null>(null);
   const lastSentAtRef = useRef(0);
   const SEND_INTERVAL = 100; // ms — ~10Hz
+
+  // 채팅 메시지 (최근 50개) + 캐릭터 머리 위 말풍선 (user_id → 최근 메시지 + 만료 시각)
+  const [chatLog, setChatLog] = useState<ChatMessage[]>([]);
+  const [bubbles, setBubbles] = useState<Record<number, { text: string; expires: number }>>({});
+
+  // 디스코 모드 — 본인 방에서만 토글 가능, 모든 방문자 같이 봄 (로컬만 — 추후 broadcast 가능)
+  const [disco, setDisco] = useState(false);
+
+  // 가구 클릭 → 캐릭터 워프
+  const teleport = (x: number, y: number, facing: 'down' | 'up' | 'left' | 'right') => {
+    myPosRef.current.x = x;
+    myPosRef.current.y = y;
+    setMyPos({ x, y });
+    setMyFacing(facing);
+    if (sockRef.current) sockRef.current.sendMove(x, y, facing);
+  };
 
   // WebSocket 연결 — 방이 바뀔 때마다 새로 연결
   useEffect(() => {
@@ -237,6 +260,14 @@ function RoomCanvas({ room }: { room: RoomPublic }) {
           if (!v) return cur;
           return { ...cur, [uid]: { ...v, x, y, facing } };
         });
+      },
+      onChat: (m) => {
+        setChatLog((cur) => [...cur, m].slice(-50));
+        // 말풍선 5초간 유지
+        setBubbles((cur) => ({
+          ...cur,
+          [m.user_id]: { text: m.message, expires: Date.now() + 5000 },
+        }));
       },
     });
     sock.connect();
@@ -314,17 +345,62 @@ function RoomCanvas({ room }: { room: RoomPublic }) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  // 말풍선 만료 — 1초마다 청소
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setBubbles((cur) => {
+        const now = Date.now();
+        let changed = false;
+        const next: typeof cur = {};
+        for (const [k, v] of Object.entries(cur)) {
+          if (v.expires > now) next[Number(k)] = v;
+          else changed = true;
+        }
+        return changed ? next : cur;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
   // 다른 방문자들 (자기 제외)
   const others = useMemo(() => {
     if (!user) return Object.values(visitors);
     return Object.values(visitors).filter((v) => v.user_id !== user.id);
   }, [visitors, user]);
 
+  const isOwner = user?.id === room.room_code;
+  const svgScreenshotRef = useRef<SVGSVGElement>(null);
+
+  async function takeScreenshot() {
+    const svg = svgScreenshotRef.current;
+    if (!svg) return;
+    const xml = new XMLSerializer().serializeToString(svg);
+    const svg64 = btoa(unescape(encodeURIComponent(xml)));
+    const url = `data:image/svg+xml;base64,${svg64}`;
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = ROOM_W;
+      canvas.height = ROOM_H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.fillStyle = '#1f1633';
+      ctx.fillRect(0, 0, ROOM_W, ROOM_H);
+      ctx.drawImage(img, 0, 0);
+      const dataUrl = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `myroom-${room.display_name}-${Date.now()}.png`;
+      a.click();
+    };
+    img.src = url;
+  }
+
   return (
-    <div className="ds-myroom__canvas">
-      <svg viewBox={`0 0 ${ROOM_W} ${ROOM_H}`} className="ds-myroom__svg">
+    <div className={`ds-myroom__canvas${disco ? ' ds-myroom__canvas--disco' : ''}`}>
+      <svg ref={svgScreenshotRef} viewBox={`0 0 ${ROOM_W} ${ROOM_H}`} className="ds-myroom__svg">
         <Background />
-        <Furniture />
+        <Furniture onTeleport={teleport} onUseComputer={onUseComputer} />
         {/* 다른 방문자들 (서버에서 받은 위치로 렌더) */}
         {others.map((v) => (
           <RoomCharacter
@@ -334,6 +410,7 @@ function RoomCanvas({ room }: { room: RoomPublic }) {
             y={v.y}
             facing={v.facing}
             label={`${v.name} (Lv ${v.level})`}
+            bubble={bubbles[v.user_id]?.text}
           />
         ))}
         {/* 내 캐릭터 — 로컬 위치 즉시 반영 */}
@@ -343,12 +420,101 @@ function RoomCanvas({ room }: { room: RoomPublic }) {
           y={myPos.y}
           facing={myFacing}
           label={user?.id === room.room_code ? `${room.display_name} (나)` : '나'}
+          bubble={user ? bubbles[user.id]?.text : undefined}
         />
       </svg>
+      <ChatPanel
+        log={chatLog}
+        onSend={(msg) => sockRef.current?.sendChat(msg)}
+        connected={!!sockRef.current}
+      />
+      <div className="ds-myroom__actions">
+        {isOwner && (
+          <button
+            type="button"
+            className="ds-myroom__action-btn"
+            onClick={() => setDisco((v) => !v)}
+          >
+            {disco ? '☀️ 디스코 끄기' : '🌙 디스코 켜기'}
+          </button>
+        )}
+        <button
+          type="button"
+          className="ds-myroom__action-btn"
+          onClick={takeScreenshot}
+        >
+          📸 스크린샷
+        </button>
+      </div>
       <div className="ds-hub2d__hint">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</span>
         <span>이 방 안의 사람: {Object.keys(visitors).length}명</span>
+        <span>소파/컴퓨터 클릭 · 채팅</span>
       </div>
+    </div>
+  );
+}
+
+function ChatPanel({
+  log,
+  onSend,
+  connected,
+}: {
+  log: ChatMessage[];
+  onSend: (msg: string) => void;
+  connected: boolean;
+}) {
+  const [input, setInput] = useState('');
+  const [open, setOpen] = useState(true);
+  const listRef = useRef<HTMLDivElement>(null);
+  // 새 메시지 도착 시 자동 스크롤
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+  }, [log.length]);
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!input.trim() || !connected) return;
+    onSend(input);
+    setInput('');
+  }
+  return (
+    <div className={`ds-roomchat${open ? '' : ' ds-roomchat--closed'}`}>
+      <button
+        type="button"
+        className="ds-roomchat__toggle"
+        onClick={() => setOpen((v) => !v)}
+        aria-label={open ? '채팅 접기' : '채팅 펴기'}
+      >
+        💬 {open ? '–' : '+'}
+      </button>
+      {open && (
+        <>
+          <div ref={listRef} className="ds-roomchat__list">
+            {log.length === 0 ? (
+              <p className="ds-roomchat__empty">방 안에서 대화를 시작하세요.</p>
+            ) : (
+              log.map((m, i) => (
+                <div key={i} className="ds-roomchat__line">
+                  <span className="ds-roomchat__name">{m.name}</span>
+                  <span className="ds-roomchat__msg">{m.message}</span>
+                </div>
+              ))
+            )}
+          </div>
+          <form onSubmit={submit} className="ds-roomchat__form">
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={connected ? '메시지...' : '연결 중...'}
+              maxLength={200}
+              disabled={!connected}
+              className="ds-roomchat__input"
+            />
+          </form>
+        </>
+      )}
     </div>
   );
 }
@@ -397,25 +563,44 @@ function Background() {
   );
 }
 
-function Furniture() {
+function Furniture({
+  onTeleport,
+  onUseComputer,
+}: {
+  onTeleport?: (x: number, y: number, facing: 'down' | 'up' | 'left' | 'right') => void;
+  onUseComputer?: () => void;
+}) {
   return (
     <g>
       {/* 카펫 */}
       <ellipse cx="500" cy="380" rx="260" ry="80" fill="#a855f7" opacity="0.25" />
       <ellipse cx="500" cy="380" rx="220" ry="62" fill="#a855f7" opacity="0.35" />
-      {/* 소파 */}
-      <rect x="60" y="430" width="180" height="60" rx="8" fill="#3b3a52" stroke="#1f1633" strokeWidth="2" />
-      <rect x="60" y="410" width="180" height="30" rx="8" fill="#4b4a62" stroke="#1f1633" strokeWidth="2" />
-      <rect x="55" y="420" width="20" height="70" rx="4" fill="#3b3a52" stroke="#1f1633" strokeWidth="2" />
-      <rect x="225" y="420" width="20" height="70" rx="4" fill="#3b3a52" stroke="#1f1633" strokeWidth="2" />
+      {/* 소파 — 클릭하면 캐릭터가 그 위에 앉음 */}
+      <g
+        style={{ cursor: onTeleport ? 'pointer' : 'default' }}
+        onClick={() => onTeleport?.(150, 440, 'down')}
+      >
+        <rect x="60" y="430" width="180" height="60" rx="8" fill="#3b3a52" stroke="#1f1633" strokeWidth="2" />
+        <rect x="60" y="410" width="180" height="30" rx="8" fill="#4b4a62" stroke="#1f1633" strokeWidth="2" />
+        <rect x="55" y="420" width="20" height="70" rx="4" fill="#3b3a52" stroke="#1f1633" strokeWidth="2" />
+        <rect x="225" y="420" width="20" height="70" rx="4" fill="#3b3a52" stroke="#1f1633" strokeWidth="2" />
+        <title>클릭하면 소파에 앉습니다</title>
+      </g>
       {/* 책상 */}
       <rect x="760" y="380" width="180" height="40" fill="#5c3a1d" stroke="#3b2410" strokeWidth="2" />
       <rect x="770" y="420" width="10" height="80" fill="#5c3a1d" stroke="#3b2410" strokeWidth="2" />
       <rect x="920" y="420" width="10" height="80" fill="#5c3a1d" stroke="#3b2410" strokeWidth="2" />
-      {/* 책상 위 컴퓨터 */}
-      <rect x="800" y="340" width="80" height="44" fill="#1f1633" stroke="#0c0a1a" strokeWidth="2" />
-      <rect x="804" y="344" width="72" height="34" fill="#06b6d4" opacity="0.6" />
-      <rect x="830" y="384" width="20" height="6" fill="#3b3a52" />
+      {/* 책상 위 컴퓨터 — 클릭하면 게임 허브로 */}
+      <g
+        style={{ cursor: onUseComputer ? 'pointer' : 'default' }}
+        onClick={() => onUseComputer?.()}
+      >
+        <rect x="800" y="340" width="80" height="44" fill="#1f1633" stroke="#0c0a1a" strokeWidth="2" />
+        <rect x="804" y="344" width="72" height="34" fill="#06b6d4" opacity="0.6" />
+        <rect x="830" y="384" width="20" height="6" fill="#3b3a52" />
+        <text x="840" y="368" textAnchor="middle" fill="#fff" fontSize="9" fontWeight="700" style={{ pointerEvents: 'none' }}>HUB</text>
+        <title>컴퓨터를 켜서 게임 허브로 돌아갑니다</title>
+      </g>
       {/* 식물 */}
       <rect x="380" y="460" width="50" height="40" fill="#7c2d12" />
       <ellipse cx="405" cy="450" rx="32" ry="18" fill="#22c55e" />
@@ -446,6 +631,7 @@ function RoomCharacter({
   y,
   facing,
   label,
+  bubble,
 }: {
   appearance: {
     skin_color: string;
@@ -459,13 +645,36 @@ function RoomCharacter({
   y: number;
   facing: 'down' | 'up' | 'left' | 'right';
   label: string;
+  bubble?: string;
 }) {
   const eyeOffsetX = facing === 'left' ? -3 : facing === 'right' ? 3 : 0;
   const eyeOffsetY = facing === 'up' ? -3 : 0;
   const showEyes = facing !== 'up';
 
+  // 말풍선 너비 — 글자 수 기준 대략
+  const bubbleWidth = bubble ? Math.max(70, Math.min(220, bubble.length * 8 + 20)) : 0;
+
   return (
     <g transform={`translate(${x}, ${y})`} style={{ pointerEvents: 'none' }}>
+      {/* 채팅 말풍선 — 5초 표시 */}
+      {bubble && (
+        <g transform="translate(0, -78)">
+          <rect
+            x={-bubbleWidth / 2}
+            y={-12}
+            width={bubbleWidth}
+            height={24}
+            rx={12}
+            fill="rgba(253, 224, 71, 0.95)"
+            stroke="#92400e"
+            strokeWidth="1.5"
+          />
+          <polygon points={`-6,12 0,20 6,12`} fill="rgba(253, 224, 71, 0.95)" stroke="#92400e" strokeWidth="1.5" />
+          <text y="4" textAnchor="middle" fill="#3b2410" fontSize="12" fontWeight="600">
+            {bubble.length > 30 ? `${bubble.slice(0, 30)}…` : bubble}
+          </text>
+        </g>
+      )}
       {/* 이름표 */}
       <rect x="-50" y="-44" width="100" height="18" rx="9" fill="rgba(10, 5, 20, 0.85)" stroke="#a855f7" strokeWidth="1" />
       <text y="-31" textAnchor="middle" fill="#e9d5ff" fontSize="11" fontWeight="700">

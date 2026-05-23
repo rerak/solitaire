@@ -34,3 +34,7 @@ export function postGuestbook(roomCode: number, message: string): Promise<Guestb
     body: { message },
   });
 }
+
+export function fetchUnreadGuestbook(): Promise<{ count: number }> {
+  return apiRequest<{ count: number }>('/api/rooms/guestbook/unread-count');
+}

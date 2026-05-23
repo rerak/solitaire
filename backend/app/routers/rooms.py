@@ -9,13 +9,19 @@
 """
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from ..shared.deps import CurrentUser, DbSession
 from ..shared.models import RoomGuestbookEntry, User, UserCharacter
 from ..shared.schemas import GuestbookCreate, GuestbookEntryPublic, RoomPublic
 from ..shared.services.progression import ProgressionSnapshot
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
 
 router = APIRouter(prefix="/api/rooms", tags=["rooms"])
 
@@ -64,6 +70,27 @@ def get_room(room_code: int, _: CurrentUser, db: DbSession) -> RoomPublic:
 
 def _display_name(user: User) -> str:
     return user.email.split("@", 1)[0] if user.email else f"player-{user.id}"
+
+
+@router.get(
+    "/guestbook/unread-count",
+    summary="내 방의 안 읽은 방명록 개수",
+)
+def unread_guestbook(user: CurrentUser, db: DbSession) -> dict[str, int]:
+    """클라이언트가 localStorage 에 마지막 본 시각을 보내거나, 단순히 전체 개수를 보고
+    하루치 이내 작성된 글 수를 카운트. 여기선 단순화 — 본인 방 최근 24h 방명록 개수.
+    """
+    from datetime import timedelta
+    cutoff = _utcnow() - timedelta(hours=24)
+    cnt = db.execute(
+        select(func.count(RoomGuestbookEntry.id)).where(
+            RoomGuestbookEntry.room_owner_id == user.id,
+            RoomGuestbookEntry.created_at >= cutoff,
+            # 본인이 자기 방에 남긴 메모는 제외
+            RoomGuestbookEntry.visitor_id != user.id,
+        )
+    ).scalar_one()
+    return {"count": int(cnt or 0)}
 
 
 @router.get(

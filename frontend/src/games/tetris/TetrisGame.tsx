@@ -47,7 +47,20 @@ function useCellSize(): number {
   return size;
 }
 
+type TetrisMode = 'classic' | 'sprint40' | 'marathon100';
+const MODE_TARGET: Record<TetrisMode, number> = {
+  classic: Infinity,
+  sprint40: 40,
+  marathon100: 100,
+};
+const MODE_LABEL: Record<TetrisMode, string> = {
+  classic: '클래식 (무한)',
+  sprint40: '스프린트 40줄',
+  marathon100: '마라톤 100줄',
+};
+
 export function TetrisGame({ onEndGame }: Props) {
+  const [mode, setMode] = useState<TetrisMode>('classic');
   const [state, setState] = useState<GameState>(() => createGame());
   const cell = useCellSize();
   const stateRef = useRef(state);
@@ -61,6 +74,19 @@ export function TetrisGame({ onEndGame }: Props) {
   const reportedRef = useRef<boolean>(false);
   const [reportError, setReportError] = useState<string | null>(null);
   const [savedInfo, setSavedInfo] = useState<{ best: boolean } | null>(null);
+  // Sprint/Marathon 클리어 시간 (ms). 0 = 아직 미달성.
+  const [clearTimeMs, setClearTimeMs] = useState(0);
+
+  // 목표 줄 달성 감지 — 모드별
+  useEffect(() => {
+    const target = MODE_TARGET[mode];
+    if (state.lines >= target && clearTimeMs === 0 && !state.isGameOver) {
+      const elapsed = Date.now() - startedAtRef.current;
+      setClearTimeMs(elapsed);
+      // 게임오버 처리 (보고는 기존 useEffect 가 함)
+      setState((s) => ({ ...s, isGameOver: true }));
+    }
+  }, [state.lines, state.isGameOver, mode, clearTimeMs]);
 
   // 키보드 입력
   useEffect(() => {
@@ -127,8 +153,14 @@ export function TetrisGame({ onEndGame }: Props) {
     reportedRef.current = false;
     setReportError(null);
     setSavedInfo(null);
+    setClearTimeMs(0);
     setState(createGame());
   }, []);
+
+  function changeMode(m: TetrisMode) {
+    setMode(m);
+    handleRestart();
+  }
 
   // 라인 클리어 시 펫이 dance — 직전 lines 와 비교 + 시각 효과
   const prevLinesRef = useRef(state.lines);
@@ -196,7 +228,7 @@ export function TetrisGame({ onEndGame }: Props) {
     <div className="ds-page">
       <div className="ds-page__inner" style={{ maxWidth: 720 }}>
         <PageHeader
-          eyebrow="진행 중"
+          eyebrow={`모드 — ${MODE_LABEL[mode]}`}
           title="테트리스"
           actions={
             <>
@@ -217,6 +249,29 @@ export function TetrisGame({ onEndGame }: Props) {
           }
         />
 
+        <div className="flex flex-wrap gap-2 mb-4">
+          {(['classic', 'sprint40', 'marathon100'] as TetrisMode[]).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => changeMode(m)}
+              className="ds-btn ds-btn--secondary"
+              style={{
+                padding: '6px 12px',
+                borderColor: mode === m ? 'var(--color-primary)' : undefined,
+                borderWidth: mode === m ? 2 : 1,
+              }}
+            >
+              {MODE_LABEL[m]}
+            </button>
+          ))}
+          {mode !== 'classic' && (
+            <span className="ds-caption" style={{ alignSelf: 'center', marginLeft: 8 }}>
+              목표: {MODE_TARGET[mode]}줄 · 진행: {state.lines}/{MODE_TARGET[mode]}
+            </span>
+          )}
+        </div>
+
         <div className="flex flex-wrap items-start gap-6">
           {/* 보드 */}
           <div className="relative" ref={boardWrapRef}>
@@ -227,8 +282,12 @@ export function TetrisGame({ onEndGame }: Props) {
             )}
             {state.isGameOver && (
               <Overlay
-                title="게임 오버"
-                subtitle={`최종 점수 ${state.score.toLocaleString('en-US')}`}
+                title={clearTimeMs > 0 ? '🏁 클리어!' : '게임 오버'}
+                subtitle={
+                  clearTimeMs > 0
+                    ? `${MODE_TARGET[mode]}줄 완료 — ${formatClearTime(clearTimeMs)}`
+                    : `최종 점수 ${state.score.toLocaleString('en-US')}`
+                }
                 badge={
                   reportError
                     ? `저장 실패: ${reportError}`
@@ -472,3 +531,10 @@ function Overlay({
 // 사용하지 않는 import 정리
 const _unused: Cell = 0;
 void _unused;
+
+function formatClearTime(ms: number): string {
+  const totalSec = ms / 1000;
+  const m = Math.floor(totalSec / 60);
+  const s = (totalSec - m * 60).toFixed(2);
+  return m > 0 ? `${m}분 ${s}초` : `${s}초`;
+}
