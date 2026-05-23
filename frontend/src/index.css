@@ -3249,43 +3249,15 @@ body {
   margin-top: 24px;
 }
 
-/* === 모바일 반응형 === */
-@media (max-width: 720px) {
-  .ds-sidebar {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    top: auto;
-    width: 100%;
-    height: 56px;
-    flex-direction: row;
-    padding: 0 8px;
-    border-right: none;
-    border-top: 1px solid var(--color-hairline);
-    overflow-x: auto;
-    z-index: 50;
-  }
-  .ds-sidebar__brand-button { display: none; }
-  .ds-sidebar__footer { display: none; }
-  .ds-sidebar__nav {
-    display: flex;
-    flex-direction: row;
-    flex: 1;
-    gap: 4px;
-    overflow-x: auto;
-  }
-  .ds-nav-item {
-    flex-direction: column;
-    font-size: 10px;
-    padding: 4px 8px;
-    min-width: 56px;
-    gap: 2px;
-  }
-  .ds-nav-item__icon { margin: 0; }
-  .ds-nav-item span { font-size: 10px; }
-  .ds-app-shell__main {
-    padding-bottom: 70px !important;
-    margin-left: 0 !important;
-  }
+/* === 모바일 추가 조정 === */
+@media (max-width: 600px) {
+  /* 페이지 패딩 줄이고 헤더 폰트 다이얼 다운 */
+  .ds-page { padding: 12px 8px; }
+  .ds-page__inner { padding: 0 4px; }
+  .ds-display { font-size: 26px !important; }
+  .ds-page__header { gap: 8px; flex-wrap: wrap; }
+  .ds-daily-grid { gap: 12px; }
+  .ds-daily-card { padding: 12px 14px; }
+  .ds-daily-card__head { flex-direction: column; align-items: stretch; }
+  .ds-shop-grid { grid-template-columns: repeat(2, 1fr); }
 }
