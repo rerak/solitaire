@@ -35,9 +35,6 @@ const SettingsPage = lazy(() =>
 const StatsPage = lazy(() =>
   import('./shared/components/StatsPage').then((m) => ({ default: m.StatsPage })),
 );
-const PetCat3D = lazy(() =>
-  import('./shared/hub3d/PetCat3D').then((m) => ({ default: m.PetCat3D })),
-);
 const GameBoard = lazy(() =>
   import('./games/solitaire/components/GameBoard').then((m) => ({ default: m.GameBoard })),
 );
@@ -185,9 +182,6 @@ function AppContent() {
       >
         <Suspense fallback={<LoadingFallback />}>{renderView()}</Suspense>
       </AppShell>
-      <Suspense fallback={null}>
-        <PetCat3D />
-      </Suspense>
       <EffectsLayer />
       <LevelUpToast />
     </>
