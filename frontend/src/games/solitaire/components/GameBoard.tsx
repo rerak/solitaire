@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../shared/auth/AuthContext';
-import { signalPet } from '../../../shared/components/petEvents';
 import { triggerFx } from '../../../shared/fx/effectsBus';
 import { playBgm, playSfx } from '../../../shared/fx/sound';
 import { HiOutlineEye, HiOutlineLightBulb, HiOutlineBolt, HiOutlineSparkles } from 'react-icons/hi2';
@@ -289,7 +288,6 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   useEffect(() => {
     if (!won || reported) return;
     setReported(true);
-    signalPet('cheer');
     playSfx('gameWin');
     completeSolitaireGame({
       difficulty: state.difficulty,
@@ -306,7 +304,6 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
         queryClient.setQueryData(['stats'], resp.stats);
         queryClient.invalidateQueries({ queryKey: ['stats'] });
         queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
-        queryClient.invalidateQueries({ queryKey: ['pet'] });
         queryClient.invalidateQueries({ queryKey: ['achievements'] });
         if (resp.progression) auth.updateProgression(resp.progression);
         if (resp.xp_reward) auth.reportReward(resp.xp_reward);

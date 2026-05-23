@@ -407,7 +407,6 @@ async def _record_yutnori_results(room) -> None:
                     "yutnori", won=(state.winner == p.idx)
                 )
                 progression_svc.grant_xp(db, user, amount, src)
-                progression_svc.grant_treat(db, user, 1)
         db.commit()
     except Exception as e:  # noqa: BLE001
         log.exception("Failed to record yutnori results: %s", e)

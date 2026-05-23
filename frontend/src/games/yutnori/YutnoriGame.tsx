@@ -4,7 +4,6 @@ import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
 import { useAuth } from '../../shared/auth/AuthContext';
-import { signalPet } from '../../shared/components/petEvents';
 import { triggerFx } from '../../shared/fx/effectsBus';
 import { playBgm, playSfx } from '../../shared/fx/sound';
 import { YutnoriSocket } from './socket';
@@ -52,11 +51,9 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
         setState((prev) => {
           // 게임 종료 순간에 한 번만 펫이 환호/시무룩
           if (prev && prev.phase !== 'finished' && s.phase === 'finished') {
-            signalPet(s.winner === playerIdx ? 'cheer' : 'sad');
             playSfx(s.winner === playerIdx ? 'gameWin' : 'gameLose');
             // 일일 미션 진행도 갱신 — 윷놀이 한 판 완료
             queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
-            queryClient.invalidateQueries({ queryKey: ['pet'] });
             queryClient.invalidateQueries({ queryKey: ['stats'] });
           }
           return s;
@@ -158,7 +155,6 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
 
   function handleThrow() {
     setThrowing(true);
-    signalPet('look'); // 윷 던지는 동안 펫이 위 올려다봄
     sockRef.current?.throw_();
     // 안전 장치: 서버 응답이 오지 않으면 3초 후 강제 해제
     if (throwingTimer.current !== null) window.clearTimeout(throwingTimer.current);

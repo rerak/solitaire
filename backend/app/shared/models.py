@@ -34,9 +34,6 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     # RPG 진행: 누적 XP. 레벨은 코드에서 파생 (xp/level 공식은 services/progression).
     total_xp: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
-    # 펫 츄르 — 게임 한 판마다 1, 잡식성 진화 단계 결정 (0-9 baby, 10-29 kitten,
-    # 30-79 adult, 80+ legend).
-    pet_treats: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
     def __repr__(self) -> str:  # pragma: no cover
         return f"<User id={self.id} email={self.email!r}>"

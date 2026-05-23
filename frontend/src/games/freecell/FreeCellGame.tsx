@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
-import { signalPet } from '../../shared/components/petEvents';
 import { triggerFx } from '../../shared/fx/effectsBus';
 import { playBgm, playSfx } from '../../shared/fx/sound';
 import { Button } from '../../shared/components/Button';
@@ -223,7 +222,6 @@ export function FreeCellGame({ design, onEndGame }: Props) {
   useEffect(() => {
     if (!won || reported) return;
     setReported(true);
-    signalPet('cheer');
     playSfx('gameWin');
     completeFreeCellGame({
       won: true,
@@ -234,7 +232,6 @@ export function FreeCellGame({ design, onEndGame }: Props) {
         queryClient.setQueryData(['stats'], resp.stats);
         queryClient.invalidateQueries({ queryKey: ['stats'] });
         queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
-        queryClient.invalidateQueries({ queryKey: ['pet'] });
         queryClient.invalidateQueries({ queryKey: ['achievements'] });
         if (resp.progression) auth.updateProgression(resp.progression);
         if (resp.xp_reward) auth.reportReward(resp.xp_reward);

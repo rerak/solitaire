@@ -22,7 +22,7 @@ import { fetchYutnoriRoomInfo } from './games/yutnori/api';
 import type { PlayerIdx } from './games/yutnori/types';
 
 // 무거운 컴포넌트는 lazy-load — 첫 화면(허브)에 필요 없는 것 우선.
-// three.js 의존성이 있는 PetCat3D 와 게임 컴포넌트들이 가장 크다.
+// 게임 컴포넌트, 설정/통계/리더보드 페이지, MyRoom 이 각각 별도 청크.
 const AchievementsPage = lazy(() =>
   import('./shared/components/AchievementsPage').then((m) => ({ default: m.AchievementsPage })),
 );

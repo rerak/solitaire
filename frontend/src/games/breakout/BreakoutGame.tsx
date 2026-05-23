@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
-import { signalPet } from '../../shared/components/petEvents';
 import { triggerFx } from '../../shared/fx/effectsBus';
 import { playBgm, playSfx } from '../../shared/fx/sound';
 import { Button } from '../../shared/components/Button';
@@ -78,7 +77,6 @@ export function BreakoutGame({ onEndGame }: Props) {
     const broken = stateRef.current.bricksBroken;
     if (broken - lastDancedAtRef.current >= 5) {
       lastDancedAtRef.current = broken;
-      signalPet('dance');
     }
   }, [hudTick]);
 
@@ -213,7 +211,6 @@ export function BreakoutGame({ onEndGame }: Props) {
     if (phase !== 'won' && phase !== 'lost') return;
     if (reportedRef.current) return;
     reportedRef.current = true;
-    signalPet(phase === 'won' ? 'cheer' : 'sad');
     playSfx(phase === 'won' ? 'gameWin' : 'gameLose');
     const s = stateRef.current;
     const elapsed = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
@@ -231,7 +228,6 @@ export function BreakoutGame({ onEndGame }: Props) {
         queryClient.setQueryData(['stats'], resp.stats);
         queryClient.invalidateQueries({ queryKey: ['stats'] });
         queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
-        queryClient.invalidateQueries({ queryKey: ['pet'] });
         queryClient.invalidateQueries({ queryKey: ['achievements'] });
         if (resp.progression) auth.updateProgression(resp.progression);
         if (resp.xp_reward) auth.reportReward(resp.xp_reward);

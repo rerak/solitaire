@@ -140,10 +140,6 @@ export function guestMockResponse(path: string, method: string): unknown | null 
   if (path === '/api/rooms/guestbook/unread-count') {
     return { count: 0 };
   }
-  // 펫 상태 — 게스트는 진행 안 됨, 항상 kitten 단계.
-  if (path === '/api/pet') {
-    return { treats: 0, stage: 'kitten', next_threshold: 10 };
-  }
   // 룸 layout — 게스트는 빈 배치로 (편집 불가)
   if (path === '/api/rooms/layout' && method === 'PUT') {
     return { items: [] };

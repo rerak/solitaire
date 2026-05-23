@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
-import { signalPet } from '../../shared/components/petEvents';
 import { triggerFx } from '../../shared/fx/effectsBus';
 import { playBgm, playSfx } from '../../shared/fx/sound';
 import { completeTetrisGame } from './api';
@@ -195,7 +194,6 @@ export function TetrisGame({ onEndGame }: Props) {
   useEffect(() => {
     const cleared = state.lines - prevLinesRef.current;
     if (cleared > 0 && !state.isGameOver) {
-      signalPet('dance');
       const rect = boardWrapRef.current?.getBoundingClientRect();
       const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
       const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
@@ -231,7 +229,6 @@ export function TetrisGame({ onEndGame }: Props) {
     if (!state.isGameOver || reportedRef.current) return;
     reportedRef.current = true;
     // 점수 0 이면 시무룩, 그 외엔 환호
-    signalPet(state.score > 100 ? 'cheer' : 'sad');
     playSfx(state.score > 100 ? 'gameWin' : 'gameLose');
     const elapsed = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
     completeTetrisGame({
@@ -247,7 +244,6 @@ export function TetrisGame({ onEndGame }: Props) {
         queryClient.setQueryData(['stats'], resp.stats);
         queryClient.invalidateQueries({ queryKey: ['stats'] });
         queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
-        queryClient.invalidateQueries({ queryKey: ['pet'] });
         queryClient.invalidateQueries({ queryKey: ['achievements'] });
         if (resp.progression) auth.updateProgression(resp.progression);
         if (resp.xp_reward) auth.reportReward(resp.xp_reward);
