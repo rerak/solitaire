@@ -99,6 +99,12 @@ def xp_for_game(
         # 점수 100당 1 XP, 최대 200
         base = min(200, (score or 0) // 100)
         return max(5, base), "tetris-score"
+    if game_type == "g2048":
+        # 2048 점수 ~ 20000 범위. 점수 200당 1 XP. 우승 (2048 달성) 보너스 80.
+        base = min(150, (score or 0) // 200)
+        if won:
+            base += 80
+        return max(5, base), "2048-score"
     if game_type == "yutnori":
         return (80, "yutnori-win") if won else (20, "yutnori-loss")
     if game_type == "breakout":

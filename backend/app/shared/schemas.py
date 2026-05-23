@@ -77,7 +77,7 @@ class GameComplete(BaseModel):
     game_type 에 따라 필요한 필드가 다르다 — 라우터에서 분기 검증한다.
     """
 
-    game_type: str = Field(description="solitaire | tetris | breakout")
+    game_type: str = Field(description="solitaire | tetris | breakout | freecell | g2048")
     duration_seconds: int = Field(ge=0)
 
     # --- 솔리테어 전용 (game_type == 'solitaire' 일 때 필수) ---

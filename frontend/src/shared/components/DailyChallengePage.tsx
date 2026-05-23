@@ -22,19 +22,26 @@ import { PageHeader } from './PageHeader';
 type Props = {
   onPlaySolitaireDaily: () => void;
   onPlayTetrisDaily: () => void;
+  onPlay2048Daily: () => void;
 };
 
 const GAME_LABEL: Record<DailyGameType, string> = {
   solitaire: '솔리테어',
   tetris: '테트리스',
+  g2048: '2048',
 };
 
 const GAME_TAGLINE: Record<DailyGameType, string> = {
   solitaire: '모두 같은 덱 · 빠른 우승 1위',
   tetris: '모두 같은 조각 순서 · 최고 점수 1위',
+  g2048: '모두 같은 타일 순서 · 최고 점수 1위',
 };
 
-export function DailyChallengePage({ onPlaySolitaireDaily, onPlayTetrisDaily }: Props) {
+export function DailyChallengePage({
+  onPlaySolitaireDaily,
+  onPlayTetrisDaily,
+  onPlay2048Daily,
+}: Props) {
   const { data, isLoading, error } = useQuery({
     queryKey: ['daily-all'],
     queryFn: fetchAllDailyChallenges,
@@ -43,7 +50,8 @@ export function DailyChallengePage({ onPlaySolitaireDaily, onPlayTetrisDaily }: 
 
   function startFor(gt: DailyGameType) {
     if (gt === 'solitaire') onPlaySolitaireDaily();
-    else onPlayTetrisDaily();
+    else if (gt === 'tetris') onPlayTetrisDaily();
+    else if (gt === 'g2048') onPlay2048Daily();
   }
 
   return (
@@ -90,7 +98,9 @@ function DailyCard({
       ? entry.won
         ? `오늘 우승 · ${entry.duration_seconds ?? 0}초 · ${entry.moves ?? 0}수`
         : '오늘 도전 완료 — 내일 다시'
-      : `오늘 기록 · ${(entry.score ?? 0).toLocaleString('en-US')}점 · ${entry.lines ?? 0}줄`
+      : entry.game_type === 'tetris'
+      ? `오늘 기록 · ${(entry.score ?? 0).toLocaleString('en-US')}점 · ${entry.lines ?? 0}줄`
+      : `오늘 기록 · ${(entry.score ?? 0).toLocaleString('en-US')}점 · 최고 ${entry.lines ?? 0}`
     : GAME_TAGLINE[gt] ?? '같은 시드로 도전';
 
   return (

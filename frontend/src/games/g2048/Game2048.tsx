@@ -1,0 +1,325 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../../shared/auth/AuthContext';
+import { triggerFx } from '../../shared/fx/effectsBus';
+import { playBgm, playSfx } from '../../shared/fx/sound';
+import { Button } from '../../shared/components/Button';
+import { Eyebrow } from '../../shared/components/Badge';
+import { PageHeader } from '../../shared/components/PageHeader';
+import { complete2048Game } from './api';
+import { BOARD_SIZE, createGame, continueAfterWin, maxTile, tryMove, type Direction, type GameState } from './logic';
+
+type Props = {
+  onEndGame: () => void;
+  initialMode?: 'classic' | 'daily';
+};
+
+const TILE_COLORS: Record<number, { bg: string; fg: string }> = {
+  0: { bg: 'rgba(238, 228, 218, 0.35)', fg: 'transparent' },
+  2: { bg: '#eee4da', fg: '#776e65' },
+  4: { bg: '#ede0c8', fg: '#776e65' },
+  8: { bg: '#f2b179', fg: '#f9f6f2' },
+  16: { bg: '#f59563', fg: '#f9f6f2' },
+  32: { bg: '#f67c5f', fg: '#f9f6f2' },
+  64: { bg: '#f65e3b', fg: '#f9f6f2' },
+  128: { bg: '#edcf72', fg: '#f9f6f2' },
+  256: { bg: '#edcc61', fg: '#f9f6f2' },
+  512: { bg: '#edc850', fg: '#f9f6f2' },
+  1024: { bg: '#edc53f', fg: '#f9f6f2' },
+  2048: { bg: '#edc22e', fg: '#f9f6f2' },
+};
+
+function tileColor(v: number) {
+  if (v <= 2048) return TILE_COLORS[v] ?? TILE_COLORS[2048];
+  return { bg: '#3c3a32', fg: '#f9f6f2' };
+}
+
+function todaySeed(): number {
+  const d = new Date();
+  return d.getUTCFullYear() * 10_000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+}
+function todayDateString(): string {
+  const d = new Date();
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
+  const [mode] = useState<'classic' | 'daily'>(initialMode);
+  const [state, setState] = useState<GameState>(() =>
+    createGame(initialMode === 'daily' ? todaySeed() : undefined),
+  );
+  const auth = useAuth();
+  const queryClient = useQueryClient();
+  const startedAtRef = useRef(Date.now());
+  const reportedRef = useRef(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+
+  useEffect(() => {
+    playBgm('hub');
+  }, []);
+
+  const handleMove = useCallback(
+    (dir: Direction) => {
+      setState((s) => {
+        const next = tryMove(s, dir);
+        if (next !== s) {
+          if (next.lastMergeMax > 0) playSfx('lineClear');
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
+  const handleReset = useCallback(() => {
+    startedAtRef.current = Date.now();
+    reportedRef.current = false;
+    setReportError(null);
+    setState(createGame(mode === 'daily' ? todaySeed() : undefined));
+  }, [mode]);
+
+  // 키보드
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.isContentEditable) return;
+      switch (e.key) {
+        case 'ArrowUp':
+        case 'w':
+        case 'W':
+          e.preventDefault();
+          handleMove('up');
+          break;
+        case 'ArrowDown':
+        case 's':
+        case 'S':
+          e.preventDefault();
+          handleMove('down');
+          break;
+        case 'ArrowLeft':
+        case 'a':
+        case 'A':
+          e.preventDefault();
+          handleMove('left');
+          break;
+        case 'ArrowRight':
+        case 'd':
+        case 'D':
+          e.preventDefault();
+          handleMove('right');
+          break;
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [handleMove]);
+
+  // 터치 (모바일 스와이프)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  function handleTouchStart(e: React.TouchEvent) {
+    const t = e.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  }
+  function handleTouchEnd(e: React.TouchEvent) {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+    if (Math.max(absX, absY) < 30) return; // dead zone
+    if (absX > absY) handleMove(dx > 0 ? 'right' : 'left');
+    else handleMove(dy > 0 ? 'down' : 'up');
+  }
+
+  // 2048 달성 FX
+  const reach2048Ref = useRef(false);
+  useEffect(() => {
+    if (state.hasReached2048 && !reach2048Ref.current) {
+      reach2048Ref.current = true;
+      triggerFx('floatText', {
+        x: window.innerWidth / 2,
+        y: window.innerHeight / 2,
+        text: '2048!',
+        color: '#fde047',
+      });
+      triggerFx('sparkle', { x: window.innerWidth / 2, y: window.innerHeight / 2, color: '#fde047', count: 14 });
+      triggerFx('glow', { color: 'rgba(253, 224, 71, 0.22)' });
+      playSfx('gameWin');
+    }
+  }, [state.hasReached2048]);
+
+  // 게임오버 보고
+  useEffect(() => {
+    if (!state.isGameOver || reportedRef.current) return;
+    reportedRef.current = true;
+    playSfx(state.hasReached2048 ? 'gameWin' : 'gameLose');
+    const elapsed = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+    complete2048Game({
+      score: state.score,
+      highest_tile: maxTile(state),
+      reached_2048: state.hasReached2048,
+      duration_seconds: elapsed,
+      is_daily: mode === 'daily',
+      daily_date: mode === 'daily' ? todayDateString() : undefined,
+    })
+      .then((resp) => {
+        queryClient.setQueryData(['stats'], resp.stats);
+        queryClient.invalidateQueries({ queryKey: ['stats'] });
+        queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
+        queryClient.invalidateQueries({ queryKey: ['achievements'] });
+        if (resp.progression) auth.updateProgression(resp.progression);
+        if (resp.xp_reward) auth.reportReward(resp.xp_reward);
+      })
+      .catch((err) => setReportError(err?.message ?? '결과 저장에 실패했습니다.'));
+  }, [state.isGameOver, state.score, state.hasReached2048, mode, queryClient, auth]);
+
+  const highest = useMemo(() => maxTile(state), [state]);
+
+  return (
+    <div className="ds-page">
+      <div className="ds-page__inner" style={{ maxWidth: 520 }}>
+        <PageHeader
+          eyebrow={mode === 'daily' ? '오늘의 챌린지' : '2048'}
+          title="2048"
+          actions={
+            <>
+              <Button variant="secondary" onClick={handleReset}>새 게임</Button>
+              <Button variant="ghost-light" onClick={onEndGame}>← 허브</Button>
+            </>
+          }
+        />
+
+        <div
+          className="mt-6"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 12,
+            marginBottom: 16,
+          }}
+        >
+          <StatChip label="점수" value={state.score.toLocaleString('en-US')} />
+          <StatChip label="최고 타일" value={highest.toLocaleString('en-US')} />
+          {mode === 'daily' && <StatChip label="모드" value="📅 데일리" />}
+        </div>
+
+        <div
+          role="application"
+          aria-label="2048 보드"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          style={{
+            padding: 12,
+            background: '#bbada0',
+            borderRadius: 12,
+            display: 'grid',
+            gridTemplateColumns: `repeat(${BOARD_SIZE}, 1fr)`,
+            gap: 10,
+            aspectRatio: '1 / 1',
+            touchAction: 'none',
+          }}
+        >
+          {state.board.flatMap((row, y) =>
+            row.map((v, x) => {
+              const c = tileColor(v);
+              return (
+                <div
+                  key={`${y}-${x}`}
+                  style={{
+                    background: c.bg,
+                    color: c.fg,
+                    borderRadius: 8,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontFamily: 'var(--font-display)',
+                    fontSize: v >= 1024 ? 22 : v >= 128 ? 26 : 30,
+                    fontWeight: 700,
+                    aspectRatio: '1 / 1',
+                    transition: 'background 100ms',
+                  }}
+                >
+                  {v > 0 ? v : ''}
+                </div>
+              );
+            }),
+          )}
+        </div>
+
+        <p
+          className="ds-caption"
+          style={{ marginTop: 12, textAlign: 'center', opacity: 0.7 }}
+        >
+          화살표 키 / WASD / 스와이프 — 같은 숫자 두 개가 만나면 합쳐집니다
+        </p>
+
+        {state.isGameOver && (
+          <div
+            className="mt-4"
+            style={{
+              padding: 14,
+              border: '1px solid var(--color-hairline)',
+              borderRadius: 10,
+              background: 'var(--color-surface)',
+              textAlign: 'center',
+            }}
+          >
+            <Eyebrow>{state.hasReached2048 ? '🎉 우승!' : '게임 오버'}</Eyebrow>
+            <h3 className="mt-2" style={{ fontSize: 22, fontWeight: 700 }}>
+              {state.score.toLocaleString('en-US')}점 · 최고 {highest}
+            </h3>
+            {state.hasReached2048 && !state.continued && (
+              <Button
+                variant="primary"
+                onClick={() => setState((s) => continueAfterWin(s))}
+                className="mt-3"
+              >
+                계속 플레이
+              </Button>
+            )}
+            <Button variant="secondary" onClick={handleReset} className="mt-3 ml-2">
+              다시 도전
+            </Button>
+            {reportError && (
+              <p className="ds-field-error mt-2">{reportError}</p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StatChip({ label, value }: { label: string; value: string }) {
+  return (
+    <div
+      style={{
+        flex: 1,
+        background: 'var(--color-surface)',
+        border: '1px solid var(--color-hairline)',
+        borderRadius: 10,
+        padding: '8px 12px',
+        textAlign: 'center',
+      }}
+    >
+      <div className="ds-eyebrow">{label}</div>
+      <div
+        style={{
+          fontFamily: 'var(--font-display)',
+          fontWeight: 700,
+          fontSize: 22,
+          marginTop: 2,
+        }}
+      >
+        {value}
+      </div>
+    </div>
+  );
+}

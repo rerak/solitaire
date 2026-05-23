@@ -24,7 +24,7 @@ from .difficulty import DAILY_DIFFICULTY
 router = APIRouter(prefix="/api/daily", tags=["daily"])
 
 # 데일리 챌린지를 지원하는 게임 종류
-DAILY_GAMES = ("solitaire", "tetris")
+DAILY_GAMES = ("solitaire", "tetris", "g2048")
 
 
 class DailyChallengeEntry(BaseModel):
@@ -98,6 +98,8 @@ def _find_today_game(db, user_id: int, game_type: str, today: date) -> Game | No
 
 
 def _entry_for(g: Game | None, game_type: str, today: date) -> DailyChallengeEntry:
+    score_field = g.score if g and game_type in ("tetris", "g2048") else None
+    lines_field = g.lines if g and game_type in ("tetris", "g2048") else None
     return DailyChallengeEntry(
         game_type=game_type,
         date=today,
@@ -107,8 +109,8 @@ def _entry_for(g: Game | None, game_type: str, today: date) -> DailyChallengeEnt
         won=bool(g and g.won),
         duration_seconds=g.duration_seconds if g else None,
         moves=g.moves if g else None,
-        score=g.score if g and game_type == "tetris" else None,
-        lines=g.lines if g and game_type == "tetris" else None,
+        score=score_field,
+        lines=lines_field,
     )
 
 
@@ -172,7 +174,7 @@ def _leaderboard_rows(
             return []
         stmt = stmt.where(Game.user_id.in_(user_ids))
 
-    if game_type == "tetris":
+    if game_type in ("tetris", "g2048"):
         stmt = stmt.order_by(desc(Game.score))
     elif game_type == "solitaire":
         # 승리한 사람만 점수 순위에 — 더 빠른 시간 우선. 실패자는 뒤로.
@@ -183,7 +185,7 @@ def _leaderboard_rows(
     rows = db.execute(stmt.limit(50)).all()
     entries: list[DailyLeaderboardEntry] = []
     for i, (uid, email, xp, dur, mv, sc, won) in enumerate(rows):
-        if game_type == "tetris":
+        if game_type in ("tetris", "g2048"):
             value = int(sc or 0)
         else:
             value = int(dur or 0)
@@ -206,6 +208,8 @@ def _leaderboard_rows(
 
 def _metric_label(game_type: str) -> tuple[str, bool]:
     if game_type == "tetris":
+        return ("점수", True)
+    if game_type == "g2048":
         return ("점수", True)
     if game_type == "solitaire":
         return ("승리 시간 (초)", False)
