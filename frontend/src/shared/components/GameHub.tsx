@@ -13,7 +13,7 @@ import { TodayWidget } from './TodayWidget';
 import { playBgm } from '../fx/sound';
 
 type GameCardSpec = {
-  id: 'solitaire' | 'tetris' | 'yutnori' | 'breakout' | 'freecell' | 'g2048';
+  id: 'solitaire' | 'tetris' | 'yutnori' | 'breakout' | 'freecell' | 'g2048' | 'match3';
   title: string;
   onClick: () => void;
   disabled?: boolean;
@@ -27,6 +27,7 @@ type Props = {
   onPlayBreakout: () => void;
   onPlayFreeCell: () => void;
   onPlay2048: () => void;
+  onPlayMatch3: () => void;
   onEnterMyRoom: () => void;
   onGoDaily: () => void;
   onGoNotifications: () => void;
@@ -39,6 +40,7 @@ export function GameHub({
   onPlayBreakout,
   onPlayFreeCell,
   onPlay2048,
+  onPlayMatch3,
   onEnterMyRoom,
   onGoDaily,
   onGoNotifications,
@@ -52,6 +54,7 @@ export function GameHub({
     { id: 'freecell', title: 'FreeCell', onClick: onPlayFreeCell },
     { id: 'tetris', title: '테트리스', onClick: onPlayTetris },
     { id: 'g2048', title: '2048', onClick: onPlay2048 },
+    { id: 'match3', title: '과일 매치', onClick: onPlayMatch3 },
     { id: 'breakout', title: '벽돌깨기', onClick: onPlayBreakout },
     {
       id: 'yutnori',
@@ -78,6 +81,7 @@ export function GameHub({
           onPlayBreakout={onPlayBreakout}
           onPlayFreeCell={onPlayFreeCell}
           onPlay2048={onPlay2048}
+          onPlayMatch3={onPlayMatch3}
           onEnterMyRoom={onEnterMyRoom}
           yutnoriDisabled={isGuest}
         />

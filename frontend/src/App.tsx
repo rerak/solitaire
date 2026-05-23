@@ -64,6 +64,9 @@ const FreeCellGame = lazy(() =>
 const Game2048 = lazy(() =>
   import('./games/g2048/Game2048').then((m) => ({ default: m.Game2048 })),
 );
+const Match3Game = lazy(() =>
+  import('./games/match3/Match3Game').then((m) => ({ default: m.Match3Game })),
+);
 const MyRoom = lazy(() =>
   import('./shared/hub2d/MyRoom').then((m) => ({ default: m.MyRoom })),
 );
@@ -89,6 +92,7 @@ type GameView =
   | { kind: 'breakout' }
   | { kind: 'freecell' }
   | { kind: 'g2048'; initialMode?: 'classic' | 'daily' }
+  | { kind: 'match3'; initialMode?: 'classic' | 'daily' }
   | { kind: 'yutnori-lobby' }
   | { kind: 'yutnori-play'; roomCode: string; playerIdx: PlayerIdx; displayName: string }
   | { kind: 'myroom'; visitingRoomCode: number | null };
@@ -246,6 +250,10 @@ function AppContent() {
             setView('lobby');
             setGame({ kind: 'g2048', initialMode: 'daily' });
           }}
+          onPlayMatch3Daily={() => {
+            setView('lobby');
+            setGame({ kind: 'match3', initialMode: 'daily' });
+          }}
         />
       );
     }
@@ -274,6 +282,7 @@ function AppContent() {
           onPlayBreakout={() => setGame({ kind: 'breakout' })}
           onPlayFreeCell={() => setGame({ kind: 'freecell' })}
           onPlay2048={() => setGame({ kind: 'g2048' })}
+          onPlayMatch3={() => setGame({ kind: 'match3' })}
           onEnterMyRoom={() => setGame({ kind: 'myroom', visitingRoomCode: null })}
           onGoDaily={() => setView('daily')}
           onGoNotifications={() => setView('notifications')}
@@ -323,6 +332,9 @@ function AppContent() {
     }
     if (game.kind === 'g2048') {
       return <Game2048 onEndGame={() => setGame(null)} initialMode={game.initialMode} />;
+    }
+    if (game.kind === 'match3') {
+      return <Match3Game onEndGame={() => setGame(null)} initialMode={game.initialMode} />;
     }
     if (game.kind === 'yutnori-lobby') {
       return (

@@ -17,7 +17,7 @@ export function fetchDailyChallenge(): Promise<DailyChallengePublic> {
 
 // ----- 멀티 게임 데일리 -----
 
-export type DailyGameType = 'solitaire' | 'tetris' | 'g2048';
+export type DailyGameType = 'solitaire' | 'tetris' | 'g2048' | 'match3';
 
 export type DailyChallengeEntry = {
   game_type: DailyGameType;

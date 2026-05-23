@@ -3545,6 +3545,27 @@ body {
   100% { background-position: -200% 0; }
 }
 
+/* === Match-3 (과일 매치) === */
+.ds-match3-tile {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+}
+.ds-match3-tile:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ds-match3-tile--shake {
+  animation: ds-match3-shake 320ms ease-out;
+}
+@keyframes ds-match3-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px) rotate(-2deg); }
+  40% { transform: translateX(4px) rotate(2deg); }
+  60% { transform: translateX(-3px) rotate(-1deg); }
+  80% { transform: translateX(3px) rotate(1deg); }
+}
+
 /* === 테트리스 모바일 컨트롤 패드 === */
 .ds-tetris-pad {
   display: none; /* 데스크탑에서는 숨김 */

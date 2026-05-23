@@ -150,6 +150,8 @@ def complete_game(
         game = _record_freecell(payload, user, db)
     elif payload.game_type == "g2048":
         game = _record_2048(payload, user, db)
+    elif payload.game_type == "match3":
+        game = _record_match3(payload, user, db)
     else:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -438,6 +440,50 @@ def _record_2048(payload: GameComplete, user, db) -> Game:
         duration_seconds=payload.duration_seconds,
         score=payload.score,
         lines=payload.lines,  # = highest tile
+        is_daily=payload.is_daily,
+        daily_date=payload.daily_date if payload.is_daily else None,
+        completed_at=datetime.now(UTC),
+    )
+    db.add(game)
+    db.flush()
+    return game
+
+
+def _record_match3(payload: GameComplete, user, db) -> Game:
+    """Match-3 — score 점수 한 가지가 핵심 지표. won 은 1000점 이상.
+    daily 챌린지 지원."""
+    if payload.score is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Match-3 게임은 score 가 필요합니다.",
+        )
+    if payload.is_daily:
+        if payload.daily_date is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="일일 챌린지는 daily_date 가 필요합니다.",
+            )
+        existing = db.execute(
+            select(Game).where(
+                Game.user_id == user.id,
+                Game.game_type == "match3",
+                Game.is_daily.is_(True),
+                Game.daily_date == payload.daily_date,
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="오늘 Match-3 일일 챌린지는 이미 시도하셨습니다.",
+            )
+    game = Game(
+        user_id=user.id,
+        game_type="match3",
+        difficulty="standard",
+        won=bool(payload.won),
+        moves=0,
+        duration_seconds=payload.duration_seconds,
+        score=payload.score,
         is_daily=payload.is_daily,
         daily_date=payload.daily_date if payload.is_daily else None,
         completed_at=datetime.now(UTC),

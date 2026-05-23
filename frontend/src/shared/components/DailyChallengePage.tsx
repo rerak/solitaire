@@ -24,24 +24,28 @@ type Props = {
   onPlaySolitaireDaily: () => void;
   onPlayTetrisDaily: () => void;
   onPlay2048Daily: () => void;
+  onPlayMatch3Daily: () => void;
 };
 
 const GAME_LABEL: Record<DailyGameType, string> = {
   solitaire: '솔리테어',
   tetris: '테트리스',
   g2048: '2048',
+  match3: '과일 매치',
 };
 
 const GAME_TAGLINE: Record<DailyGameType, string> = {
   solitaire: '모두 같은 덱 · 빠른 우승 1위',
   tetris: '모두 같은 조각 순서 · 최고 점수 1위',
   g2048: '모두 같은 타일 순서 · 최고 점수 1위',
+  match3: '모두 같은 보드 · 최고 점수 1위',
 };
 
 export function DailyChallengePage({
   onPlaySolitaireDaily,
   onPlayTetrisDaily,
   onPlay2048Daily,
+  onPlayMatch3Daily,
 }: Props) {
   const { data, isLoading, error } = useQuery({
     queryKey: ['daily-all'],
@@ -53,6 +57,7 @@ export function DailyChallengePage({
     if (gt === 'solitaire') onPlaySolitaireDaily();
     else if (gt === 'tetris') onPlayTetrisDaily();
     else if (gt === 'g2048') onPlay2048Daily();
+    else if (gt === 'match3') onPlayMatch3Daily();
   }
 
   return (

@@ -105,6 +105,12 @@ def xp_for_game(
         if won:
             base += 80
         return max(5, base), "2048-score"
+    if game_type == "match3":
+        # Match-3 — 25 moves 라 점수는 보통 500~5000 범위. 점수 50당 1 XP, cap 150.
+        base = min(150, (score or 0) // 50)
+        if won:
+            base += 30
+        return max(5, base), "match3-score"
     if game_type == "yutnori":
         return (80, "yutnori-win") if won else (20, "yutnori-loss")
     if game_type == "breakout":
