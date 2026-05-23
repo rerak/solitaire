@@ -3171,15 +3171,30 @@ body {
 
 
 /* === 솔리테어 드롭 존 표시 ===
-   드래그 중 카드가 떨어질 수 있는 영역을 부드러운 글로우로 표시.
-   태블로 컬럼 전체를 drop 가능하게 해서 카드 쌓인 가장 아래에 떨어뜨려도 인식. */
+   드래그 중 카드가 떨어질 수 있는 영역을 부드러운 외부 글로우로 표시.
+   이전엔 2px inset 단단한 라인이라 게임 오류처럼 보여서 글로우 기반으로 변경. */
 .ds-drop-zone {
-  transition: background 160ms ease, box-shadow 160ms ease;
-  border-radius: 6px;
+  transition: background 180ms ease, box-shadow 180ms ease;
+  border-radius: 8px;
 }
 .ds-drop-zone--valid {
-  background: rgba(34, 211, 238, 0.06);
-  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.45) inset;
+  background: color-mix(in srgb, var(--color-primary, #22d3ee) 10%, transparent);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--color-primary, #22d3ee) 40%, transparent),
+    0 0 16px -2px color-mix(in srgb, var(--color-primary, #22d3ee) 55%, transparent);
+  animation: ds-drop-zone-pulse 1.6s ease-in-out infinite;
+}
+@keyframes ds-drop-zone-pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--color-primary, #22d3ee) 35%, transparent),
+      0 0 16px -2px color-mix(in srgb, var(--color-primary, #22d3ee) 45%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--color-primary, #22d3ee) 55%, transparent),
+      0 0 22px -1px color-mix(in srgb, var(--color-primary, #22d3ee) 65%, transparent);
+  }
 }
 
 /* === 통합 알림 페이지 === */
