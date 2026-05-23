@@ -3056,3 +3056,67 @@ body {
   border-radius: 50%;
   box-shadow: 0 0 8px currentColor;
 }
+
+/* === 페이지 전환 애니메이션 ===
+   AppShell 의 main 에 key={active} 가 걸려있어 view 가 바뀌면 unmount/remount.
+   진입 시 살짝 떠올라 페이드인. */
+.ds-page-enter {
+  animation: ds-page-enter 280ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+@keyframes ds-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-page-enter {
+    animation: none;
+  }
+}
+
+/* === 친구 카드 === */
+.ds-friends {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.ds-friend-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--color-canvas-elevated);
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+}
+.ds-friend-card__main {
+  flex: 1;
+  min-width: 0;
+}
+.ds-friend-card__name {
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  color: var(--color-ink-on-canvas);
+}
+.ds-friend-card__meta {
+  margin-top: 4px;
+  display: flex;
+  gap: 10px;
+  font-size: var(--text-xs);
+  color: var(--color-body-muted);
+}
+.ds-friend-card__level {
+  color: var(--color-primary);
+  font-weight: var(--weight-bold);
+}
+.ds-friend-card__actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}

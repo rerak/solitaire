@@ -37,7 +37,9 @@ export function AppShell({
         onResumeGame={onResumeGame}
         onGoHome={onGoHome}
       />
-      <main className="ds-shell__main">{children}</main>
+      {/* key 를 active 로 두면 페이지 전환 시 main 이 unmount/remount 되어
+          CSS 진입 애니메이션 (ds-page-enter) 이 자연스럽게 재생된다. */}
+      <main key={active} className="ds-shell__main ds-page-enter">{children}</main>
     </div>
   );
 }

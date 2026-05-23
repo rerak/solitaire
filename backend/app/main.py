@@ -21,6 +21,7 @@ from .routers import achievements as achievements_router
 from .routers import auth as auth_router
 from .routers import character as character_router
 from .routers import daily_missions as daily_missions_router
+from .routers import friends as friends_router
 from .routers import games as games_router
 from .routers import leaderboards as leaderboards_router
 from .routers import meta as meta_router
@@ -72,5 +73,6 @@ app.include_router(rooms_router.router)
 app.include_router(leaderboards_router.router)
 app.include_router(rooms_ws_router.ws_router)
 app.include_router(notifications_router.router)
+app.include_router(friends_router.router)
 app.include_router(yutnori_router.router)
 app.include_router(yutnori_router.ws_router)

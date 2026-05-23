@@ -144,6 +144,12 @@ export function guestMockResponse(path: string, method: string): unknown | null 
   if (path === '/api/notifications') return [];
   if (path === '/api/notifications/unread') return { count: 0 };
   if (path === '/api/notifications/seen' && method === 'POST') return { marked: 0 };
+  // 친구 — 게스트는 친구 시스템 사용 불가.
+  if (path === '/api/friends') return [];
+  if (path.startsWith('/api/friends/check/')) return { is_friend: false };
+  if (path.startsWith('/api/friends/') && (method === 'POST' || method === 'DELETE')) {
+    return null; // 차단
+  }
   // 룸 layout — 게스트는 빈 배치로 (편집 불가)
   if (path === '/api/rooms/layout' && method === 'PUT') {
     return { items: [] };

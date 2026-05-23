@@ -33,7 +33,10 @@ import {
   HiOutlineSwatch,
   HiOutlineTrash,
   HiOutlineChatBubbleOvalLeft,
+  HiOutlineStar,
 } from 'react-icons/hi2';
+import { HiStar } from 'react-icons/hi2';
+import { addFriend, checkFriend, removeFriend } from '../api/friends';
 import {
   ALL_KINDS,
   DEFAULT_LAYOUT_ITEMS,
@@ -91,6 +94,9 @@ export function MyRoom({ visitingRoomCode, onVisit, onBackHome, onBackToHub }: P
           title={room ? `${room.display_name} 의 방` : '로딩 중…'}
           actions={
             <>
+              {!isOwn && room && !isGuest && (
+                <FavoriteButton roomCode={room.room_code} />
+              )}
               {!isOwn && (
                 <Button variant="secondary" onClick={onBackHome}>
                   내 방으로
@@ -1020,4 +1026,42 @@ function relativeTime(d: Date): string {
   const day = Math.floor(hr / 24);
   if (day < 7) return `${day}일 전`;
   return d.toLocaleDateString('ko-KR');
+}
+
+function FavoriteButton({ roomCode }: { roomCode: number }) {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['friend-check', roomCode],
+    queryFn: () => checkFriend(roomCode),
+    staleTime: 30_000,
+  });
+  const isFriend = data?.is_friend ?? false;
+  const add = useMutation({
+    mutationFn: () => addFriend(roomCode),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['friend-check', roomCode] });
+      qc.invalidateQueries({ queryKey: ['friends'] });
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => removeFriend(roomCode),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['friend-check', roomCode] });
+      qc.invalidateQueries({ queryKey: ['friends'] });
+    },
+  });
+  const pending = add.isPending || remove.isPending;
+  return (
+    <Button
+      variant="secondary"
+      onClick={() => (isFriend ? remove.mutate() : add.mutate())}
+      disabled={pending}
+      title={isFriend ? '즐겨찾기 해제' : '친구 목록에 추가'}
+    >
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        {isFriend ? <HiStar size={16} color="#fde047" /> : <HiOutlineStar size={16} />}
+        {isFriend ? '즐겨찾기 됨' : '즐겨찾기'}
+      </span>
+    </Button>
+  );
 }

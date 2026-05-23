@@ -319,6 +319,17 @@ class RoomLayoutUpdate(BaseModel):
     items: list[FurnitureItem] = Field(default_factory=list, max_length=50)
 
 
+class FriendPublic(BaseModel):
+    """친구 한 명 — 룸 코드(=user_id) + 표시명 + 레벨."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    user_id: int
+    display_name: str
+    level: int
+    added_at: datetime
+
+
 class NotificationPublic(BaseModel):
     """통합 알림."""
 

@@ -11,6 +11,7 @@ import {
   HiOutlineArrowRightOnRectangle,
   HiOutlinePlay,
   HiOutlineInbox,
+  HiOutlineUserGroup,
 } from 'react-icons/hi2';
 
 export type NavKey =
@@ -19,6 +20,7 @@ export type NavKey =
   | 'achievements'
   | 'leaderboards'
   | 'notifications'
+  | 'friends'
   | 'settings';
 
 type NavDef = {
@@ -29,6 +31,7 @@ type NavDef = {
 
 const NAV: NavDef[] = [
   { key: 'lobby', label: '게임', Icon: HiOutlineSquares2X2 },
+  { key: 'friends', label: '친구', Icon: HiOutlineUserGroup },
   { key: 'stats', label: '통계', Icon: HiOutlineChartBar },
   { key: 'leaderboards', label: '리더보드', Icon: HiOutlineTrophy },
   { key: 'achievements', label: '도전과제', Icon: HiOutlineStar },
