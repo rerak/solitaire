@@ -320,9 +320,10 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
         </div>
 
         <div className="ds-tetris-layout">
-          {/* 보드 */}
+          {/* 보드 wrapper — 안쪽 .ds-tetris-board (Board 컴포넌트) 를 가운데 정렬.
+              wrap 클래스가 .ds-tetris-board 와 다른 이름이어야 grid display 가 안 깨짐. */}
           <div
-            className="relative ds-tetris-board"
+            className="relative ds-tetris-board-wrap"
             ref={boardWrapRef}
             // 모바일 스와이프 — 보드 자체에서 좌/우/아래/위 swipe = move/소프트드롭/회전, 탭 = 회전, 길게 = 하드드롭
             onTouchStart={(e) => {

@@ -3671,7 +3671,9 @@ body {
   align-items: flex-start;
   gap: 24px;
 }
-.ds-tetris-board {
+/* 보드 wrapper — 안쪽의 .ds-tetris-board (grid) 를 가운데 정렬해주는 외피.
+   이름이 비슷해서 충돌하지 않도록 별도 클래스 사용. */
+.ds-tetris-board-wrap {
   display: flex;
   justify-content: center;
 }
