@@ -255,6 +255,103 @@
   --hub-grid-2: rgba(168, 85, 247, 0.5);
 }
 
+/* === 상점 잠금해제 테마 === */
+
+/* 벚꽃 Sakura — 연분홍 파스텔 봄 정거장 (밝은 테마) */
+[data-theme='theme_sakura'] {
+  --color-primary: #ec4899;
+  --color-primary-active: #db2777;
+  --color-primary-focus: #f9a8d4;
+  --color-accent: #a78bfa;
+
+  --color-canvas: #fce7f3;
+  --color-canvas-elevated: #fdf2f8;
+  --color-canvas-card: #ffffff;
+
+  --color-ink-on-canvas: #831843;
+  --color-ink-on-card: #1d1d1f;
+  --color-body-muted: #9d5577;
+  --color-body-muted-soft: #c890ac;
+
+  --color-hairline: #f5d0e3;
+
+  --shadow-card: 2px 4px 18px 0 rgba(190, 24, 93, 0.12);
+
+  --hub-sky-1: rgba(249, 168, 212, 0.32);
+  --hub-sky-2: rgba(167, 139, 250, 0.18);
+  --hub-sky-base-1: #fce7f3;
+  --hub-sky-base-2: #fbcfe8;
+  --hub-sky-base-3: #fdf2f8;
+  --hub-orb-1: #f9a8d4;
+  --hub-orb-2: #fbcfe8;
+  --hub-orb-3: #a78bfa;
+  --hub-grid-1: rgba(236, 72, 153, 0.28);
+  --hub-grid-2: rgba(167, 139, 250, 0.22);
+  --hub-star-color: #831843;
+  --hub-star-opacity-min: 0.05;
+  --hub-star-opacity-max: 0.3;
+}
+
+/* 미드나잇 — 깊은 인디고 + 차가운 흰 달 */
+[data-theme='theme_midnight'] {
+  --color-primary: #e2e8f0;
+  --color-primary-active: #cbd5e1;
+  --color-primary-focus: #f1f5f9;
+  --color-accent: #94a3b8;
+
+  --color-canvas: #0f172a;
+  --color-canvas-elevated: #1e293b;
+  --color-canvas-card: #ffffff;
+
+  --color-ink-on-canvas: #f8fafc;
+  --color-ink-on-card: #1d1d1f;
+  --color-body-muted: #94a3b8;
+  --color-body-muted-soft: #cbd5e1;
+
+  --color-hairline: #334155;
+
+  --hub-sky-1: rgba(148, 163, 184, 0.18);
+  --hub-sky-2: rgba(71, 85, 105, 0.22);
+  --hub-sky-base-1: #0f172a;
+  --hub-sky-base-2: #060b14;
+  --hub-sky-base-3: #02050a;
+  --hub-orb-1: #94a3b8;
+  --hub-orb-2: #475569;
+  --hub-orb-3: #1e293b;
+  --hub-grid-1: rgba(226, 232, 240, 0.32);
+  --hub-grid-2: rgba(148, 163, 184, 0.24);
+}
+
+/* 오션 — 심해 시안 + 코발트 */
+[data-theme='theme_ocean'] {
+  --color-primary: #06b6d4;
+  --color-primary-active: #0891b2;
+  --color-primary-focus: #22d3ee;
+  --color-accent: #1e3a8a;
+
+  --color-canvas: #082f49;
+  --color-canvas-elevated: #0c4a6e;
+  --color-canvas-card: #ffffff;
+
+  --color-ink-on-canvas: #e0f2fe;
+  --color-ink-on-card: #1d1d1f;
+  --color-body-muted: #7dd3fc;
+  --color-body-muted-soft: #bae6fd;
+
+  --color-hairline: #155e75;
+
+  --hub-sky-1: rgba(8, 145, 178, 0.4);
+  --hub-sky-2: rgba(30, 58, 138, 0.28);
+  --hub-sky-base-1: #082f49;
+  --hub-sky-base-2: #051d2e;
+  --hub-sky-base-3: #03121e;
+  --hub-orb-1: #0891b2;
+  --hub-orb-2: #1e3a8a;
+  --hub-orb-3: #06b6d4;
+  --hub-grid-1: rgba(6, 182, 212, 0.5);
+  --hub-grid-2: rgba(30, 58, 138, 0.4);
+}
+
 /* =====================================================================
  * Base
  * ===================================================================== */
@@ -2277,33 +2374,46 @@ body {
 /* 윷가락 4개를 굴리는 듯한 인디케이터 — "던지는 중" 동안 표시. */
 .ds-yut-stick-roll {
   display: inline-flex;
-  gap: 6px;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--color-canvas);
+  border-radius: 8px;
 }
 .ds-yut-stick-roll > span {
   display: inline-block;
-  width: 6px;
-  height: 24px;
-  background: var(--color-primary);
-  border-radius: 2px;
-  animation: ds-yut-tumble 480ms ease-in-out infinite;
+  width: 10px;
+  height: 40px;
+  background: linear-gradient(180deg, #c4956b 0%, #8b6f47 50%, #c4956b 100%);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.2), 0 2px 4px rgba(0,0,0,0.25);
+  animation: ds-yut-tumble 560ms ease-in-out infinite;
+  transform-origin: center;
 }
 .ds-yut-stick-roll > span:nth-child(2) {
-  animation-delay: 60ms;
+  animation-delay: 80ms;
 }
 .ds-yut-stick-roll > span:nth-child(3) {
-  animation-delay: 120ms;
+  animation-delay: 160ms;
 }
 .ds-yut-stick-roll > span:nth-child(4) {
-  animation-delay: 180ms;
+  animation-delay: 240ms;
 }
 
 @keyframes ds-yut-tumble {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0);
+  0% {
+    transform: translateY(0) rotate(0deg) scaleY(1);
+  }
+  25% {
+    transform: translateY(-22px) rotate(180deg) scaleY(0.85);
   }
   50% {
-    transform: translateY(-8px) rotate(180deg);
+    transform: translateY(-32px) rotate(360deg) scaleY(1);
+  }
+  75% {
+    transform: translateY(-22px) rotate(540deg) scaleY(0.85);
+  }
+  100% {
+    transform: translateY(0) rotate(720deg) scaleY(1);
   }
 }
 

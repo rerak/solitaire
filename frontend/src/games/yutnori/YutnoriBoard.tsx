@@ -45,7 +45,8 @@ export function YutnoriBoard({
         aspectRatio: '1 / 1',
       }}
     >
-      {/* 지름길 선분 */}
+      {/* 지름길 선분 — 점선보다는 옅은 실선으로. (이전엔 strokeDasharray="1 1"
+          + strokeWidth=0.5 라서 끊어진 점선처럼 보였음) */}
       {SHORTCUT_LINES.map(([a, b], i) => {
         const A = NODE_BY_ID[a];
         const B = NODE_BY_ID[b];
@@ -57,14 +58,15 @@ export function YutnoriBoard({
             y1={A.y}
             x2={B.x}
             y2={B.y}
-            stroke="var(--color-hairline)"
-            strokeWidth={0.5}
-            strokeDasharray="1 1"
+            stroke="var(--color-body-muted)"
+            strokeWidth={0.8}
+            strokeOpacity={0.5}
+            strokeLinecap="round"
           />
         );
       })}
 
-      {/* 외곽 사각형 — 인접한 외곽 노드들을 잇는 선 */}
+      {/* 외곽 사각형 — 노드들을 잇는 실선. 두께를 키워 잘 보이게. */}
       {(() => {
         const outer = NODES.filter((n) => n.id === 20 || (n.id >= 1 && n.id <= 19));
         const segments: { a: (typeof outer)[0]; b: (typeof outer)[0] }[] = [];
@@ -81,8 +83,10 @@ export function YutnoriBoard({
             y1={s.a.y}
             x2={s.b.x}
             y2={s.b.y}
-            stroke="var(--color-hairline)"
-            strokeWidth={0.5}
+            stroke="var(--color-body-muted)"
+            strokeWidth={1.2}
+            strokeOpacity={0.85}
+            strokeLinecap="round"
           />
         ));
       })()}

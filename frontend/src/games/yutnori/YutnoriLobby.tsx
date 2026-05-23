@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ApiError } from '../../shared/api/client';
+import { useAuth } from '../../shared/auth/AuthContext';
 import { createYutnoriRoom, joinYutnoriRoom, type BotDifficulty } from './api';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
@@ -13,8 +14,14 @@ type Props = {
 };
 
 export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
+  const { user } = useAuth();
+  // 닉네임 시스템에서 자동 결정 — 따로 입력받지 않는다.
+  const myName =
+    user?.display_name?.trim() ||
+    user?.email?.split('@')[0] ||
+    '플레이어';
+
   const [mode, setMode] = useState<'choose' | 'create' | 'join'>('choose');
-  const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [maxPlayers, setMaxPlayers] = useState<2 | 3 | 4>(2);
   const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('normal');
@@ -26,13 +33,8 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const res = await createYutnoriRoom(
-        name.trim() || '플레이어 1',
-        maxPlayers,
-        vsBot,
-        botDifficulty,
-      );
-      onJoined(res.code, res.your_player_idx, name.trim() || '플레이어 1');
+      const res = await createYutnoriRoom(myName, maxPlayers, vsBot, botDifficulty);
+      onJoined(res.code, res.your_player_idx, myName);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '방 만들기에 실패했습니다.');
     } finally {
@@ -49,8 +51,8 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const res = await joinYutnoriRoom(code.trim(), name.trim() || '플레이어 2');
-      onJoined(res.code, res.your_player_idx, name.trim() || '플레이어 2');
+      const res = await joinYutnoriRoom(code.trim(), myName);
+      onJoined(res.code, res.your_player_idx, myName);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '방 참여에 실패했습니다.');
     } finally {
@@ -77,6 +79,25 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
           }
         />
 
+        {/* 현재 사용자 표시명 — 닉네임은 설정 페이지에서 변경 */}
+        <div
+          className="ds-caption"
+          style={{
+            marginBottom: 16,
+            padding: '8px 12px',
+            background: 'var(--color-canvas-elevated)',
+            border: '1px solid var(--color-hairline)',
+            borderRadius: 8,
+            display: 'inline-block',
+          }}
+        >
+          입장 이름:{' '}
+          <span style={{ color: 'var(--color-primary)', fontWeight: 600 }}>{myName}</span>
+          <span style={{ marginLeft: 8, opacity: 0.6, fontSize: 11 }}>
+            (변경: 설정 → 닉네임)
+          </span>
+        </div>
+
         {mode === 'choose' && (
           <div className="grid gap-4 sm:grid-cols-2">
             <button type="button" onClick={() => setMode('create')} className="ds-choice-card">
@@ -94,14 +115,6 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
 
         {mode === 'create' && (
           <div className="flex flex-col gap-5 max-w-md">
-            <FormField
-              label="내 이름"
-              value={name}
-              onChange={setName}
-              placeholder="플레이어 1"
-              autoFocus
-              disabled={busy}
-            />
             <div>
               <div className="ds-eyebrow mb-2">인원수</div>
               <div className="flex gap-2">
@@ -177,13 +190,6 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
               onChange={(v) => setCode(v.toUpperCase().slice(0, 4))}
               placeholder="ABCD"
               autoFocus
-              disabled={busy}
-            />
-            <FormField
-              label="내 이름"
-              value={name}
-              onChange={setName}
-              placeholder="플레이어 2"
               disabled={busy}
             />
             {error && <div className="ds-field-error">{error}</div>}

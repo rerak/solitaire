@@ -39,6 +39,8 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
   const [throwing, setThrowing] = useState(false);
   const sockRef = useRef<YutnoriSocket | null>(null);
   const throwingTimer = useRef<number | null>(null);
+  // 던지기 시작 시각 — 서버 응답이 빨라도 최소 MIN_THROW_MS 동안 모션을 보여줌.
+  const throwStartedAtRef = useRef<number>(0);
 
   useEffect(() => {
     playBgm('yutnori');
@@ -65,24 +67,30 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
         if (s.phase === 'finished') clearActiveYutnoriRoom();
       },
       onYutResult: (thrower, throw_) => {
-        setLastThrow({ thrower, throw: throw_ });
-        setThrowing(false);
+        // 던지기 애니메이션 최소 노출 시간 보장.
+        const MIN_THROW_MS = 900;
+        const elapsed = Date.now() - (throwStartedAtRef.current || Date.now());
+        const delay = Math.max(0, MIN_THROW_MS - elapsed);
         if (throwingTimer.current !== null) {
           window.clearTimeout(throwingTimer.current);
           throwingTimer.current = null;
         }
-        // 윷/모는 한번 더 — 금색으로 강조, 빽도는 분홍색, 나머지는 시안.
-        const isLucky = throw_ === 'yut' || throw_ === 'mo';
-        const isBack = throw_ === 'back';
-        const color = isLucky ? '#fde047' : isBack ? '#f472b6' : '#22d3ee';
-        triggerFx('floatText', { text: THROW_LABEL[throw_], color });
-        if (isLucky) {
-          triggerFx('sparkle', { color, count: 9 });
-          playSfx('yutLucky');
-        } else {
-          playSfx('yutThrow');
-        }
-        window.setTimeout(() => setLastThrow(null), 1800);
+        window.setTimeout(() => {
+          setLastThrow({ thrower, throw: throw_ });
+          setThrowing(false);
+          // 윷/모는 한번 더 — 금색으로 강조, 빽도는 분홍색, 나머지는 시안.
+          const isLucky = throw_ === 'yut' || throw_ === 'mo';
+          const isBack = throw_ === 'back';
+          const color = isLucky ? '#fde047' : isBack ? '#f472b6' : '#22d3ee';
+          triggerFx('floatText', { text: THROW_LABEL[throw_], color });
+          if (isLucky) {
+            triggerFx('sparkle', { color, count: 9 });
+            playSfx('yutLucky');
+          } else {
+            playSfx('yutThrow');
+          }
+          window.setTimeout(() => setLastThrow(null), 1800);
+        }, delay);
       },
       onError: (msg) => {
         setError(msg);
@@ -154,14 +162,19 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
   }, [state, myTurn, selectedThrowIdx, playerIdx]);
 
   function handleThrow() {
+    // 던지기 모션이 보이도록 시작 시각 기록 + 직전 결과 제거.
+    setLastThrow(null);
     setThrowing(true);
+    throwStartedAtRef.current = Date.now();
+    // 즉시 SFX 로 던지는 느낌
+    playSfx('yutThrow');
     sockRef.current?.throw_();
-    // 안전 장치: 서버 응답이 오지 않으면 3초 후 강제 해제
+    // 안전 장치: 서버 응답이 오지 않으면 4초 후 강제 해제
     if (throwingTimer.current !== null) window.clearTimeout(throwingTimer.current);
     throwingTimer.current = window.setTimeout(() => {
       setThrowing(false);
       throwingTimer.current = null;
-    }, 3000);
+    }, 4000);
   }
 
   function handlePieceClick(p: Piece) {
