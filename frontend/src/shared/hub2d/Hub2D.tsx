@@ -294,8 +294,7 @@ export function Hub2D(props: Hub2DProps) {
               />
               <circle
                 r={PORTAL_TILE_R}
-                fill="var(--hub-sky-base-1, rgba(10, 5, 20, 1))"
-                fillOpacity="0.88"
+                fill="var(--hub-panel-fill, rgba(10, 5, 20, 0.88))"
                 stroke={p.color}
                 strokeWidth={isNearby ? 4 : 2.5}
                 className="ds-hub2d__portal-ring"
@@ -303,7 +302,7 @@ export function Hub2D(props: Hub2DProps) {
               <text
                 y="6"
                 textAnchor="middle"
-                fill={p.disabled ? '#9ca3af' : 'var(--color-ink-on-canvas, #fff)'}
+                fill={p.disabled ? '#9ca3af' : 'var(--hub-panel-text, #fff)'}
                 fontSize="15"
                 fontWeight="700"
                 fontFamily="var(--font-title, sans-serif)"

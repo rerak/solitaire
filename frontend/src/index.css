@@ -112,10 +112,18 @@
   --hub-star-color: #ffffff;
   --hub-star-opacity-min: 0.15;
   --hub-star-opacity-max: 1;
+  /* Hub2D 의 portal/center 안쪽 패널 색 + 그 위 글자 색.
+   * Dark 테마: 거의 검정 + 흰 글자. Light 테마(sakura, dawn)는 별도 override. */
+  --hub-panel-fill: rgba(10, 5, 20, 0.88);
+  --hub-panel-text: #ffffff;
 }
 
 /* === Pearl 새벽 — 진주빛 새벽 정거장 (밝은 캔버스) === */
 [data-theme='space-dawn'] {
+  /* Light 테마 — portal 안쪽을 어두운 인디고로, 글자는 그대로 흰색 */
+  --hub-panel-fill: rgba(29, 29, 31, 0.92);
+  --hub-panel-text: #ffffff;
+
   --color-primary: #0066cc;
   --color-primary-active: #004999;
   --color-primary-focus: #2997ff;
@@ -277,6 +285,10 @@
 
 /* 벚꽃 Sakura — 연분홍 파스텔 봄 정거장 (밝은 테마) */
 [data-theme='theme_sakura'] {
+  /* Light 테마 — portal 안쪽은 진한 자주, 글자 흰색 */
+  --hub-panel-fill: rgba(131, 24, 67, 0.92);
+  --hub-panel-text: #ffffff;
+
   --color-primary: #ec4899;
   --color-primary-active: #db2777;
   --color-primary-focus: #f9a8d4;
@@ -3005,15 +3017,15 @@ body {
   align-items: center;
   gap: 20px;
   padding: 8px 16px;
-  background: rgba(10, 5, 20, 0.7);
+  background: var(--hub-panel-fill, rgba(10, 5, 20, 0.7));
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(168, 85, 247, 0.4);
+  border: 1px solid var(--color-primary, rgba(168, 85, 247, 0.4));
   border-radius: 999px;
   font-size: 11px;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: rgba(229, 231, 235, 0.85);
+  color: var(--hub-panel-text, rgba(229, 231, 235, 0.85));
   pointer-events: none;
   flex-wrap: wrap;
   justify-content: center;
@@ -3023,12 +3035,12 @@ body {
   display: inline-block;
   min-width: 18px;
   padding: 2px 5px;
-  background: rgba(168, 85, 247, 0.22);
-  border: 1px solid rgba(168, 85, 247, 0.5);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 4px;
   font-family: var(--font-text, monospace);
   font-size: 10px;
-  color: #fbeeff;
+  color: var(--hub-panel-text, #fbeeff);
   text-align: center;
   margin: 0 2px;
 }
@@ -3044,7 +3056,7 @@ body {
   align-items: center;
   gap: 4px;
   padding: 10px 22px;
-  background: rgba(8, 4, 16, 0.85);
+  background: var(--hub-panel-fill, rgba(8, 4, 16, 0.85));
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border: 1.5px solid;
@@ -3066,18 +3078,19 @@ body {
   font-size: 11px;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: rgba(229, 231, 235, 0.9);
+  color: var(--hub-panel-text, rgba(229, 231, 235, 0.9));
+  opacity: 0.85;
 }
 .ds-hub2d__prompt-action kbd {
   display: inline-block;
   min-width: 20px;
   padding: 2px 6px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 4px;
   font-family: var(--font-text, monospace);
   font-size: 11px;
-  color: #ffffff;
+  color: var(--hub-panel-text, #ffffff);
   text-align: center;
 }
 .ds-hub2d__prompt--disabled {
@@ -3100,10 +3113,10 @@ body {
 .ds-daily-missions {
   margin: 0 0 16px 0;
   padding: 12px 16px;
-  background: rgba(10, 5, 20, 0.55);
+  background: color-mix(in srgb, var(--color-canvas-elevated, rgba(10, 5, 20, 0.55)) 80%, transparent);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(168, 85, 247, 0.32);
+  border: 1px solid var(--color-hairline, rgba(168, 85, 247, 0.32));
   border-radius: 10px;
 }
 .ds-daily-missions__header {
@@ -3129,26 +3142,26 @@ body {
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(168, 85, 247, 0.3);
+  background: color-mix(in srgb, var(--color-canvas, rgba(255, 255, 255, 0.04)) 60%, transparent);
+  border: 1px solid var(--color-hairline, rgba(168, 85, 247, 0.3));
   border-radius: 999px;
   font-size: 12px;
   letter-spacing: 0.5px;
-  color: rgba(229, 231, 235, 0.85);
+  color: var(--color-ink-on-canvas, rgba(229, 231, 235, 0.85));
   transition: background 200ms ease, border-color 200ms ease, color 200ms ease;
 }
 .ds-daily-missions__item--done {
   background: rgba(34, 197, 94, 0.18);
   border-color: rgba(34, 197, 94, 0.55);
-  color: rgba(187, 247, 208, 0.95);
+  color: #166534;
   text-decoration: line-through;
-  text-decoration-color: rgba(187, 247, 208, 0.5);
+  text-decoration-color: rgba(22, 101, 52, 0.4);
 }
 .ds-daily-missions__icon {
   font-family: var(--font-text, monospace);
   font-weight: 700;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--color-ink-on-canvas, rgba(255, 255, 255, 0.9));
   min-width: 14px;
   text-align: center;
 }
