@@ -9,6 +9,7 @@ import { PageHeader } from './PageHeader';
 import { Hub2D } from '../hub2d/Hub2D';
 import { useAuth } from '../auth/AuthContext';
 import { DailyMissionsPanel } from './DailyMissionsPanel';
+import { TodayWidget } from './TodayWidget';
 import { playBgm } from '../fx/sound';
 
 type GameCardSpec = {
@@ -27,6 +28,8 @@ type Props = {
   onPlayFreeCell: () => void;
   onPlay2048: () => void;
   onEnterMyRoom: () => void;
+  onGoDaily: () => void;
+  onGoNotifications: () => void;
 };
 
 export function GameHub({
@@ -37,6 +40,8 @@ export function GameHub({
   onPlayFreeCell,
   onPlay2048,
   onEnterMyRoom,
+  onGoDaily,
+  onGoNotifications,
 }: Props) {
   const { isGuest } = useAuth();
   useEffect(() => {
@@ -64,6 +69,7 @@ export function GameHub({
           eyebrow="게임 허브"
           title="캐릭터를 움직여 포털로 들어가세요"
         />
+        <TodayWidget onGoDaily={onGoDaily} onGoNotifications={onGoNotifications} />
         <DailyMissionsPanel />
         <Hub2D
           onPlaySolitaire={onPlaySolitaire}

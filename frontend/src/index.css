@@ -2715,6 +2715,10 @@ body {
   background: rgba(168, 85, 247, 0.04);
   border-radius: 4px;
 }
+.ds-leaderboard__row--me {
+  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  outline: 1px solid var(--color-primary);
+}
 .ds-leaderboard__rank {
   text-align: center;
   font-weight: 800;
@@ -3280,6 +3284,90 @@ body {
 }
 .ds-shop-section {
   margin-top: 24px;
+}
+
+/* === "오늘 할 일" 위젯 === */
+.ds-today-widget {
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-top: 12px;
+  margin-bottom: 16px;
+}
+.ds-today-widget__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.ds-today-widget__streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.ds-today-widget__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.ds-today-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--color-canvas-elevated);
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+  cursor: default;
+  text-align: left;
+  transition: background 120ms, border-color 120ms, transform 120ms;
+}
+.ds-today-card--clickable {
+  cursor: pointer;
+}
+.ds-today-card--clickable:hover {
+  background: var(--color-canvas);
+  border-color: var(--color-primary);
+  transform: translateY(-1px);
+}
+.ds-today-card--highlight {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+.ds-today-card--done {
+  opacity: 0.7;
+}
+.ds-today-card__icon {
+  flex-shrink: 0;
+  color: var(--color-primary);
+}
+.ds-today-card__body {
+  flex: 1;
+  min-width: 0;
+}
+.ds-today-card__label {
+  font-size: 12px;
+  color: var(--color-body-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+.ds-today-card__progress {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+.ds-today-card__status {
+  font-size: 11px;
+  color: var(--color-body-muted);
+  font-weight: 600;
 }
 
 /* === 로딩 스켈레톤 === */

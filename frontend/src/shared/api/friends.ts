@@ -7,8 +7,14 @@ export type Friend = {
   added_at: string;
 };
 
+export type SearchHit = Friend & { is_friend: boolean };
+
 export function fetchFriends(): Promise<Friend[]> {
   return apiRequest<Friend[]>('/api/friends');
+}
+
+export function searchUsers(q: string): Promise<SearchHit[]> {
+  return apiRequest<SearchHit[]>(`/api/friends/search?q=${encodeURIComponent(q)}`);
 }
 
 export function addFriend(targetId: number): Promise<Friend> {

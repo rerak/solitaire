@@ -275,6 +275,8 @@ function AppContent() {
           onPlayFreeCell={() => setGame({ kind: 'freecell' })}
           onPlay2048={() => setGame({ kind: 'g2048' })}
           onEnterMyRoom={() => setGame({ kind: 'myroom', visitingRoomCode: null })}
+          onGoDaily={() => setView('daily')}
+          onGoNotifications={() => setView('notifications')}
         />
       );
     }

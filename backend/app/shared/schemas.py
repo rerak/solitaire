@@ -307,6 +307,11 @@ class LeaderboardCategory(BaseModel):
     metric: str  # 'best_score' | 'fastest_win'
     label: str
     higher_is_better: bool
+    # 본인의 순위 (TOP N 밖이라도) — 없으면 None.
+    my_rank: int | None = None
+    my_value: int | None = None
+    # 총 참가자 수 (해당 메트릭으로 한 번이라도 기록한 유저).
+    total_players: int = 0
     entries: list[LeaderboardEntry]
 
 
