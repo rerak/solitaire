@@ -260,3 +260,15 @@ class CharacterUpdate(BaseModel):
     bottom_color: str | None = Field(default=None, max_length=16)
     hair_style: str | None = Field(default=None, max_length=16)
     accessory: str | None = Field(default=None, max_length=16)
+
+
+# ----- 일일 미션 -----
+
+class DailyMissionPublic(BaseModel):
+    """오늘의 게임별 미션. "한 판 플레이" 같은 가벼운 목표 — 누구든 클리어 가능."""
+
+    game_type: str
+    label: str
+    threshold: int
+    current: int
+    completed: bool

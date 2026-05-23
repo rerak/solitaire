@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
@@ -28,6 +29,7 @@ type Props = {
 
 export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props) {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [state, setState] = useState<GameState | null>(null);
   const [lastThrow, setLastThrow] = useState<{ thrower: PlayerIdx; throw: YutThrow } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +50,9 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
           if (prev && prev.phase !== 'finished' && s.phase === 'finished') {
             signalPet(s.winner === playerIdx ? 'cheer' : 'sad');
             playSfx(s.winner === playerIdx ? 'gameWin' : 'gameLose');
+            // 일일 미션 진행도 갱신 — 윷놀이 한 판 완료
+            queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
+            queryClient.invalidateQueries({ queryKey: ['stats'] });
           }
           return s;
         });

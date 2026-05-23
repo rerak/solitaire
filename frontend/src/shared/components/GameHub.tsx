@@ -1,6 +1,7 @@
 import { PageHeader } from './PageHeader';
 import { Hub3D } from '../hub3d/Hub3D';
 import { useAuth } from '../auth/AuthContext';
+import { DailyMissionsPanel } from './DailyMissionsPanel';
 
 type GameCardSpec = {
   id: 'solitaire' | 'tetris' | 'yutnori' | 'breakout' | 'freecell';
@@ -79,6 +80,7 @@ export function GameHub({
           eyebrow="게임 허브"
           title="캐릭터를 움직여 포털로 들어가세요"
         />
+        <DailyMissionsPanel />
         <Hub3D
           onPlaySolitaire={onPlaySolitaire}
           onPlayTetris={onPlayTetris}

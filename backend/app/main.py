@@ -20,6 +20,7 @@ from .games.yutnori import router as yutnori_router
 from .routers import achievements as achievements_router
 from .routers import auth as auth_router
 from .routers import character as character_router
+from .routers import daily_missions as daily_missions_router
 from .routers import games as games_router
 from .routers import meta as meta_router
 from .shared.config import CORS_ORIGINS
@@ -62,5 +63,6 @@ app.include_router(achievements_router.router)
 app.include_router(solitaire_daily.router)
 app.include_router(meta_router.router)
 app.include_router(character_router.router)
+app.include_router(daily_missions_router.router)
 app.include_router(yutnori_router.router)
 app.include_router(yutnori_router.ws_router)

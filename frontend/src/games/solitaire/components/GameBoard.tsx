@@ -279,6 +279,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
         // 이렇게 하면 사용자가 통계 탭으로 가도 즉시 최신 값이 보임.
         queryClient.setQueryData(['stats'], resp.stats);
         queryClient.invalidateQueries({ queryKey: ['stats'] });
+        queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
         queryClient.invalidateQueries({ queryKey: ['achievements'] });
         if (resp.progression) auth.updateProgression(resp.progression);
         if (resp.xp_reward) auth.reportReward(resp.xp_reward);

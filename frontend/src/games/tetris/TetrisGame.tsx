@@ -180,6 +180,7 @@ export function TetrisGame({ onEndGame }: Props) {
         // 통계 페이지가 즉시 최신 값을 반영하도록 cache 갱신 + 무효화.
         queryClient.setQueryData(['stats'], resp.stats);
         queryClient.invalidateQueries({ queryKey: ['stats'] });
+        queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
         queryClient.invalidateQueries({ queryKey: ['achievements'] });
         if (resp.progression) auth.updateProgression(resp.progression);
         if (resp.xp_reward) auth.reportReward(resp.xp_reward);

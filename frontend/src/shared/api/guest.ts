@@ -136,6 +136,22 @@ export function guestMockResponse(path: string, method: string): unknown | null 
   if (path.startsWith('/api/meta/')) {
     return null; // 실제 서버로 보내도록
   }
+  // 일일 미션 — 게스트는 진행 안 됨 (저장 안 되니까). 미션 목록만 노출, current=0.
+  if (path === '/api/daily-missions') {
+    const missions = [
+      { game_type: 'solitaire', label: '솔리테어 한 판 플레이' },
+      { game_type: 'freecell', label: 'FreeCell 한 판 플레이' },
+      { game_type: 'tetris', label: '테트리스 한 판 플레이' },
+      { game_type: 'breakout', label: '벽돌깨기 한 판 플레이' },
+      { game_type: 'yutnori', label: '윷놀이 한 판 플레이' },
+    ];
+    return missions.map((m) => ({
+      ...m,
+      threshold: 1,
+      current: 0,
+      completed: false,
+    }));
+  }
   // /api/auth/me — 게스트는 이 호출을 시도하지 않지만 안전망.
   return null;
 }
