@@ -12,10 +12,14 @@ import {
   HiOutlinePlay,
   HiOutlineInbox,
   HiOutlineUserGroup,
+  HiOutlineCalendarDays,
+  HiOutlineShoppingBag,
 } from 'react-icons/hi2';
 
 export type NavKey =
   | 'lobby'
+  | 'daily'
+  | 'shop'
   | 'stats'
   | 'achievements'
   | 'leaderboards'
@@ -31,6 +35,8 @@ type NavDef = {
 
 const NAV: NavDef[] = [
   { key: 'lobby', label: '게임', Icon: HiOutlineSquares2X2 },
+  { key: 'daily', label: '오늘의 챌린지', Icon: HiOutlineCalendarDays },
+  { key: 'shop', label: '상점', Icon: HiOutlineShoppingBag },
   { key: 'friends', label: '친구', Icon: HiOutlineUserGroup },
   { key: 'stats', label: '통계', Icon: HiOutlineChartBar },
   { key: 'leaderboards', label: '리더보드', Icon: HiOutlineTrophy },

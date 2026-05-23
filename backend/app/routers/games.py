@@ -287,6 +287,26 @@ def _record_tetris(payload: GameComplete, user, db) -> Game:
             detail="테트리스 게임은 score/lines/level 이 필요합니다.",
         )
 
+    if payload.is_daily:
+        if payload.daily_date is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="일일 챌린지는 daily_date 가 필요합니다.",
+            )
+        existing = db.execute(
+            select(Game).where(
+                Game.user_id == user.id,
+                Game.game_type == "tetris",
+                Game.is_daily.is_(True),
+                Game.daily_date == payload.daily_date,
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="오늘 테트리스 일일 챌린지는 이미 시도하셨습니다.",
+            )
+
     game = Game(
         user_id=user.id,
         game_type="tetris",
@@ -297,8 +317,8 @@ def _record_tetris(payload: GameComplete, user, db) -> Game:
         score=payload.score,
         lines=payload.lines,
         tetris_level=payload.level,
-        is_daily=False,
-        daily_date=None,
+        is_daily=payload.is_daily,
+        daily_date=payload.daily_date if payload.is_daily else None,
         completed_at=datetime.now(UTC),
     )
     db.add(game)

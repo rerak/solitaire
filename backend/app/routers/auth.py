@@ -40,6 +40,7 @@ def _user_to_public(user: User) -> UserPublic:
             xp_into_level=snap.xp_into_level,
             xp_needed=snap.xp_needed,
         ),
+        coins=user.coins or 0,
     )
 
 

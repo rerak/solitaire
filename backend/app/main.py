@@ -28,6 +28,7 @@ from .routers import meta as meta_router
 from .routers import notifications as notifications_router
 from .routers import rooms as rooms_router
 from .routers import rooms_ws as rooms_ws_router
+from .routers import shop as shop_router
 from .shared.config import CORS_ORIGINS
 from .shared.database import init_db
 
@@ -76,3 +77,4 @@ app.include_router(notifications_router.router)
 app.include_router(friends_router.router)
 app.include_router(yutnori_router.router)
 app.include_router(yutnori_router.ws_router)
+app.include_router(shop_router.router)

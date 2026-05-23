@@ -54,6 +54,8 @@ class UserPublic(BaseModel):
     created_at: datetime
     # 진행 상태는 항상 함께 — 클라이언트가 사이드바 등에서 즉시 사용.
     progression: ProgressionPublic | None = None
+    # 상점 통화 — 게임플레이로 적립.
+    coins: int = 0
 
 
 class Token(BaseModel):

@@ -3120,3 +3120,172 @@ body {
   gap: 6px;
   flex-shrink: 0;
 }
+
+/* === 오늘의 챌린지 === */
+.ds-daily-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin-top: 20px;
+}
+@media (min-width: 900px) {
+  .ds-daily-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.ds-daily-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ds-daily-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+}
+.ds-daily-card__title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  margin-top: 6px;
+  letter-spacing: -0.3px;
+}
+.ds-daily-card__status {
+  margin-top: 6px;
+  color: var(--color-body-muted);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ds-daily-card__badge {
+  background: var(--color-hairline);
+  color: var(--color-body);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+.ds-daily-card__badge--win {
+  background: var(--color-primary);
+  color: white;
+}
+.ds-daily-card__board {
+  border-top: 1px solid var(--color-hairline);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ds-daily-card__board-body {
+  min-height: 60px;
+}
+
+/* === XP 상점 === */
+.ds-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.ds-shop-card {
+  border: 1px solid var(--color-hairline);
+  background: var(--color-surface);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+}
+.ds-shop-card--locked { opacity: 0.7; }
+.ds-shop-card--owned {
+  border-color: var(--color-primary);
+}
+.ds-shop-card__preview {
+  aspect-ratio: 1.2;
+  border-radius: 10px;
+  background: var(--color-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  overflow: hidden;
+}
+.ds-shop-card__name {
+  font-weight: 600;
+  font-size: 14px;
+}
+.ds-shop-card__cost {
+  color: var(--color-body-muted);
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ds-shop-card__coin {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+.ds-shop-balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ds-shop-balance__coin {
+  color: var(--color-primary);
+  font-size: 16px;
+}
+.ds-shop-section {
+  margin-top: 24px;
+}
+
+/* === 모바일 반응형 === */
+@media (max-width: 720px) {
+  .ds-sidebar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    top: auto;
+    width: 100%;
+    height: 56px;
+    flex-direction: row;
+    padding: 0 8px;
+    border-right: none;
+    border-top: 1px solid var(--color-hairline);
+    overflow-x: auto;
+    z-index: 50;
+  }
+  .ds-sidebar__brand-button { display: none; }
+  .ds-sidebar__footer { display: none; }
+  .ds-sidebar__nav {
+    display: flex;
+    flex-direction: row;
+    flex: 1;
+    gap: 4px;
+    overflow-x: auto;
+  }
+  .ds-nav-item {
+    flex-direction: column;
+    font-size: 10px;
+    padding: 4px 8px;
+    min-width: 56px;
+    gap: 2px;
+  }
+  .ds-nav-item__icon { margin: 0; }
+  .ds-nav-item span { font-size: 10px; }
+  .ds-app-shell__main {
+    padding-bottom: 70px !important;
+    margin-left: 0 !important;
+  }
+}

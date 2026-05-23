@@ -29,6 +29,8 @@ import { BOARD_COLS, BOARD_ROWS } from './types';
 
 type Props = {
   onEndGame: () => void;
+  /** 처음 시작 시 모드 — 데일리 챌린지 진입 시 'daily' 로 시작. */
+  initialMode?: TetrisMode;
 };
 
 /**
@@ -48,7 +50,7 @@ function useCellSize(): number {
   return size;
 }
 
-type TetrisMode = 'classic' | 'sprint40' | 'marathon100' | 'daily';
+export type TetrisMode = 'classic' | 'sprint40' | 'marathon100' | 'daily';
 const MODE_TARGET: Record<TetrisMode, number> = {
   classic: Infinity,
   sprint40: 40,
@@ -62,17 +64,25 @@ const MODE_LABEL: Record<TetrisMode, string> = {
   daily: '📅 일일 챌린지',
 };
 
-/** 오늘 날짜 (YYYY-MM-DD) 를 결정적 시드로 변환 — 모든 유저가 같은 보드. */
+/** 오늘 날짜 → YYYYMMDD 정수. 백엔드 _seed_for() 와 동일한 규칙. */
 function todaySeed(): number {
-  const d = new Date().toISOString().slice(0, 10);
-  let h = 7;
-  for (const ch of d) h = ((h * 31) + ch.charCodeAt(0)) >>> 0;
-  return h;
+  const d = new Date();
+  // UTC 기준으로 통일 — 서버와 클라이언트가 같은 날짜 사용
+  return d.getUTCFullYear() * 10_000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+}
+function todayDateString(): string {
+  const d = new Date();
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
-export function TetrisGame({ onEndGame }: Props) {
-  const [mode, setMode] = useState<TetrisMode>('classic');
-  const [state, setState] = useState<GameState>(() => createGame());
+export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
+  const [mode, setMode] = useState<TetrisMode>(initialMode);
+  const [state, setState] = useState<GameState>(() =>
+    createGame(initialMode === 'daily' ? todaySeed() : undefined),
+  );
   const cell = useCellSize();
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -224,6 +234,8 @@ export function TetrisGame({ onEndGame }: Props) {
       lines: state.lines,
       level: state.level,
       duration_seconds: elapsed,
+      is_daily: mode === 'daily',
+      daily_date: mode === 'daily' ? todayDateString() : undefined,
     })
       .then((resp: GameCompleteResponse) => {
         const best = resp.stats.tetris.best_score;
@@ -239,7 +251,7 @@ export function TetrisGame({ onEndGame }: Props) {
       .catch((err) => {
         setReportError(err?.message ?? '결과 저장에 실패했습니다.');
       });
-  }, [state.isGameOver, state.score, state.lines, state.level, queryClient, auth]);
+  }, [state.isGameOver, state.score, state.lines, state.level, mode, queryClient, auth]);
 
   const display = useMemo(() => composeDisplay(state), [state]);
 

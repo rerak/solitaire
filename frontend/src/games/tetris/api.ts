@@ -7,6 +7,8 @@ export type CompleteTetrisBody = {
   lines: number;
   level: number;
   duration_seconds: number;
+  is_daily?: boolean;
+  daily_date?: string; // YYYY-MM-DD
 };
 
 export function completeTetrisGame(

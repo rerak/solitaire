@@ -41,6 +41,12 @@ const SettingsPage = lazy(() =>
 const StatsPage = lazy(() =>
   import('./shared/components/StatsPage').then((m) => ({ default: m.StatsPage })),
 );
+const DailyChallengePage = lazy(() =>
+  import('./shared/components/DailyChallengePage').then((m) => ({ default: m.DailyChallengePage })),
+);
+const ShopPage = lazy(() =>
+  import('./shared/components/ShopPage').then((m) => ({ default: m.ShopPage })),
+);
 const GameBoard = lazy(() =>
   import('./games/solitaire/components/GameBoard').then((m) => ({ default: m.GameBoard })),
 );
@@ -80,7 +86,7 @@ type GameView =
   | null
   | { kind: 'solitaire-lobby' }
   | { kind: 'solitaire-play'; opts: GameStartOpts }
-  | { kind: 'tetris' }
+  | { kind: 'tetris'; initialMode?: 'classic' | 'sprint40' | 'marathon100' | 'daily' }
   | { kind: 'breakout' }
   | { kind: 'freecell' }
   | { kind: 'yutnori-lobby' }
@@ -207,6 +213,36 @@ function AppContent() {
       );
     }
     if (view === 'stats') return <StatsPage />;
+    if (view === 'daily') {
+      return (
+        <DailyChallengePage
+          onPlaySolitaireDaily={() => {
+            const today = new Date();
+            const seed =
+              today.getUTCFullYear() * 10000 +
+              (today.getUTCMonth() + 1) * 100 +
+              today.getUTCDate();
+            const dateStr = today.toISOString().slice(0, 10);
+            setView('lobby');
+            setGame({
+              kind: 'solitaire-play',
+              opts: {
+                difficulty: 'normal',
+                isDaily: true,
+                seed,
+                dailyDate: dateStr,
+                drawCount: 3,
+              },
+            });
+          }}
+          onPlayTetrisDaily={() => {
+            setView('lobby');
+            setGame({ kind: 'tetris', initialMode: 'daily' });
+          }}
+        />
+      );
+    }
+    if (view === 'shop') return <ShopPage />;
     if (view === 'leaderboards') return <LeaderboardsPage />;
     if (view === 'notifications') return <NotificationsPage />;
     if (view === 'friends') {
@@ -262,7 +298,7 @@ function AppContent() {
       );
     }
     if (game.kind === 'tetris') {
-      return <TetrisGame onEndGame={() => setGame(null)} />;
+      return <TetrisGame onEndGame={() => setGame(null)} initialMode={game.initialMode} />;
     }
     if (game.kind === 'breakout') {
       return <BreakoutGame onEndGame={() => setGame(null)} />;

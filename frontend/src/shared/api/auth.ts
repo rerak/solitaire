@@ -12,6 +12,7 @@ export type UserPublic = {
   email: string;
   created_at: string;
   progression?: ProgressionPublic | null;
+  coins?: number;
 };
 
 export type TokenResponse = {

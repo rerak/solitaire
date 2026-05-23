@@ -34,6 +34,8 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     # RPG 진행: 누적 XP. 레벨은 코드에서 파생 (xp/level 공식은 services/progression).
     total_xp: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # 상점 통화 — 게임 완료 시 적립, 잠금 해제 시 차감.
+    coins: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
     def __repr__(self) -> str:  # pragma: no cover
         return f"<User id={self.id} email={self.email!r}>"
@@ -89,12 +91,13 @@ class Game(Base):
     completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
     __table_args__ = (
-        # 한 유저는 하루에 일일 챌린지 한 번만 — 부분 유니크 인덱스.
+        # 한 유저는 하루에 게임 종류별로 일일 챌린지 한 번씩 — 부분 유니크 인덱스.
         # SQLite 와 Postgres 가 boolean 리터럴이 달라서(0/1 vs TRUE/FALSE)
-        # 두 dialect 의 where 절을 모두 지정한다. 사용 안 되는 쪽은 자동으로 무시됨.
+        # 두 dialect 의 where 절을 모두 지정한다.
         Index(
-            "ux_games_user_daily_date",
+            "ux_games_user_game_daily_date",
             "user_id",
+            "game_type",
             "daily_date",
             unique=True,
             sqlite_where=text("is_daily = 1"),
@@ -183,6 +186,21 @@ class RoomGuestbookEntry(Base):
     visitor_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     message: Mapped[str] = mapped_column(String(280), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class UserUnlock(Base):
+    """상점에서 잠금해제한 아이템 — 카드 디자인 / 액세서리 / 테마."""
+
+    __tablename__ = "user_unlocks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    item_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    unlocked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "item_id", name="ux_user_unlocks_user_item"),
+    )
 
 
 class AchievementUnlock(Base):

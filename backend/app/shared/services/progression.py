@@ -111,12 +111,19 @@ def xp_for_game(
 
 
 def grant_xp(db: Session, user: User, amount: int, source: str) -> XpReward:
-    """user 의 total_xp 를 amount 만큼 증가시키고, 레벨업 여부 보고."""
+    """user 의 total_xp 를 amount 만큼 증가시키고, 레벨업 여부 보고.
+
+    동시에 코인을 적립한다 — XP 의 ~30% (소수 절상). 게임플레이가 코인 적립의
+    유일한 경로이므로 비율을 보수적으로.
+    """
     if amount <= 0:
         return XpReward(amount=0, source=source, leveled_up=False, new_level=level_from_xp(user.total_xp))
     before_level = level_from_xp(user.total_xp)
     user.total_xp = (user.total_xp or 0) + amount
     after_level = level_from_xp(user.total_xp)
+    # 코인 적립 — XP 의 30%, 최소 1
+    coins_earned = max(1, (amount * 3) // 10)
+    user.coins = (user.coins or 0) + coins_earned
     db.flush()
     return XpReward(
         amount=amount,
