@@ -29,6 +29,9 @@ const AchievementsPage = lazy(() =>
 const LeaderboardsPage = lazy(() =>
   import('./shared/components/LeaderboardsPage').then((m) => ({ default: m.LeaderboardsPage })),
 );
+const NotificationsPage = lazy(() =>
+  import('./shared/components/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
+);
 const SettingsPage = lazy(() =>
   import('./shared/components/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
@@ -202,6 +205,7 @@ function AppContent() {
     }
     if (view === 'stats') return <StatsPage />;
     if (view === 'leaderboards') return <LeaderboardsPage />;
+    if (view === 'notifications') return <NotificationsPage />;
     if (view === 'achievements') return <AchievementsPage />;
 
     // "게임" 탭 — 진행 중인 게임이 있으면 그 게임 화면, 아니면 허브 / 로비 라우팅

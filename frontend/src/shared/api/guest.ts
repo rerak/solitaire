@@ -140,6 +140,10 @@ export function guestMockResponse(path: string, method: string): unknown | null 
   if (path === '/api/rooms/guestbook/unread-count') {
     return { count: 0 };
   }
+  // 통합 알림 — 게스트는 빈 목록.
+  if (path === '/api/notifications') return [];
+  if (path === '/api/notifications/unread') return { count: 0 };
+  if (path === '/api/notifications/seen' && method === 'POST') return { marked: 0 };
   // 룸 layout — 게스트는 빈 배치로 (편집 불가)
   if (path === '/api/rooms/layout' && method === 'PUT') {
     return { items: [] };

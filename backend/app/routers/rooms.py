@@ -184,6 +184,17 @@ def post_guestbook(
         message=payload.message.strip(),
     )
     db.add(entry)
+    # 본인이 자기 방에 남긴 메모는 알림 X. 그 외엔 방 주인에게 알림.
+    if user.id != room_code:
+        from .notifications import create_notification
+        visitor_name = _display_name(user)
+        create_notification(
+            db,
+            user_id=room_code,
+            kind="guestbook",
+            message=f"{visitor_name} 님이 방명록을 남겼습니다",
+            data={"visitor_id": user.id, "visitor_name": visitor_name, "preview": entry.message[:60]},
+        )
     db.commit()
     db.refresh(entry)
     return GuestbookEntryPublic(

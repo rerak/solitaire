@@ -174,6 +174,25 @@ def complete_game(
     )
     reward = progression_svc.grant_xp(db, user, xp_amount, xp_source)
 
+    # 알림 — 도전과제 해금 + 레벨업
+    from .notifications import create_notification
+    for a in newly:
+        create_notification(
+            db,
+            user_id=user.id,
+            kind="achievement",
+            message=f"도전과제 해금 — {a.name}",
+            data={"code": a.code, "name": a.name},
+        )
+    if reward.leveled_up:
+        create_notification(
+            db,
+            user_id=user.id,
+            kind="level_up",
+            message=f"레벨 {reward.new_level} 달성!",
+            data={"level": reward.new_level},
+        )
+
     db.commit()
     db.refresh(game)
     db.refresh(user)

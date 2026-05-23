@@ -1,7 +1,7 @@
 import { useAuth } from '../auth/AuthContext';
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { fetchUnreadGuestbook } from '../api/rooms';
+import { fetchUnreadNotifications } from '../api/notifications';
 import {
   HiOutlineSquares2X2,
   HiOutlineChartBar,
@@ -13,7 +13,13 @@ import {
   HiOutlineInbox,
 } from 'react-icons/hi2';
 
-export type NavKey = 'lobby' | 'stats' | 'achievements' | 'leaderboards' | 'settings';
+export type NavKey =
+  | 'lobby'
+  | 'stats'
+  | 'achievements'
+  | 'leaderboards'
+  | 'notifications'
+  | 'settings';
 
 type NavDef = {
   key: NavKey;
@@ -26,6 +32,7 @@ const NAV: NavDef[] = [
   { key: 'stats', label: '통계', Icon: HiOutlineChartBar },
   { key: 'leaderboards', label: '리더보드', Icon: HiOutlineTrophy },
   { key: 'achievements', label: '도전과제', Icon: HiOutlineStar },
+  { key: 'notifications', label: '알림', Icon: HiOutlineInbox },
   { key: 'settings', label: '설정', Icon: HiOutlineCog6Tooth },
 ];
 
@@ -49,8 +56,8 @@ export function Sidebar({
   const { user, isGuest, logout } = useAuth();
   const [logoBroken, setLogoBroken] = useState(false);
   const { data: unread } = useQuery({
-    queryKey: ['guestbook-unread'],
-    queryFn: fetchUnreadGuestbook,
+    queryKey: ['notifications-unread'],
+    queryFn: fetchUnreadNotifications,
     enabled: !!user && !isGuest,
     refetchInterval: 60_000, // 1분마다 갱신
     staleTime: 30_000,
@@ -118,12 +125,12 @@ export function Sidebar({
         {unreadCount > 0 && (
           <button
             type="button"
-            onClick={() => onNavigate('lobby')}
+            onClick={() => onNavigate('notifications')}
             className="ds-inbox-badge"
-            title="내 방에 새 방명록"
+            title="안 읽은 알림"
           >
             <span aria-hidden><HiOutlineInbox size={16} /></span>
-            <span>방명록</span>
+            <span>새 알림</span>
             <span className="ds-inbox-badge__count">{unreadCount}</span>
           </button>
         )}

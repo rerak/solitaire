@@ -137,6 +137,26 @@ class UserRoomLayout(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
+class Notification(Base):
+    """통합 알림 — 사용자에게 보여줄 이벤트 (방명록 / 방 방문 / 도전과제 / 레벨업 등).
+
+    kind 가 종류, data 는 종류별로 다른 JSON 페이로드.
+    seen_at 이 채워지면 읽음 처리.
+    """
+
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    # 짧은 메시지 — 클라에 그대로 표시 가능
+    message: Mapped[str] = mapped_column(String(280), nullable=False)
+    # 종류별 추가 데이터 — 예: 방명록은 visitor_id, 도전과제는 code 등. JSON 문자열.
+    data: Mapped[str] = mapped_column(String(512), nullable=False, default="{}", server_default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False, index=True)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class RoomGuestbookEntry(Base):
     """다른 유저의 방명록에 남긴 메시지.
 

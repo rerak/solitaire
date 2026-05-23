@@ -49,6 +49,7 @@ export function StatsPage() {
 
         {stats && (
           <>
+            <OverviewCharts stats={stats} />
             <SolitaireSection stats={stats.solitaire} />
             <FreeCellSection stats={stats.freecell} />
             <TetrisSection stats={stats.tetris} />
@@ -264,6 +265,262 @@ function Row({ label, value }: { label: string; value: string }) {
     <div className="flex items-center justify-between">
       <span style={{ color: 'var(--color-body-muted)' }}>{label}</span>
       <span style={{ color: 'var(--color-ink-on-canvas)' }}>{value}</span>
+    </div>
+  );
+}
+
+// =====================================================================
+// 차트 — Overview (게임별 플레이 비율 + 승률 막대)
+// =====================================================================
+
+type CombinedStats = {
+  solitaire: SolitaireStatsPublic;
+  freecell: FreeCellStatsPublic;
+  tetris: TetrisStatsPublic;
+  breakout: BreakoutStatsPublic;
+  yutnori: YutnoriStatsPublic;
+};
+
+const GAME_COLORS: Record<string, string> = {
+  solitaire: '#22d3ee',
+  freecell: '#a855f7',
+  tetris: '#fde047',
+  breakout: '#f97316',
+  yutnori: '#22c55e',
+};
+const GAME_LABELS: Record<string, string> = {
+  solitaire: '솔리테어',
+  freecell: 'FreeCell',
+  tetris: '테트리스',
+  breakout: '벽돌깨기',
+  yutnori: '윷놀이',
+};
+
+function OverviewCharts({ stats }: { stats: CombinedStats }) {
+  const counts = [
+    { key: 'solitaire', value: stats.solitaire.total_games },
+    { key: 'freecell', value: stats.freecell.total_games },
+    { key: 'tetris', value: stats.tetris.total_games },
+    { key: 'breakout', value: stats.breakout.total_games },
+    { key: 'yutnori', value: stats.yutnori.total_games },
+  ];
+  const total = counts.reduce((s, c) => s + c.value, 0);
+
+  // 승률 (테트리스/벽돌깨기는 score 기반 — 승률 없음)
+  const winRates = [
+    { key: 'solitaire', rate: stats.solitaire.win_rate, plays: stats.solitaire.total_games },
+    { key: 'freecell', rate: stats.freecell.win_rate, plays: stats.freecell.total_games },
+    { key: 'yutnori', rate: stats.yutnori.win_rate, plays: stats.yutnori.total_games },
+  ];
+
+  if (total === 0) {
+    return (
+      <section className="ds-section">
+        <div className="ds-section__header">
+          <Eyebrow>한눈에 보기</Eyebrow>
+          <h2 className="ds-display-sm" style={{ marginTop: 6 }}>아직 기록이 없습니다</h2>
+          <p className="ds-caption" style={{ marginTop: 6 }}>
+            게임을 한 판이라도 끝내면 여기 차트가 채워집니다.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="ds-section">
+      <div className="ds-section__header">
+        <Eyebrow>한눈에 보기</Eyebrow>
+        <h2 className="ds-display-sm" style={{ marginTop: 6 }}>플레이 분포 · 승률</h2>
+      </div>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+          gap: 16,
+        }}
+      >
+        <ChartCard title="게임별 플레이 비율" subtitle={`총 ${total}판`}>
+          <Donut data={counts} total={total} />
+        </ChartCard>
+        <ChartCard title="카드/보드 게임 승률" subtitle="플레이가 결과형인 게임만">
+          <WinRateBars data={winRates} />
+        </ChartCard>
+      </div>
+    </section>
+  );
+}
+
+function ChartCard({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      style={{
+        padding: 18,
+        background: 'var(--color-canvas-elevated)',
+        border: '1px solid var(--color-hairline)',
+        borderRadius: 8,
+      }}
+    >
+      <div className="ds-eyebrow">{title}</div>
+      {subtitle && (
+        <p className="ds-caption" style={{ marginTop: 4, fontSize: 11 }}>
+          {subtitle}
+        </p>
+      )}
+      <div style={{ marginTop: 12 }}>{children}</div>
+    </div>
+  );
+}
+
+function Donut({
+  data,
+  total,
+}: {
+  data: { key: string; value: number }[];
+  total: number;
+}) {
+  const SIZE = 180;
+  const R = 70;
+  const STROKE = 28;
+  const CX = SIZE / 2;
+  const CY = SIZE / 2;
+  const C = 2 * Math.PI * R;
+  let acc = 0;
+  const arcs = data
+    .filter((d) => d.value > 0)
+    .map((d) => {
+      const frac = d.value / total;
+      const offset = -acc * C;
+      const len = frac * C;
+      acc += frac;
+      return { ...d, offset, len, frac };
+    });
+
+  return (
+    <div className="flex items-center gap-4 flex-wrap">
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} width={SIZE} height={SIZE}>
+        <circle
+          cx={CX}
+          cy={CY}
+          r={R}
+          fill="none"
+          stroke="rgba(255,255,255,0.06)"
+          strokeWidth={STROKE}
+        />
+        {arcs.map((a) => (
+          <circle
+            key={a.key}
+            cx={CX}
+            cy={CY}
+            r={R}
+            fill="none"
+            stroke={GAME_COLORS[a.key]}
+            strokeWidth={STROKE}
+            strokeDasharray={`${a.len} ${C - a.len}`}
+            strokeDashoffset={a.offset}
+            transform={`rotate(-90 ${CX} ${CY})`}
+            style={{ transition: 'stroke-dasharray 400ms ease' }}
+          />
+        ))}
+        <text
+          x={CX}
+          y={CY - 4}
+          textAnchor="middle"
+          fill="var(--color-ink-on-canvas)"
+          fontSize="28"
+          fontWeight="700"
+        >
+          {total}
+        </text>
+        <text
+          x={CX}
+          y={CY + 16}
+          textAnchor="middle"
+          fill="var(--color-body-muted)"
+          fontSize="11"
+        >
+          총 게임
+        </text>
+      </svg>
+      <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: 12, lineHeight: 1.7 }}>
+        {data.map((d) => (
+          <li key={d.key} className="flex items-center gap-2">
+            <span
+              style={{
+                display: 'inline-block',
+                width: 10,
+                height: 10,
+                borderRadius: 2,
+                background: GAME_COLORS[d.key],
+              }}
+            />
+            <span style={{ color: 'var(--color-body-muted)', minWidth: 70 }}>
+              {GAME_LABELS[d.key]}
+            </span>
+            <span style={{ color: 'var(--color-ink-on-canvas)', fontWeight: 600 }}>{d.value}</span>
+            {d.value > 0 && (
+              <span style={{ color: 'var(--color-body-muted)', fontSize: 11 }}>
+                ({Math.round((d.value / total) * 100)}%)
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function WinRateBars({
+  data,
+}: {
+  data: { key: string; rate: number; plays: number }[];
+}) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {data.map((d) => {
+        const pct = d.plays === 0 ? 0 : Math.round(d.rate * 100);
+        return (
+          <div key={d.key}>
+            <div className="flex items-baseline justify-between" style={{ marginBottom: 4 }}>
+              <span style={{ fontSize: 12, color: 'var(--color-body-muted)' }}>
+                {GAME_LABELS[d.key]}
+              </span>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>
+                {d.plays === 0 ? '—' : `${pct}%`}
+                <span style={{ color: 'var(--color-body-muted)', marginLeft: 6, fontSize: 11 }}>
+                  ({d.plays}판)
+                </span>
+              </span>
+            </div>
+            <div
+              style={{
+                height: 8,
+                background: 'rgba(255,255,255,0.06)',
+                borderRadius: 4,
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  height: '100%',
+                  width: `${pct}%`,
+                  background: GAME_COLORS[d.key],
+                  borderRadius: 4,
+                  transition: 'width 400ms ease',
+                }}
+              />
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

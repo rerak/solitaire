@@ -17,6 +17,7 @@ type Props = {
   design: CardDesign;
   cardW: number;
   onDragStart?: (e: React.DragEvent, cardId: string) => void;
+  onDragEnd?: () => void;
   onDoubleClick?: (cardId: string) => void;
   draggable?: boolean;
   stackOffset?: number;
@@ -29,6 +30,7 @@ export function CardView({
   design,
   cardW,
   onDragStart,
+  onDragEnd,
   onDoubleClick,
   draggable,
   stackOffset = 0,
@@ -56,6 +58,7 @@ export function CardView({
     <div
       draggable={draggable}
       onDragStart={(e) => onDragStart?.(e, card.id)}
+      onDragEnd={() => onDragEnd?.()}
       onDoubleClick={() => onDoubleClick?.(card.id)}
       className={className}
       data-suit={red ? 'red' : 'black'}

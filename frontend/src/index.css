@@ -2988,3 +2988,71 @@ body {
   color: rgb(34, 197, 94);
 }
 
+
+/* === 솔리테어 드롭 존 표시 ===
+   드래그 중 카드가 떨어질 수 있는 영역을 부드러운 글로우로 표시.
+   태블로 컬럼 전체를 drop 가능하게 해서 카드 쌓인 가장 아래에 떨어뜨려도 인식. */
+.ds-drop-zone {
+  transition: background 160ms ease, box-shadow 160ms ease;
+  border-radius: 6px;
+}
+.ds-drop-zone--valid {
+  background: rgba(34, 211, 238, 0.06);
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.45) inset;
+}
+
+/* === 통합 알림 페이지 === */
+.ds-notifications {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+.ds-notification {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(168, 85, 247, 0.07);
+  border: 1px solid rgba(168, 85, 247, 0.32);
+  border-radius: 8px;
+  position: relative;
+}
+.ds-notification--seen {
+  background: rgba(255, 255, 255, 0.02);
+  border-color: var(--color-hairline);
+  opacity: 0.75;
+}
+.ds-notification__icon {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 50%;
+}
+.ds-notification__body {
+  flex: 1;
+  min-width: 0;
+}
+.ds-notification__msg {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  color: var(--color-ink-on-canvas);
+}
+.ds-notification__time {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--color-body-muted);
+}
+.ds-notification__dot {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px currentColor;
+}

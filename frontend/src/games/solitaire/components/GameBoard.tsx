@@ -318,9 +318,17 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
 
   const handleStockClick = withClearHint(() => push(drawFromStock(state)));
 
+  // 드래그 중인 카드 ID — 다른 곳에 valid drop 시각 표시
+  const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
+
   function handleDragStart(e: React.DragEvent, cardId: string) {
     e.dataTransfer.setData('text/card-id', cardId);
     e.dataTransfer.effectAllowed = 'move';
+    setDraggingCardId(cardId);
+  }
+
+  function handleDragEnd() {
+    setDraggingCardId(null);
   }
 
   function handleDragOver(e: React.DragEvent) {
@@ -330,11 +338,20 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
 
   const handleDrop = withClearHint((e: React.DragEvent, target: PileId) => {
     e.preventDefault();
-    const cardId = e.dataTransfer.getData('text/card-id');
+    setDraggingCardId(null);
+    // dataTransfer 에서 못 가져오면 (브라우저 글리치) draggingCardId 폴백
+    const cardId = e.dataTransfer.getData('text/card-id') || draggingCardId || '';
     if (!cardId) return;
     const next = moveCard(state, cardId, target);
     if (next !== state) push(next);
   });
+
+  // 드래그 중인 카드가 이 pile 로 갈 수 있는지 (시각 표시용)
+  function isValidDropTarget(target: PileId): boolean {
+    if (!draggingCardId) return false;
+    const next = moveCard(state, draggingCardId, target);
+    return next !== state;
+  }
 
   const handleDoubleClick = withClearHint((cardId: string) => {
     const target = autoFoundationTarget(state, cardId);
@@ -597,6 +614,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                   cardW={cardW}
                   draggable
                   onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
                   onDoubleClick={handleDoubleClick}
                   highlighted={highlightedCardId === state.waste[state.waste.length - 1].id}
                 />
@@ -612,21 +630,26 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
               };
               const pile = state.foundations[i];
               const top = pile[pile.length - 1];
+              const validFnd = isValidDropTarget(target);
               return (
                 <div
                   key={i}
                   ref={(el) => {
                     foundationRefs.current[i] = el;
                   }}
-                  className={won ? 'ds-foundation--win' : undefined}
+                  className={[
+                    won ? 'ds-foundation--win' : '',
+                    'ds-drop-zone',
+                    validFnd ? 'ds-drop-zone--valid' : '',
+                  ].filter(Boolean).join(' ')}
                   style={{ animationDelay: won ? `${i * 80}ms` : undefined }}
+                  onDragOver={handleDragOver}
+                  onDrop={(e) => handleDrop(e, target)}
                 >
                   <PileSlot
                     width={cardW}
                     height={cardH}
                     highlighted={isHighlightedTarget(target)}
-                    onDragOver={handleDragOver}
-                    onDrop={(e) => handleDrop(e, target)}
                   >
                     {top ? (
                       <CardView
@@ -635,6 +658,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                         cardW={cardW}
                         draggable
                         onDragStart={handleDragStart}
+                        onDragEnd={handleDragEnd}
                         onDoubleClick={handleDoubleClick}
                         highlighted={highlightedCardId === top.id}
                       />
@@ -658,15 +682,21 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
               // 각 컬럼은 항상 동일한 고정 높이를 차지. 내부 PileSlot 은
               // 빈 슬롯 표시용으로 한 장 크기만 유지하고, 쌓인 카드들은
               // 그 위에 absolute 로 흘러내림.
+              const validDrop = isValidDropTarget(target);
               return (
-                <div key={i} style={{ width: cardW, height: tableauHeight, position: 'relative' }}>
+                <div
+                  key={i}
+                  className={`ds-drop-zone${validDrop ? ' ds-drop-zone--valid' : ''}`}
+                  style={{ width: cardW, height: tableauHeight, position: 'relative' }}
+                  // 컬럼 전체를 drop 가능 영역으로 — 카드 쌓인 가장 아래쪽에 떨어뜨려도 인식
+                  onDragOver={handleDragOver}
+                  onDrop={(e) => handleDrop(e, target)}
+                >
                   <PileSlot
                     width={cardW}
                     height={cardH}
                     hideBorder={col.length > 0}
                     highlighted={col.length === 0 && isHighlightedTarget(target)}
-                    onDragOver={handleDragOver}
-                    onDrop={(e) => handleDrop(e, target)}
                   >
                     {col.map((card, idx) => {
                       const top = offset;
@@ -688,6 +718,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                           stackOffset={top}
                           draggable={card.faceUp}
                           onDragStart={handleDragStart}
+                          onDragEnd={handleDragEnd}
                           onDoubleClick={handleDoubleClick}
                           highlighted={highlightedCardId === card.id || isTopHighlighted}
                         />

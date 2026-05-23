@@ -319,6 +319,19 @@ class RoomLayoutUpdate(BaseModel):
     items: list[FurnitureItem] = Field(default_factory=list, max_length=50)
 
 
+class NotificationPublic(BaseModel):
+    """통합 알림."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kind: str  # 'guestbook' | 'achievement' | 'level_up' | 'room_visit' | ...
+    message: str
+    data: str  # JSON 문자열
+    created_at: datetime
+    seen: bool
+
+
 class GuestbookEntryPublic(BaseModel):
     """방명록 한 줄."""
 
