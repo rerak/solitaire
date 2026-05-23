@@ -53,6 +53,7 @@ class Player:
     name: str
     pieces: list[Piece] = field(default_factory=list)
     finished_count: int = 0
+    is_bot: bool = False
 
 
 GamePhase = Literal["waiting", "throw", "move", "finished"]

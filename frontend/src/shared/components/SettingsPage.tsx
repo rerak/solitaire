@@ -12,7 +12,7 @@ import {
   type FaceVariant,
 } from '../cards/designs';
 import { useCharacter } from '../character/CharacterContext';
-import { isSfxEnabled, playSfx, setSfxEnabled } from '../fx/sound';
+import { isBgmEnabled, isSfxEnabled, playBgm, playSfx, setBgmEnabled, setSfxEnabled, stopBgm } from '../fx/sound';
 import { ChoiceCard } from './ChoiceCard';
 import { PageHeader } from './PageHeader';
 import { useState } from 'react';
@@ -366,39 +366,72 @@ function SliderRow({
 // =====================================================================
 
 function SfxToggle() {
-  const [enabled, setEnabled] = useState(isSfxEnabled());
-  function toggle() {
-    const next = !enabled;
+  const [sfx, setSfx] = useState(isSfxEnabled());
+  const [bgm, setBgm] = useState(isBgmEnabled());
+  function toggleSfx() {
+    const next = !sfx;
     setSfxEnabled(next);
-    setEnabled(next);
+    setSfx(next);
     if (next) playSfx('click');
+  }
+  function toggleBgm() {
+    const next = !bgm;
+    setBgmEnabled(next);
+    setBgm(next);
+    if (next) playBgm('hub');
+    else stopBgm();
   }
   return (
     <div
-      className="p-5 flex items-center justify-between"
+      className="p-5"
       style={{
         background: 'var(--color-canvas-elevated)',
         border: '1px solid var(--color-hairline)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12,
       }}
     >
-      <div>
-        <div className="ds-eyebrow">효과음</div>
-        <p className="ds-caption" style={{ marginTop: 4 }}>
-          {enabled ? '켜져 있음 — 게임 액션 시 짧은 사운드' : '꺼져 있음'}
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="ds-eyebrow">효과음</div>
+          <p className="ds-caption" style={{ marginTop: 4 }}>
+            {sfx ? '켜져 있음 — 게임 액션 시 짧은 사운드' : '꺼져 있음'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={toggleSfx}
+          className="ds-btn ds-btn--secondary"
+          style={{
+            minWidth: 80,
+            borderColor: sfx ? 'var(--color-primary)' : undefined,
+            borderWidth: sfx ? 2 : 1,
+          }}
+        >
+          {sfx ? 'ON' : 'OFF'}
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={toggle}
-        className="ds-btn ds-btn--secondary"
-        style={{
-          minWidth: 80,
-          borderColor: enabled ? 'var(--color-primary)' : undefined,
-          borderWidth: enabled ? 2 : 1,
-        }}
-      >
-        {enabled ? 'ON' : 'OFF'}
-      </button>
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="ds-eyebrow">BGM (배경음악)</div>
+          <p className="ds-caption" style={{ marginTop: 4 }}>
+            {bgm ? '켜져 있음 — 페이지마다 다른 합성 음악 루프' : '꺼져 있음'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={toggleBgm}
+          className="ds-btn ds-btn--secondary"
+          style={{
+            minWidth: 80,
+            borderColor: bgm ? 'var(--color-primary)' : undefined,
+            borderWidth: bgm ? 2 : 1,
+          }}
+        >
+          {bgm ? 'ON' : 'OFF'}
+        </button>
+      </div>
     </div>
   );
 }

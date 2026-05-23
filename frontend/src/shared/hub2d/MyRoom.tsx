@@ -21,6 +21,7 @@ import {
 import { PageHeader } from '../components/PageHeader';
 import { Button } from '../components/Button';
 import { RoomSocket, type ChatMessage, type Visitor } from './roomSocket';
+import { playBgm } from '../fx/sound';
 
 const ROOM_W = 1000;
 const ROOM_H = 580;
@@ -38,6 +39,10 @@ type Props = {
 export function MyRoom({ visitingRoomCode, onVisit, onBackHome, onBackToHub }: Props) {
   const { user, isGuest } = useAuth();
   const { appearance: myAppearance } = useCharacter();
+
+  useEffect(() => {
+    playBgm('myroom');
+  }, []);
 
   // 친구 방을 방문할 땐 그 룸 정보를 fetch
   const visitQuery = useQuery({

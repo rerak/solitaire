@@ -36,8 +36,10 @@ from pydantic import BaseModel, Field
 from ...shared.deps import CurrentUser, DbSession
 from ...shared.models import Game
 from .logic import (
+    choose_bot_move,
     end_turn_skip,
     force_afk_skip,
+    has_any_valid_move,
     move_piece,
     perform_throw,
     vote_rematch,
@@ -56,6 +58,7 @@ log = logging.getLogger(__name__)
 class CreateRoomReq(BaseModel):
     host_name: str = Field(default="Player 1", max_length=20)
     max_players: int = Field(default=2, ge=2, le=4)
+    vs_bot: bool = Field(default=False, description="True 면 빈 자리를 봇으로 채워 즉시 시작")
 
 
 class CreateRoomResp(BaseModel):
@@ -66,7 +69,11 @@ class CreateRoomResp(BaseModel):
 
 @router.post("/rooms", response_model=CreateRoomResp, summary="윷놀이 방 만들기")
 async def create_room(body: CreateRoomReq) -> CreateRoomResp:
-    room = await manager.create_room(body.host_name.strip() or "Player 1", body.max_players)
+    room = await manager.create_room(
+        body.host_name.strip() or "Player 1",
+        body.max_players,
+        vs_bot=body.vs_bot,
+    )
     return CreateRoomResp(code=room.code, your_player_idx=0, max_players=room.state.max_players)
 
 
@@ -243,9 +250,63 @@ async def _handle_message(room, player_idx: int, msg: dict, ws: WebSocket) -> No
 # ---------- 상태 broadcast + AFK 감시 ----------
 
 async def _broadcast_state(room: Room) -> None:
-    """모든 클라이언트에 현재 상태를 보내고 AFK 타이머를 다시 잡는다."""
+    """모든 클라이언트에 현재 상태를 보내고 AFK 타이머 + 봇 턴을 다시 잡는다."""
     await room.broadcast({"type": "state", "state": state_to_dict(room.state)})
     _reschedule_afk(room)
+    _reschedule_bot(room)
+
+
+def _reschedule_bot(room: Room) -> None:
+    """현재 차례가 봇이고 게임이 진행 중이면 봇 턴 task 예약."""
+    room.cancel_bot_task()
+    state = room.state
+    if state.phase not in ("throw", "move"):
+        return
+    cur = state.players[state.current_player] if state.players else None
+    if cur is None or not cur.is_bot:
+        return
+    room.bot_task = asyncio.create_task(_run_bot_turn(room))
+
+
+async def _run_bot_turn(room: Room) -> None:
+    """봇이 자기 턴을 진행 — throw / move 한 번씩 실행 후 broadcast."""
+    try:
+        await asyncio.sleep(0.9)  # "생각하는" 시간
+    except asyncio.CancelledError:
+        return
+    async with room.lock:
+        state = room.state
+        if state.phase not in ("throw", "move"):
+            return
+        cur = state.players[state.current_player] if state.players else None
+        if cur is None or not cur.is_bot:
+            return
+
+        if state.phase == "throw":
+            result = perform_throw(state)
+            await room.broadcast({
+                "type": "yut_result",
+                "thrower": cur.idx,
+                "throw": result.value,
+            })
+            await _broadcast_state(room)
+            return  # 다음 task 가 재예약 — throw 한 번 더 또는 move 단계로
+
+        if state.phase == "move":
+            # 이동 가능한 게 있는지 먼저 확인
+            if not has_any_valid_move(state):
+                end_turn_skip(state)
+                await room.broadcast({"type": "bot_skip", "player_idx": cur.idx})
+                await _broadcast_state(room)
+                return
+            choice = choose_bot_move(state)
+            if choice is None:
+                end_turn_skip(state)
+                await _broadcast_state(room)
+                return
+            piece_id, throw_idx = choice
+            move_piece(state, piece_id, throw_idx)
+            await _broadcast_state(room)
 
 
 def _reschedule_afk(room: Room) -> None:
@@ -342,6 +403,7 @@ async def _record_yutnori_results(room) -> None:
                     "yutnori", won=(state.winner == p.idx)
                 )
                 progression_svc.grant_xp(db, user, amount, src)
+                progression_svc.grant_treat(db, user, 1)
         db.commit()
     except Exception as e:  # noqa: BLE001
         log.exception("Failed to record yutnori results: %s", e)

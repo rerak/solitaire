@@ -140,6 +140,10 @@ export function guestMockResponse(path: string, method: string): unknown | null 
   if (path === '/api/rooms/guestbook/unread-count') {
     return { count: 0 };
   }
+  // 펫 상태 — 게스트는 진행 안 됨, 항상 kitten 단계.
+  if (path === '/api/pet') {
+    return { treats: 0, stage: 'kitten', next_threshold: 10 };
+  }
   // 다른 유저의 룸 정보 — 게스트는 친구 방문 불가. 명시적으로 차단.
   if (path.startsWith('/api/rooms/')) {
     return null; // null 이면 위에서 throw "게스트는 사용할 수 없는 기능"

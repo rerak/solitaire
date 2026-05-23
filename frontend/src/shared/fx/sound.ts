@@ -6,10 +6,16 @@
  */
 
 const LS_KEY = 'rerak-sfx-enabled';
+const LS_BGM_KEY = 'rerak-bgm-enabled';
 
 let audioCtx: AudioContext | null = null;
 let masterGain: GainNode | null = null;
 const lastPlayedAt: Record<string, number> = {};
+
+// === BGM 상태 ===
+let bgmGain: GainNode | null = null;
+let bgmCurrentTrack: BgmTrack | null = null;
+let bgmStopFn: (() => void) | null = null;
 
 function ensureAudio(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -21,8 +27,11 @@ function ensureAudio(): AudioContext | null {
     if (!Ctor) return null;
     audioCtx = new Ctor();
     masterGain = audioCtx.createGain();
-    masterGain.gain.value = 0.18; // 전체 볼륨
+    masterGain.gain.value = 0.18; // SFX 전체 볼륨
     masterGain.connect(audioCtx.destination);
+    bgmGain = audioCtx.createGain();
+    bgmGain.gain.value = 0.08; // BGM 은 더 작게
+    bgmGain.connect(audioCtx.destination);
     return audioCtx;
   } catch {
     return null;
@@ -191,4 +200,174 @@ function noiseBurst(ctx: AudioContext, out: GainNode, dur: number, gain: number)
   filt.connect(g);
   g.connect(out);
   src.start();
+}
+
+// =====================================================================
+// BGM — 짧은 배경음악 루프. 합성으로만 만들기 (오디오 파일 불필요).
+// 각 페이지/게임에 다른 분위기. 외부 코드는 playBgm('hub'|'solitaire'|...) 호출만.
+// =====================================================================
+
+export type BgmTrack = 'hub' | 'solitaire' | 'tetris' | 'breakout' | 'yutnori' | 'myroom';
+
+export function isBgmEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem(LS_BGM_KEY) === 'on';
+}
+
+export function setBgmEnabled(on: boolean): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(LS_BGM_KEY, on ? 'on' : 'off');
+  if (!on) stopBgm();
+}
+
+export function stopBgm(): void {
+  if (bgmStopFn) {
+    bgmStopFn();
+    bgmStopFn = null;
+  }
+  bgmCurrentTrack = null;
+}
+
+export function playBgm(track: BgmTrack): void {
+  if (!isBgmEnabled()) return;
+  if (bgmCurrentTrack === track) return; // 이미 같은 트랙 재생 중
+  const ctx = ensureAudio();
+  if (!ctx || !bgmGain) return;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  stopBgm();
+  bgmCurrentTrack = track;
+  bgmStopFn = startTrack(ctx, bgmGain, track);
+}
+
+/** 트랙별 멜로디 — 짧은 시퀀스를 무한 루프. */
+function startTrack(ctx: AudioContext, out: GainNode, track: BgmTrack): () => void {
+  // 음역/패턴: 각 트랙별로 다른 시퀀스 + 다른 음색 (sine/triangle/sawtooth).
+  const NOTES = noteFreqs();
+  let melody: { n: string; d: number }[];
+  let wave: OscillatorType = 'triangle';
+  let bpm = 96;
+  switch (track) {
+    case 'hub':
+      // 우주 정거장 — 잔잔한 신비
+      melody = [
+        { n: 'C5', d: 0.5 }, { n: 'E5', d: 0.5 }, { n: 'G5', d: 0.5 }, { n: 'E5', d: 0.5 },
+        { n: 'A4', d: 0.5 }, { n: 'C5', d: 0.5 }, { n: 'E5', d: 0.5 }, { n: 'C5', d: 0.5 },
+        { n: 'F4', d: 0.5 }, { n: 'A4', d: 0.5 }, { n: 'C5', d: 0.5 }, { n: 'A4', d: 0.5 },
+        { n: 'G4', d: 0.5 }, { n: 'B4', d: 0.5 }, { n: 'D5', d: 0.5 }, { n: 'B4', d: 0.5 },
+      ];
+      wave = 'sine';
+      bpm = 84;
+      break;
+    case 'solitaire':
+      // 잔잔한 카페 느낌
+      melody = [
+        { n: 'D4', d: 0.5 }, { n: 'F4', d: 0.5 }, { n: 'A4', d: 0.5 }, { n: 'D5', d: 0.5 },
+        { n: 'C5', d: 0.5 }, { n: 'A4', d: 0.5 }, { n: 'F4', d: 0.5 }, { n: 'D4', d: 0.5 },
+        { n: 'E4', d: 0.5 }, { n: 'G4', d: 0.5 }, { n: 'B4', d: 0.5 }, { n: 'E5', d: 0.5 },
+        { n: 'D5', d: 0.5 }, { n: 'B4', d: 0.5 }, { n: 'G4', d: 0.5 }, { n: 'E4', d: 0.5 },
+      ];
+      wave = 'triangle';
+      bpm = 92;
+      break;
+    case 'tetris':
+      // 약간 빠르게
+      melody = [
+        { n: 'E5', d: 0.5 }, { n: 'B4', d: 0.25 }, { n: 'C5', d: 0.25 },
+        { n: 'D5', d: 0.5 }, { n: 'C5', d: 0.25 }, { n: 'B4', d: 0.25 },
+        { n: 'A4', d: 0.5 }, { n: 'A4', d: 0.25 }, { n: 'C5', d: 0.25 },
+        { n: 'E5', d: 0.5 }, { n: 'D5', d: 0.25 }, { n: 'C5', d: 0.25 },
+        { n: 'B4', d: 0.75 }, { n: 'C5', d: 0.25 }, { n: 'D5', d: 0.5 },
+      ];
+      wave = 'square';
+      bpm = 130;
+      break;
+    case 'breakout':
+      melody = [
+        { n: 'C5', d: 0.25 }, { n: 'E5', d: 0.25 }, { n: 'G5', d: 0.25 }, { n: 'E5', d: 0.25 },
+        { n: 'F5', d: 0.25 }, { n: 'A5', d: 0.25 }, { n: 'C6', d: 0.25 }, { n: 'A5', d: 0.25 },
+        { n: 'G5', d: 0.25 }, { n: 'E5', d: 0.25 }, { n: 'C5', d: 0.25 }, { n: 'E5', d: 0.25 },
+        { n: 'D5', d: 0.5 }, { n: 'B4', d: 0.5 },
+      ];
+      wave = 'sawtooth';
+      bpm = 120;
+      break;
+    case 'yutnori':
+      // 한국 전통 5음계 (대략 도-레-미-솔-라)
+      melody = [
+        { n: 'C5', d: 0.5 }, { n: 'D5', d: 0.5 }, { n: 'E5', d: 1 },
+        { n: 'G5', d: 0.5 }, { n: 'A5', d: 0.5 }, { n: 'G5', d: 1 },
+        { n: 'E5', d: 0.5 }, { n: 'D5', d: 0.5 }, { n: 'C5', d: 1 },
+      ];
+      wave = 'sine';
+      bpm = 88;
+      break;
+    case 'myroom':
+      // lo-fi 느낌
+      melody = [
+        { n: 'A4', d: 0.75 }, { n: 'C5', d: 0.25 }, { n: 'E5', d: 0.5 }, { n: 'D5', d: 0.5 },
+        { n: 'F4', d: 0.75 }, { n: 'A4', d: 0.25 }, { n: 'C5', d: 0.5 }, { n: 'B4', d: 0.5 },
+        { n: 'G4', d: 0.75 }, { n: 'B4', d: 0.25 }, { n: 'D5', d: 0.5 }, { n: 'C5', d: 0.5 },
+        { n: 'E4', d: 0.75 }, { n: 'G4', d: 0.25 }, { n: 'B4', d: 0.5 }, { n: 'A4', d: 0.5 },
+      ];
+      wave = 'triangle';
+      bpm = 76;
+      break;
+  }
+
+  const beatSec = 60 / bpm;
+  const totalSec = melody.reduce((s, n) => s + n.d * beatSec, 0);
+  let stopped = false;
+
+  function loop() {
+    if (stopped) return;
+    const startTime = ctx.currentTime + 0.05;
+    let t = startTime;
+    for (const note of melody) {
+      const freq = NOTES[note.n];
+      if (freq) {
+        const dur = note.d * beatSec;
+        const osc = ctx.createOscillator();
+        osc.type = wave;
+        osc.frequency.value = freq;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.5, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(g);
+        g.connect(out);
+        osc.start(t);
+        osc.stop(t + dur + 0.05);
+        t += dur;
+      } else {
+        t += note.d * beatSec;
+      }
+    }
+    // 다음 루프 예약 — 끝나기 0.5초 전에 다시 호출
+    const id = window.setTimeout(loop, (totalSec - 0.3) * 1000);
+    stopFns.push(() => window.clearTimeout(id));
+  }
+
+  const stopFns: Array<() => void> = [];
+  loop();
+  return () => {
+    stopped = true;
+    for (const f of stopFns) f();
+  };
+}
+
+// 음 이름 → 주파수 (Hz). C4 = 261.63
+function noteFreqs(): Record<string, number> {
+  const A4 = 440;
+  const semis: Record<string, number> = {
+    C: -9, 'C#': -8, D: -7, 'D#': -6, E: -5, F: -4,
+    'F#': -3, G: -2, 'G#': -1, A: 0, 'A#': 1, B: 2,
+  };
+  const out: Record<string, number> = {};
+  for (const [name, semi] of Object.entries(semis)) {
+    for (let oct = 2; oct <= 6; oct++) {
+      const dist = semi + (oct - 4) * 12;
+      out[`${name}${oct}`] = A4 * Math.pow(2, dist / 12);
+    }
+  }
+  return out;
 }

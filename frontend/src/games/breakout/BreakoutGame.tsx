@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { signalPet } from '../../shared/components/petEvents';
 import { triggerFx } from '../../shared/fx/effectsBus';
-import { playSfx } from '../../shared/fx/sound';
+import { playBgm, playSfx } from '../../shared/fx/sound';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
@@ -57,6 +57,11 @@ export function BreakoutGame({ onEndGame }: Props) {
   const [bestInfo, setBestInfo] = useState<{ best: boolean } | null>(null);
   // 펫이 너무 자주 dance 하지 않도록 — 5개 깰 때마다 한 번
   const lastDancedAtRef = useRef(0);
+
+  // BGM
+  useEffect(() => {
+    playBgm('breakout');
+  }, []);
 
   // 벽돌 깨기 콤보 시 펫이 즐거워함 (HUD tick 시점에 체크)
   useEffect(() => {
@@ -216,6 +221,7 @@ export function BreakoutGame({ onEndGame }: Props) {
         queryClient.setQueryData(['stats'], resp.stats);
         queryClient.invalidateQueries({ queryKey: ['stats'] });
         queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
+        queryClient.invalidateQueries({ queryKey: ['pet'] });
         queryClient.invalidateQueries({ queryKey: ['achievements'] });
         if (resp.progression) auth.updateProgression(resp.progression);
         if (resp.xp_reward) auth.reportReward(resp.xp_reward);

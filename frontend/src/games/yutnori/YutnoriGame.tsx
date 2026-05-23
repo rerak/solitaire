@@ -6,7 +6,7 @@ import { PageHeader } from '../../shared/components/PageHeader';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { signalPet } from '../../shared/components/petEvents';
 import { triggerFx } from '../../shared/fx/effectsBus';
-import { playSfx } from '../../shared/fx/sound';
+import { playBgm, playSfx } from '../../shared/fx/sound';
 import { YutnoriSocket } from './socket';
 import { saveActiveYutnoriRoom, clearActiveYutnoriRoom } from './session';
 import { YutnoriBoard } from './YutnoriBoard';
@@ -42,6 +42,10 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
   const throwingTimer = useRef<number | null>(null);
 
   useEffect(() => {
+    playBgm('yutnori');
+  }, []);
+
+  useEffect(() => {
     saveActiveYutnoriRoom({ roomCode, playerIdx, displayName });
     const sock = new YutnoriSocket(roomCode, playerIdx, user?.id ?? 0, {
       onState: (s) => {
@@ -52,6 +56,7 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
             playSfx(s.winner === playerIdx ? 'gameWin' : 'gameLose');
             // 일일 미션 진행도 갱신 — 윷놀이 한 판 완료
             queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
+            queryClient.invalidateQueries({ queryKey: ['pet'] });
             queryClient.invalidateQueries({ queryKey: ['stats'] });
           }
           return s;

@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { signalPet } from '../../shared/components/petEvents';
 import { triggerFx } from '../../shared/fx/effectsBus';
-import { playSfx } from '../../shared/fx/sound';
+import { playBgm, playSfx } from '../../shared/fx/sound';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
@@ -75,6 +75,11 @@ export function FreeCellGame({ design, onEndGame }: Props) {
 
   const { wrapperRef, cardW } = useResponsiveCardWidth();
   useTick(!won);
+
+  // BGM
+  useEffect(() => {
+    playBgm('solitaire');
+  }, []);
 
   // foundation 슬롯 위치를 알기 위한 ref + 직전 카드 수 비교로 sparkle 효과
   const foundationRefs = useRef<Array<HTMLDivElement | null>>([null, null, null, null]);
@@ -189,6 +194,7 @@ export function FreeCellGame({ design, onEndGame }: Props) {
         queryClient.setQueryData(['stats'], resp.stats);
         queryClient.invalidateQueries({ queryKey: ['stats'] });
         queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
+        queryClient.invalidateQueries({ queryKey: ['pet'] });
         queryClient.invalidateQueries({ queryKey: ['achievements'] });
         if (resp.progression) auth.updateProgression(resp.progression);
         if (resp.xp_reward) auth.reportReward(resp.xp_reward);

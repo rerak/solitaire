@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 from fastapi import WebSocket
 
-from .logic import add_guest, new_room
+from .logic import add_bot, add_guest, new_room
 from .types import GameState
 
 
@@ -29,6 +29,8 @@ class Room:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     # 현재 활성 AFK 감시 task. 매 상태 변경 시 취소 후 재예약.
     afk_task: asyncio.Task | None = None
+    # 봇 턴 자동 실행 task. 상태 변경 시 재예약.
+    bot_task: asyncio.Task | None = None
 
     @property
     def code(self) -> str:
@@ -48,6 +50,11 @@ class Room:
             self.afk_task.cancel()
         self.afk_task = None
 
+    def cancel_bot_task(self) -> None:
+        if self.bot_task is not None and not self.bot_task.done():
+            self.bot_task.cancel()
+        self.bot_task = None
+
 
 class RoomManager:
     """모든 활성 방을 보관."""
@@ -56,13 +63,17 @@ class RoomManager:
         self._rooms: dict[str, Room] = {}
         self._lock = asyncio.Lock()
 
-    async def create_room(self, host_name: str, max_players: int = 2) -> Room:
+    async def create_room(self, host_name: str, max_players: int = 2, vs_bot: bool = False) -> Room:
         async with self._lock:
             # 코드 중복 시 재시도 (확률적으로 극히 낮음)
             for _ in range(8):
                 state = new_room(host_name, max_players=max_players)
                 if state.room_code not in self._rooms:
                     room = Room(state=state)
+                    if vs_bot:
+                        # 봇을 즉시 채워서 게임 시작 (max_players 만큼)
+                        for _i in range(max_players - 1):
+                            add_bot(state)
                     self._rooms[state.room_code] = room
                     return room
             raise RuntimeError("방 코드 생성 실패. 다시 시도해 주세요.")

@@ -124,3 +124,27 @@ def grant_xp(db: Session, user: User, amount: int, source: str) -> XpReward:
         leveled_up=after_level > before_level,
         new_level=after_level,
     )
+
+
+def grant_treat(db: Session, user: User, amount: int = 1) -> int:
+    """user 의 pet_treats 를 amount 만큼 증가시키고 총합 반환."""
+    user.pet_treats = (user.pet_treats or 0) + max(0, amount)
+    db.flush()
+    return int(user.pet_treats or 0)
+
+
+# 펫 진화 단계 — 츄르 누적 기준 (대략적 grind 시간 고려).
+PET_STAGE_THRESHOLDS = [
+    (0, "kitten"),    # 0-9: 새끼 (기본)
+    (10, "young"),    # 10-29: 어린 고양이 (꼬리 더 굵게, 작은 모자)
+    (30, "adult"),    # 30-79: 성묘 (목줄, 줄무늬 굵어짐)
+    (80, "legend"),   # 80+: 전설 (날개, 발광)
+]
+
+
+def pet_stage_from_treats(treats: int) -> str:
+    stage = "kitten"
+    for threshold, name in PET_STAGE_THRESHOLDS:
+        if treats >= threshold:
+            stage = name
+    return stage

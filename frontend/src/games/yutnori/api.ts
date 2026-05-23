@@ -10,10 +10,11 @@ export type CreateRoomResp = {
 export function createYutnoriRoom(
   hostName: string,
   maxPlayers: 2 | 3 | 4,
+  vsBot: boolean = false,
 ): Promise<CreateRoomResp> {
   return apiRequest<CreateRoomResp>('/api/yutnori/rooms', {
     method: 'POST',
-    body: { host_name: hostName, max_players: maxPlayers },
+    body: { host_name: hostName, max_players: maxPlayers, vs_bot: vsBot },
   });
 }
 

@@ -24,6 +24,7 @@ def player_to_dict(p) -> dict[str, Any]:
         "name": p.name,
         "pieces": [piece_to_dict(pc) for pc in p.pieces],
         "finished_count": p.finished_count,
+        "is_bot": p.is_bot,
     }
 
 

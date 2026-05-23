@@ -24,6 +24,7 @@ from .routers import daily_missions as daily_missions_router
 from .routers import games as games_router
 from .routers import leaderboards as leaderboards_router
 from .routers import meta as meta_router
+from .routers import pet as pet_router
 from .routers import rooms as rooms_router
 from .routers import rooms_ws as rooms_ws_router
 from .shared.config import CORS_ORIGINS
@@ -70,5 +71,6 @@ app.include_router(daily_missions_router.router)
 app.include_router(rooms_router.router)
 app.include_router(leaderboards_router.router)
 app.include_router(rooms_ws_router.ws_router)
+app.include_router(pet_router.router)
 app.include_router(yutnori_router.router)
 app.include_router(yutnori_router.ws_router)

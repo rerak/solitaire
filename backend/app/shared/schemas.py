@@ -251,6 +251,14 @@ class CharacterPublic(BaseModel):
     accessory: str
 
 
+class PetStatePublic(BaseModel):
+    """펫(고양이) 진화 상태 — 츄르 누적과 단계."""
+
+    treats: int
+    stage: str  # 'kitten' | 'young' | 'adult' | 'legend'
+    next_threshold: int | None = None  # 다음 단계까지 필요한 츄르
+
+
 class CharacterUpdate(BaseModel):
     """캐릭터 외형 일부/전체 수정."""
 

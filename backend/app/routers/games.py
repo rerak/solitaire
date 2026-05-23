@@ -173,6 +173,8 @@ def complete_game(
         breakout_level=payload.level if payload.game_type == "breakout" else None,
     )
     reward = progression_svc.grant_xp(db, user, xp_amount, xp_source)
+    # 펫 츄르 한 개 — 한 판당 1개. 진화 단계 결정.
+    progression_svc.grant_treat(db, user, 1)
 
     db.commit()
     db.refresh(game)

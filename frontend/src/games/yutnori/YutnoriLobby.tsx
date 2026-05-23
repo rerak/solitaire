@@ -20,12 +20,12 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleCreate() {
+  async function handleCreate(vsBot = false) {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await createYutnoriRoom(name.trim() || '플레이어 1', maxPlayers);
+      const res = await createYutnoriRoom(name.trim() || '플레이어 1', maxPlayers, vsBot);
       onJoined(res.code, res.your_player_idx, name.trim() || '플레이어 1');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '방 만들기에 실패했습니다.');
@@ -121,11 +121,14 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
               </div>
             </div>
             {error && <div className="ds-field-error">{error}</div>}
-            <div className="flex gap-2 justify-end">
+            <div className="flex gap-2 justify-end flex-wrap">
               <Button variant="secondary" onClick={() => setMode('choose')} disabled={busy}>
                 뒤로
               </Button>
-              <Button variant="primary" onClick={handleCreate} disabled={busy}>
+              <Button variant="secondary" onClick={() => handleCreate(true)} disabled={busy}>
+                {busy ? '...' : '🤖 봇과 플레이'}
+              </Button>
+              <Button variant="primary" onClick={() => handleCreate(false)} disabled={busy}>
                 {busy ? '방 만드는 중…' : '방 만들고 입장'}
               </Button>
             </div>

@@ -81,6 +81,97 @@ def add_guest(state: GameState, guest_name: str) -> int | None:
     return idx
 
 
+def add_bot(state: GameState, bot_name: str = "🤖 봇") -> int | None:
+    """AI 봇을 게임에 참가시킴. add_guest 와 같지만 is_bot=True."""
+    if len(state.players) >= state.max_players:
+        return None
+    idx = len(state.players)
+    bot = Player(
+        idx=idx,
+        name=bot_name,
+        pieces=[Piece(id=i, owner=idx, position=board.START) for i in range(4)],
+        is_bot=True,
+    )
+    state.players.append(bot)
+    if len(state.players) == state.max_players:
+        state.phase = "throw"
+        _refresh_turn_deadline(state)
+    return idx
+
+
+def choose_bot_move(state: GameState) -> tuple[int, int] | None:
+    """
+    봇의 이동 선택 — 단순 휴리스틱.
+    Returns (piece_id, throw_idx) or None if no valid move.
+
+    우선순위:
+      1) 잡기 가능한 이동 선택 (가장 큰 진척도)
+      2) 완주 가능한 이동
+      3) 보드 위 가장 뒤처진 말을 가장 멀리 보냄
+      4) 출발선에서 새 말 출발 (사용 가능한 가장 큰 throw)
+    """
+    if state.phase != "move" or not state.pending_throws:
+        return None
+    cur = state.players[state.current_player]
+    if not cur.is_bot:
+        return None
+
+    movable = [p for p in cur.pieces if not p.finished]
+    if not movable:
+        return None
+
+    best: tuple[int, int] | None = None
+    best_score = -10**9
+
+    for ti, throw in enumerate(state.pending_throws):
+        distance = THROW_DISTANCE[throw]
+        for piece in movable:
+            if distance < 0 and piece.position == board.START:
+                continue  # 출발선 빽도 불가
+            # 같은 출발선 말 여러 개를 한 번에 움직이지 않음 — 첫 번째만 후보
+            if piece.position == board.START:
+                first_at_start = next(
+                    (p for p in cur.pieces if not p.finished and p.position == board.START),
+                    None,
+                )
+                if piece is not first_at_start:
+                    continue
+            try:
+                path = board.compute_path(piece.position, distance)
+            except Exception:
+                continue
+            end_pos = path[-1]
+            if distance < 0 and end_pos == piece.position:
+                continue
+
+            # 점수 계산
+            score = 0
+            # 완주
+            if end_pos == board.GOAL:
+                score += 1000
+            # 잡기 가능 여부
+            if end_pos != board.GOAL:
+                opponents_here = [p for p in _pieces_at(state, end_pos) if p.owner != cur.idx]
+                if opponents_here:
+                    score += 500 + 50 * len(opponents_here)
+            # 진척도 — 보드 진행 정도 (단순화: 도착 칸 번호 작을수록 골에 가까움이 아니라
+            # board 의 자체 거리 함수를 쓰는 게 더 정확하지만 여기선 휴리스틱이라 충분)
+            # START 에서 출발한 경우엔 진행 보너스
+            if piece.position == board.START:
+                score += 30 + distance * 5
+            else:
+                # 보드 위 → 더 멀리 갈수록 좋음
+                score += distance * 10
+            # 작은 throw 부터 쓰는 게 유리한 경우가 많음 (큰 throw 는 잡기/완주에 사용)
+            score -= ti  # tiebreak
+
+            if score > best_score:
+                best_score = score
+                best = (piece.id, ti)
+
+    return best
+
+
 def reset_game(state: GameState) -> None:
     """
     같은 방, 같은 플레이어로 새 게임 시작 (재대국).

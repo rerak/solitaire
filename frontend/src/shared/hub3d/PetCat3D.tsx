@@ -17,9 +17,11 @@
  *   - look: 머리 위로 들기
  */
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Canvas, useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import { useAuth } from '../auth/AuthContext';
+import { fetchPetState, type PetStage } from '../api/pet';
 
 type CatMode = 'walk' | 'idle' | 'cheer' | 'sad' | 'dance' | 'look';
 
@@ -128,6 +130,16 @@ export function PetCat3D() {
   const accessory: 'none' | 'wizard' | 'crown' =
     level >= 10 ? 'crown' : level >= 5 ? 'wizard' : 'none';
 
+  // 펫 진화 단계 — 츄르 누적으로 결정 (게스트는 항상 kitten)
+  const { data: petState } = useQuery({
+    queryKey: ['pet'],
+    queryFn: fetchPetState,
+    enabled: !!user,
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+  });
+  const stage: PetStage = petState?.stage ?? 'kitten';
+
   return (
     <div
       className="ds-pet3d"
@@ -142,7 +154,7 @@ export function PetCat3D() {
       >
         <ambientLight intensity={0.7} />
         <directionalLight position={[2, 3, 2]} intensity={0.9} castShadow />
-        <CatModel mode={mode} facing={facing} accessory={accessory} />
+        <CatModel mode={mode} facing={facing} accessory={accessory} stage={stage} />
       </Canvas>
     </div>
   );
@@ -152,10 +164,12 @@ function CatModel({
   mode,
   facing,
   accessory,
+  stage,
 }: {
   mode: CatMode;
   facing: 1 | -1;
   accessory: 'none' | 'wizard' | 'crown';
+  stage: PetStage;
 }) {
   const rootRef = useRef<Group>(null);
   const bodyRef = useRef<Group>(null);
@@ -252,14 +266,46 @@ function CatModel({
   // facing 으로 root 회전 — 좌향이면 180도
   const yawRotation = facing === 1 ? 0 : Math.PI;
 
+  // 단계별 시각 차이
+  const bodyScale = stage === 'kitten' ? 0.85 : stage === 'young' ? 0.95 : stage === 'adult' ? 1.05 : 1.15;
+  const isLegend = stage === 'legend';
+  const hasCollar = stage === 'adult' || isLegend;
+
   return (
-    <group ref={rootRef} rotation={[0, yawRotation, 0]}>
+    <group ref={rootRef} rotation={[0, yawRotation, 0]} scale={bodyScale}>
+      {isLegend && (
+        // 전설 단계 — 발광 광채 (작은 sphere 둘러쌈)
+        <mesh position={[0, 0.3, 0]}>
+          <sphereGeometry args={[0.6, 16, 12]} />
+          <meshStandardMaterial color="#fde047" emissive="#fde047" emissiveIntensity={0.6} transparent opacity={0.18} />
+        </mesh>
+      )}
       <group ref={bodyRef}>
         {/* 몸통 */}
         <mesh position={[0, 0.25, 0]} castShadow>
           <boxGeometry args={[0.8, 0.35, 0.45]} />
           <meshStandardMaterial color="#fef3c7" />
         </mesh>
+        {/* 목줄 — adult 이상 */}
+        {hasCollar && (
+          <mesh position={[0.35, 0.4, 0]}>
+            <boxGeometry args={[0.1, 0.08, 0.47]} />
+            <meshStandardMaterial color={isLegend ? '#dc2626' : '#a855f7'} />
+          </mesh>
+        )}
+        {isLegend && (
+          // 전설 단계 — 작은 날개
+          <>
+            <mesh position={[0, 0.5, -0.2]} rotation={[0, 0, -0.3]} castShadow>
+              <boxGeometry args={[0.06, 0.4, 0.16]} />
+              <meshStandardMaterial color="#fefce8" emissive="#fde047" emissiveIntensity={0.3} />
+            </mesh>
+            <mesh position={[0, 0.5, 0.2]} rotation={[0, 0, 0.3]} castShadow>
+              <boxGeometry args={[0.06, 0.4, 0.16]} />
+              <meshStandardMaterial color="#fefce8" emissive="#fde047" emissiveIntensity={0.3} />
+            </mesh>
+          </>
+        )}
         {/* 등 줄무늬 */}
         <mesh position={[0.15, 0.43, 0]}>
           <boxGeometry args={[0.06, 0.04, 0.4]} />

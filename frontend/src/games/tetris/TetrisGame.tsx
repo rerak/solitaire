@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { signalPet } from '../../shared/components/petEvents';
 import { triggerFx } from '../../shared/fx/effectsBus';
-import { playSfx } from '../../shared/fx/sound';
+import { playBgm, playSfx } from '../../shared/fx/sound';
 import { completeTetrisGame } from './api';
 import type { GameCompleteResponse } from '../../shared/api/games';
 import { Button } from '../../shared/components/Button';
@@ -76,6 +76,11 @@ export function TetrisGame({ onEndGame }: Props) {
   const [savedInfo, setSavedInfo] = useState<{ best: boolean } | null>(null);
   // Sprint/Marathon 클리어 시간 (ms). 0 = 아직 미달성.
   const [clearTimeMs, setClearTimeMs] = useState(0);
+
+  // BGM
+  useEffect(() => {
+    playBgm('tetris');
+  }, []);
 
   // 목표 줄 달성 감지 — 모드별
   useEffect(() => {
@@ -213,6 +218,7 @@ export function TetrisGame({ onEndGame }: Props) {
         queryClient.setQueryData(['stats'], resp.stats);
         queryClient.invalidateQueries({ queryKey: ['stats'] });
         queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
+        queryClient.invalidateQueries({ queryKey: ['pet'] });
         queryClient.invalidateQueries({ queryKey: ['achievements'] });
         if (resp.progression) auth.updateProgression(resp.progression);
         if (resp.xp_reward) auth.reportReward(resp.xp_reward);

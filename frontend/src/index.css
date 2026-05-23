@@ -3373,3 +3373,38 @@ body {
     display: none;
   }
 }
+
+/* === 솔리테어 파워업 — 스톡 미리보기 팝업 === */
+.ds-peek-popup {
+  position: absolute;
+  top: -8px;
+  left: calc(100% + 12px);
+  padding: 8px 10px;
+  background: rgba(10, 5, 20, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(168, 85, 247, 0.55);
+  border-radius: 8px;
+  z-index: 20;
+  pointer-events: none;
+  animation: ds-peek-in 200ms ease-out;
+}
+.ds-peek-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 44px;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
+  font-family: var(--font-display, sans-serif);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+@keyframes ds-peek-in {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: translateX(0); }
+}

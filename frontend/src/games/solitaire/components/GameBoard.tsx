@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../shared/auth/AuthContext';
 import { signalPet } from '../../../shared/components/petEvents';
 import { triggerFx } from '../../../shared/fx/effectsBus';
-import { playSfx } from '../../../shared/fx/sound';
+import { playBgm, playSfx } from '../../../shared/fx/sound';
 import type { CardDesign } from '../../../shared/cards/designs';
 import type { GameState, PileId } from '../types';
 import {
@@ -86,6 +86,14 @@ type Props = {
   onEndGame: () => void;
 };
 
+const RANK_LABELS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+function rankLabel(r: number): string {
+  return RANK_LABELS[r] ?? String(r);
+}
+function suitLabel(s: string): string {
+  return s === 'spades' ? '♠' : s === 'hearts' ? '♥' : s === 'diamonds' ? '♦' : '♣';
+}
+
 function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
@@ -115,6 +123,23 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
 
   const { wrapperRef, cardW } = useResponsiveCardWidth();
   useTick(!won);
+
+  // BGM
+  useEffect(() => {
+    playBgm('solitaire');
+  }, []);
+
+  // === 파워업 토큰 (게임당 1회씩) ===
+  // peek: 스톡 다음 3장 face-up 표시
+  // autoFnd: foundation 으로 갈 수 있는 모든 카드 즉시 이동
+  // hintRun: 현재 힌트를 실제로 두기
+  const [tokens, setTokens] = useState({ peek: 1, autoFnd: 1, hintRun: 1 });
+  const [peekActive, setPeekActive] = useState(false);
+  useEffect(() => {
+    if (!peekActive) return;
+    const id = window.setTimeout(() => setPeekActive(false), 3000);
+    return () => window.clearTimeout(id);
+  }, [peekActive]);
 
   // foundation 슬롯의 화면 위치를 알기 위한 ref — sparkle 효과 발사용
   const foundationRefs = useRef<Array<HTMLDivElement | null>>([null, null, null, null]);
@@ -280,6 +305,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
         queryClient.setQueryData(['stats'], resp.stats);
         queryClient.invalidateQueries({ queryKey: ['stats'] });
         queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
+        queryClient.invalidateQueries({ queryKey: ['pet'] });
         queryClient.invalidateQueries({ queryKey: ['achievements'] });
         if (resp.progression) auth.updateProgression(resp.progression);
         if (resp.xp_reward) auth.reportReward(resp.xp_reward);
@@ -326,6 +352,8 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
     setReported(false);
     setWinResp(null);
     setReportError(null);
+    setTokens({ peek: 1, autoFnd: 1, hintRun: 1 });
+    setPeekActive(false);
     setState(
       newGame({
         difficulty: startOpts.difficulty,
@@ -334,6 +362,30 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
         drawCount: startOpts.drawCount,
       }),
     );
+  }
+
+  function usePeek() {
+    if (tokens.peek <= 0 || won) return;
+    setTokens((t) => ({ ...t, peek: t.peek - 1 }));
+    setPeekActive(true);
+  }
+  function useAutoFnd() {
+    if (tokens.autoFnd <= 0 || won) return;
+    setTokens((t) => ({ ...t, autoFnd: t.autoFnd - 1 }));
+    // 한 번에 가능한 모든 foundation 이동 — autoPlaying 토글
+    setHistory((h) => h.concat(state));
+    setAutoPlaying(true);
+  }
+  function useHintRun() {
+    if (tokens.hintRun <= 0 || won) return;
+    const result = findHint(state);
+    if (result.kind === 'none') return;
+    setTokens((t) => ({ ...t, hintRun: t.hintRun - 1 }));
+    if (result.kind === 'stock') {
+      push(drawFromStock(state));
+    } else if (result.kind === 'move') {
+      push(moveCard(state, result.sourceCardId, result.target));
+    }
   }
 
   function handleUndo() {
@@ -381,6 +433,30 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                 title="단축키: H"
               >
                 힌트 (H)
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={usePeek}
+                disabled={won || autoPlaying || tokens.peek <= 0}
+                title="스톡 다음 3장 미리보기 (게임당 1회)"
+              >
+                🔮 미리보기 ({tokens.peek})
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={useHintRun}
+                disabled={won || autoPlaying || tokens.hintRun <= 0}
+                title="힌트의 수를 자동으로 둠 (게임당 1회)"
+              >
+                💡 힌트 실행 ({tokens.hintRun})
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={useAutoFnd}
+                disabled={won || autoPlaying || tokens.autoFnd <= 0 || !canAutoComplete}
+                title="가능한 모든 카드를 foundation 으로 (게임당 1회)"
+              >
+                ⚡ 자동완성 ({tokens.autoFnd})
               </Button>
               <Button
                 variant="secondary"
@@ -464,25 +540,44 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
         <div className="relative" style={{ width: boardWidth }}>
           {/* Top row */}
           <div className="flex mb-6" style={{ gap: colGap }}>
-            <PileSlot
-              width={cardW}
-              height={cardH}
-              clickable
-              onClick={handleStockClick}
-              ariaLabel="스톡"
-              highlighted={highlightedStock}
-            >
-              {state.stock.length > 0 ? (
-                <CardBack
-                  width={cardW}
-                  height={cardH}
-                  back={design.back}
-                  highlighted={highlightedStock}
-                />
-              ) : (
-                <div className="ds-pile-slot__stock-icon">{state.recyclesLeft > 0 ? '↻' : '×'}</div>
+            <div style={{ position: 'relative' }}>
+              <PileSlot
+                width={cardW}
+                height={cardH}
+                clickable
+                onClick={handleStockClick}
+                ariaLabel="스톡"
+                highlighted={highlightedStock}
+              >
+                {state.stock.length > 0 ? (
+                  <CardBack
+                    width={cardW}
+                    height={cardH}
+                    back={design.back}
+                    highlighted={highlightedStock}
+                  />
+                ) : (
+                  <div className="ds-pile-slot__stock-icon">{state.recyclesLeft > 0 ? '↻' : '×'}</div>
+                )}
+              </PileSlot>
+              {peekActive && state.stock.length > 0 && (
+                <div className="ds-peek-popup">
+                  <div className="ds-eyebrow" style={{ marginBottom: 6 }}>다음 카드</div>
+                  <div className="flex gap-1">
+                    {state.stock.slice(-3).reverse().map((c) => (
+                      <div
+                        key={c.id}
+                        className="ds-peek-card"
+                        style={{ color: c.suit === 'hearts' || c.suit === 'diamonds' ? '#dc2626' : '#0c0a1a' }}
+                      >
+                        <span>{rankLabel(c.rank)}</span>
+                        <span>{suitLabel(c.suit)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
-            </PileSlot>
+            </div>
 
             <PileSlot width={cardW} height={cardH} ariaLabel="웨이스트">
               {state.waste.length > 0 && (

@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { PageHeader } from './PageHeader';
 import { Hub2D } from '../hub2d/Hub2D';
 import { useAuth } from '../auth/AuthContext';
 import { DailyMissionsPanel } from './DailyMissionsPanel';
+import { playBgm } from '../fx/sound';
 
 type GameCardSpec = {
   id: 'solitaire' | 'tetris' | 'yutnori' | 'breakout' | 'freecell';
@@ -30,6 +32,9 @@ export function GameHub({
   onEnterMyRoom,
 }: Props) {
   const { isGuest } = useAuth();
+  useEffect(() => {
+    playBgm('hub');
+  }, []);
   const games: (GameCardSpec & { disabled?: boolean; disabledReason?: string })[] = [
     {
       id: 'solitaire',
