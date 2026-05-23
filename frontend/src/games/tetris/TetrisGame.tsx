@@ -14,6 +14,7 @@ import {
   createGame,
   ghostY,
   hardDrop,
+  holdPiece,
   softDrop,
   speedMultiplier,
   speedTierOf,
@@ -143,6 +144,12 @@ export function TetrisGame({ onEndGame }: Props) {
           e.preventDefault();
           setState(hardDrop(s));
           break;
+        case 'q':
+        case 'Q':
+        case 'Shift':
+          e.preventDefault();
+          setState(holdPiece(s));
+          break;
       }
     }
     window.addEventListener('keydown', handleKey);
@@ -207,6 +214,13 @@ export function TetrisGame({ onEndGame }: Props) {
       } else {
         triggerFx('burst', { x: cx, y: cy, color: '#22d3ee', count: 5 });
         playSfx('lineClear');
+      }
+      // T-Spin / Back-to-Back 보너스 텍스트 (라인 클리어 위에 한 번 더)
+      if (state.lastWasTSpin) {
+        triggerFx('floatText', { x: cx, y: cy - 40, text: 'T-SPIN!', color: '#f472b6' });
+      }
+      if (state.backToBack && cleared > 0) {
+        triggerFx('floatText', { x: cx, y: cy + 40, text: 'BACK-TO-BACK ×1.5', color: '#22d3ee' });
       }
     }
     prevLinesRef.current = state.lines;
@@ -331,6 +345,7 @@ export function TetrisGame({ onEndGame }: Props) {
             <InfoBox label="라인" value={String(state.lines)} />
             <InfoBox label="속도" value={`${speedMultiplier(state.level, tier).toFixed(2)}×`} />
             {state.combo >= 2 && <ComboMeter combo={state.combo} />}
+            <HoldPreview type={state.hold} used={state.holdUsedThisTurn} />
             <NextPreview type={state.next} />
           </aside>
         </div>
@@ -418,6 +433,52 @@ function TetrisCell({ cell }: { cell: TetrominoType | { ghost: true; type: Tetro
       className="ds-tetris-cell ds-tetris-cell--filled"
       style={{ background: PIECES[cell].color }}
     />
+  );
+}
+
+function HoldPreview({ type, used }: { type: TetrominoType | null; used: boolean }) {
+  return (
+    <div
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: '1px solid var(--color-hairline)',
+        padding: 12,
+        opacity: used ? 0.45 : 1,
+      }}
+    >
+      <Eyebrow>HOLD (Q)</Eyebrow>
+      <div style={{ marginTop: 6, minHeight: 40, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {type ? <MiniPiece type={type} /> : <span className="ds-caption" style={{ opacity: 0.5 }}>비어있음</span>}
+      </div>
+    </div>
+  );
+}
+
+function MiniPiece({ type }: { type: TetrominoType }) {
+  const shape = PIECES[type].shapes[0];
+  const color = PIECES[type].color;
+  const rows: number[] = [];
+  const cols: number[] = [];
+  for (let y = 0; y < 4; y++) {
+    for (let x = 0; x < 4; x++) {
+      if (shape[y][x]) { rows.push(y); cols.push(x); }
+    }
+  }
+  const minR = Math.min(...rows);
+  const maxR = Math.max(...rows);
+  const minC = Math.min(...cols);
+  const maxC = Math.max(...cols);
+  const w = maxC - minC + 1;
+  const h = maxR - minR + 1;
+  const CELL = 12;
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${w}, ${CELL}px)`, gridTemplateRows: `repeat(${h}, ${CELL}px)`, gap: 1 }}>
+      {Array.from({ length: w * h }, (_, i) => {
+        const r = Math.floor(i / w) + minR;
+        const c = (i % w) + minC;
+        return <div key={i} style={{ width: CELL, height: CELL, background: shape[r][c] ? color : 'transparent' }} />;
+      })}
+    </div>
   );
 }
 

@@ -183,6 +183,120 @@ function appendToDest(state: GameState, dest: FreeCellPileId, cards: Card[]): vo
 }
 
 /** 자동 파운데이션 보낼 위치 — 더블클릭으로 한 장 보내기. */
+export type Hint =
+  | { kind: 'move'; source: FreeCellPileId; cardId: string; target: FreeCellPileId; reason: string }
+  | { kind: 'none'; reason: string };
+
+/**
+ * 다음 한 수 추천 — 단순 휴리스틱:
+ *   1) foundation 으로 갈 수 있는 카드가 있으면 그것 (최우선)
+ *   2) 자기 위 카드를 까지 위해 stack 이동 (다른 tableau / free 로)
+ *   3) 빈 column 활용 — 큰 카드 옮겨놓기
+ * 없으면 'none'.
+ */
+export function findHint(state: GameState): Hint {
+  // 1) foundation 이동
+  for (let i = 0; i < 8; i++) {
+    const col = state.tableau[i];
+    const top = col[col.length - 1];
+    if (!top) continue;
+    for (let f = 0; f < 4; f++) {
+      const dest: FreeCellPileId = { kind: 'foundation', index: f as 0 | 1 | 2 | 3 };
+      if (canDrop(state, dest, [top])) {
+        return {
+          kind: 'move',
+          source: { kind: 'tableau', index: i as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 },
+          cardId: top.id,
+          target: dest,
+          reason: '파운데이션으로 올릴 수 있습니다',
+        };
+      }
+    }
+  }
+  for (let fi = 0; fi < 4; fi++) {
+    const c = state.free[fi];
+    if (!c) continue;
+    for (let f = 0; f < 4; f++) {
+      const dest: FreeCellPileId = { kind: 'foundation', index: f as 0 | 1 | 2 | 3 };
+      if (canDrop(state, dest, [c])) {
+        return {
+          kind: 'move',
+          source: { kind: 'free', index: fi as 0 | 1 | 2 | 3 },
+          cardId: c.id,
+          target: dest,
+          reason: '자유 칸 카드를 파운데이션으로',
+        };
+      }
+    }
+  }
+
+  // 2) tableau 끼리 — 카드 위 카드가 있어서 옮기면 까지는 경우 우선
+  for (let i = 0; i < 8; i++) {
+    const col = state.tableau[i];
+    const top = col[col.length - 1];
+    if (!top) continue;
+    // 이 카드가 다른 column 에 stack 가능한지
+    for (let j = 0; j < 8; j++) {
+      if (i === j) continue;
+      const dest: FreeCellPileId = { kind: 'tableau', index: j as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 };
+      if (canDrop(state, dest, [top])) {
+        // 빈 column 으로 보내는 건 마지막에 — 일단 카드 있는 column 우선
+        const destCol = state.tableau[j];
+        if (destCol.length > 0) {
+          return {
+            kind: 'move',
+            source: { kind: 'tableau', index: i as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 },
+            cardId: top.id,
+            target: dest,
+            reason: '카드 위에 쌓을 수 있습니다',
+          };
+        }
+      }
+    }
+  }
+
+  // 3) free 의 카드를 tableau 로 (있는 column 우선)
+  for (let fi = 0; fi < 4; fi++) {
+    const c = state.free[fi];
+    if (!c) continue;
+    for (let j = 0; j < 8; j++) {
+      const dest: FreeCellPileId = { kind: 'tableau', index: j as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 };
+      const destCol = state.tableau[j];
+      if (destCol.length > 0 && canDrop(state, dest, [c])) {
+        return {
+          kind: 'move',
+          source: { kind: 'free', index: fi as 0 | 1 | 2 | 3 },
+          cardId: c.id,
+          target: dest,
+          reason: '자유 칸을 비울 수 있습니다',
+        };
+      }
+    }
+  }
+
+  // 4) 빈 column 활용 — 다른 column 의 top 을 빈 곳으로
+  for (let i = 0; i < 8; i++) {
+    const col = state.tableau[i];
+    const top = col[col.length - 1];
+    if (!top) continue;
+    if (col.length === 1) continue; // 이미 빈 (한 장만)
+    for (let j = 0; j < 8; j++) {
+      if (i === j) continue;
+      if (state.tableau[j].length === 0) {
+        return {
+          kind: 'move',
+          source: { kind: 'tableau', index: i as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 },
+          cardId: top.id,
+          target: { kind: 'tableau', index: j as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 },
+          reason: '빈 칸을 활용해 봅시다',
+        };
+      }
+    }
+  }
+
+  return { kind: 'none', reason: '추천할 수 있는 수가 없습니다' };
+}
+
 export function autoFoundationTarget(state: GameState, cardId: string): FreeCellPileId | null {
   // 카드가 있는 위치 찾기
   let source: FreeCellPileId | null = null;

@@ -99,16 +99,17 @@ def add_bot(state: GameState, bot_name: str = "🤖 봇") -> int | None:
     return idx
 
 
-def choose_bot_move(state: GameState) -> tuple[int, int] | None:
+def choose_bot_move(
+    state: GameState,
+    difficulty: str = "normal",
+) -> tuple[int, int] | None:
     """
-    봇의 이동 선택 — 단순 휴리스틱.
-    Returns (piece_id, throw_idx) or None if no valid move.
+    봇의 이동 선택. difficulty 별 휴리스틱:
+      - easy: 무작위 — 유효한 첫 후보 선택
+      - normal: 잡기 우선 + 진척도 (기존 로직)
+      - hard: normal + 위험 회피 (잡힐 위치 회피) + 깊은 평가
 
-    우선순위:
-      1) 잡기 가능한 이동 선택 (가장 큰 진척도)
-      2) 완주 가능한 이동
-      3) 보드 위 가장 뒤처진 말을 가장 멀리 보냄
-      4) 출발선에서 새 말 출발 (사용 가능한 가장 큰 throw)
+    Returns (piece_id, throw_idx) or None if no valid move.
     """
     if state.phase != "move" or not state.pending_throws:
         return None
@@ -120,15 +121,13 @@ def choose_bot_move(state: GameState) -> tuple[int, int] | None:
     if not movable:
         return None
 
-    best: tuple[int, int] | None = None
-    best_score = -10**9
+    candidates: list[tuple[int, int, int]] = []  # (score, piece_id, throw_idx)
 
     for ti, throw in enumerate(state.pending_throws):
         distance = THROW_DISTANCE[throw]
         for piece in movable:
             if distance < 0 and piece.position == board.START:
-                continue  # 출발선 빽도 불가
-            # 같은 출발선 말 여러 개를 한 번에 움직이지 않음 — 첫 번째만 후보
+                continue
             if piece.position == board.START:
                 first_at_start = next(
                     (p for p in cur.pieces if not p.finished and p.position == board.START),
@@ -144,7 +143,6 @@ def choose_bot_move(state: GameState) -> tuple[int, int] | None:
             if distance < 0 and end_pos == piece.position:
                 continue
 
-            # 점수 계산
             score = 0
             # 완주
             if end_pos == board.GOAL:
@@ -154,22 +152,45 @@ def choose_bot_move(state: GameState) -> tuple[int, int] | None:
                 opponents_here = [p for p in _pieces_at(state, end_pos) if p.owner != cur.idx]
                 if opponents_here:
                     score += 500 + 50 * len(opponents_here)
-            # 진척도 — 보드 진행 정도 (단순화: 도착 칸 번호 작을수록 골에 가까움이 아니라
-            # board 의 자체 거리 함수를 쓰는 게 더 정확하지만 여기선 휴리스틱이라 충분)
-            # START 에서 출발한 경우엔 진행 보너스
             if piece.position == board.START:
                 score += 30 + distance * 5
             else:
-                # 보드 위 → 더 멀리 갈수록 좋음
                 score += distance * 10
-            # 작은 throw 부터 쓰는 게 유리한 경우가 많음 (큰 throw 는 잡기/완주에 사용)
-            score -= ti  # tiebreak
+            # hard: 잡힐 위치로 이동하는 건 회피 (상대 말이 1-5 칸 떨어진 곳에 있으면 감점)
+            if difficulty == "hard" and end_pos != board.GOAL:
+                for opp_piece in (p for p in _other_pieces(state, cur.idx) if not p.finished and p.position != board.START):
+                    # 상대가 1-5 칸 안에 우리 도착 지점에 도달 가능한지 — 단순화: 거리 차로 추정
+                    if abs(opp_piece.position - end_pos) <= 5:
+                        score -= 80
+                        break
+            # hard: 같은 색 말이 같은 위치에 있으면 stack 보너스 (업기)
+            if difficulty == "hard" and end_pos != board.GOAL and end_pos != board.START:
+                friend_here = [p for p in _pieces_at(state, end_pos) if p.owner == cur.idx and p is not piece]
+                if friend_here:
+                    score += 60
+            score -= ti
 
-            if score > best_score:
-                best_score = score
-                best = (piece.id, ti)
+            candidates.append((score, piece.id, ti))
 
-    return best
+    if not candidates:
+        return None
+
+    if difficulty == "easy":
+        # 그냥 첫 유효 후보 (무작위에 가깝게 — 점수 무시)
+        c = candidates[0]
+        return (c[1], c[2])
+
+    # normal / hard: 점수 최대
+    candidates.sort(key=lambda c: -c[0])
+    return (candidates[0][1], candidates[0][2])
+
+
+def _other_pieces(state: GameState, my_idx: int):
+    """내 말이 아닌 모든 말 — hard 봇용."""
+    for p in state.players:
+        if p.idx == my_idx:
+            continue
+        yield from p.pieces
 
 
 def reset_game(state: GameState) -> None:

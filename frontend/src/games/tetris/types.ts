@@ -30,6 +30,14 @@ export type GameState = {
   combo: number;
   /** 가장 최근에 한 번에 깬 라인 수 (1-4) — UI 글로우용. 0 = 직전 lock 은 클리어 없음. */
   lastClearCount: number;
+  /** Hold 슬롯에 보관된 조각. null = 비어있음. */
+  hold: TetrominoType | null;
+  /** 이번 piece 가 lock 되기 전에 Hold 를 사용했는지. lock 후 false 로 리셋. */
+  holdUsedThisTurn: boolean;
+  /** 가장 최근 라인 클리어가 T-Spin 으로 발생했는지 — 보너스 표시용. */
+  lastWasTSpin: boolean;
+  /** 직전 lockdown 이 difficult clear (T-Spin 또는 tetris) 였는지 — back-to-back 보너스. */
+  backToBack: boolean;
 };
 
 export const BOARD_COLS = 10;

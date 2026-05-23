@@ -25,6 +25,16 @@ import { Button } from '../components/Button';
 import { RoomSocket, type ChatMessage, type Visitor } from './roomSocket';
 import { playBgm } from '../fx/sound';
 import {
+  HiOutlinePencilSquare,
+  HiOutlineCheckCircle,
+  HiOutlineMoon,
+  HiOutlineSun,
+  HiOutlineCamera,
+  HiOutlineSwatch,
+  HiOutlineTrash,
+  HiOutlineChatBubbleOvalLeft,
+} from 'react-icons/hi2';
+import {
   ALL_KINDS,
   DEFAULT_LAYOUT_ITEMS,
   FURNITURE_CATALOG,
@@ -646,14 +656,22 @@ function RoomCanvas({
               }}
               style={editMode ? { borderColor: '#fde047', color: '#fde047' } : undefined}
             >
-              {editMode ? '✓ 편집 끝내기' : '🪑 가구 편집'}
+              {editMode ? (
+                <><HiOutlineCheckCircle size={14} /> 편집 끝내기</>
+              ) : (
+                <><HiOutlinePencilSquare size={14} /> 가구 편집</>
+              )}
             </button>
             <button
               type="button"
               className="ds-myroom__action-btn"
               onClick={() => setDisco((v) => !v)}
             >
-              {disco ? '☀️ 디스코 끄기' : '🌙 디스코 켜기'}
+              {disco ? (
+                <><HiOutlineSun size={14} /> 디스코 끄기</>
+              ) : (
+                <><HiOutlineMoon size={14} /> 디스코 켜기</>
+              )}
             </button>
           </>
         )}
@@ -662,7 +680,7 @@ function RoomCanvas({
           className="ds-myroom__action-btn"
           onClick={takeScreenshot}
         >
-          📸 스크린샷
+          <HiOutlineCamera size={14} /> 스크린샷
         </button>
       </div>
 
@@ -670,7 +688,7 @@ function RoomCanvas({
       {editMode && selectedItemId && (
         <div className="ds-myroom__edit-actions">
           <button type="button" className="ds-myroom__action-btn" onClick={cycleColor}>
-            🎨 색 변경
+            <HiOutlineSwatch size={14} /> 색 변경
           </button>
           <button
             type="button"
@@ -678,7 +696,7 @@ function RoomCanvas({
             onClick={deleteSelected}
             style={{ borderColor: '#dc2626', color: '#fca5a5' }}
           >
-            🗑 삭제
+            <HiOutlineTrash size={14} /> 삭제
           </button>
         </div>
       )}
@@ -744,7 +762,7 @@ function ChatPanel({
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? '채팅 접기' : '채팅 펴기'}
       >
-        💬 {open ? '–' : '+'}
+        <HiOutlineChatBubbleOvalLeft size={14} style={{ verticalAlign: 'middle' }} /> {open ? '–' : '+'}
       </button>
       {open && (
         <>

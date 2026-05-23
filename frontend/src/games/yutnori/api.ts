@@ -7,14 +7,22 @@ export type CreateRoomResp = {
   max_players: number;
 };
 
+export type BotDifficulty = 'easy' | 'normal' | 'hard';
+
 export function createYutnoriRoom(
   hostName: string,
   maxPlayers: 2 | 3 | 4,
   vsBot: boolean = false,
+  botDifficulty: BotDifficulty = 'normal',
 ): Promise<CreateRoomResp> {
   return apiRequest<CreateRoomResp>('/api/yutnori/rooms', {
     method: 'POST',
-    body: { host_name: hostName, max_players: maxPlayers, vs_bot: vsBot },
+    body: {
+      host_name: hostName,
+      max_players: maxPlayers,
+      vs_bot: vsBot,
+      bot_difficulty: botDifficulty,
+    },
   });
 }
 

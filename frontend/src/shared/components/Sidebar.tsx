@@ -2,21 +2,31 @@ import { useAuth } from '../auth/AuthContext';
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchUnreadGuestbook } from '../api/rooms';
+import {
+  HiOutlineSquares2X2,
+  HiOutlineChartBar,
+  HiOutlineTrophy,
+  HiOutlineStar,
+  HiOutlineCog6Tooth,
+  HiOutlineArrowRightOnRectangle,
+  HiOutlinePlay,
+  HiOutlineInbox,
+} from 'react-icons/hi2';
 
 export type NavKey = 'lobby' | 'stats' | 'achievements' | 'leaderboards' | 'settings';
 
 type NavDef = {
   key: NavKey;
   label: string;
-  icon: string;
+  Icon: React.ComponentType<{ className?: string; size?: number }>;
 };
 
 const NAV: NavDef[] = [
-  { key: 'lobby', label: '게임', icon: '◇' },
-  { key: 'stats', label: '통계', icon: '▤' },
-  { key: 'leaderboards', label: '리더보드', icon: '🏆' },
-  { key: 'achievements', label: '도전과제', icon: '★' },
-  { key: 'settings', label: '설정', icon: '⚙' },
+  { key: 'lobby', label: '게임', Icon: HiOutlineSquares2X2 },
+  { key: 'stats', label: '통계', Icon: HiOutlineChartBar },
+  { key: 'leaderboards', label: '리더보드', Icon: HiOutlineTrophy },
+  { key: 'achievements', label: '도전과제', Icon: HiOutlineStar },
+  { key: 'settings', label: '설정', Icon: HiOutlineCog6Tooth },
 ];
 
 type Props = {
@@ -87,7 +97,7 @@ export function Sidebar({
             key={item.key}
             active={item.key === active}
             onClick={() => onNavigate(item.key)}
-            icon={item.icon}
+            Icon={item.Icon}
           >
             {item.label}
           </NavItem>
@@ -100,7 +110,7 @@ export function Sidebar({
             className="ds-nav-item mt-3"
             style={{ color: 'var(--color-primary)' }}
           >
-            <span className="ds-nav-dot" />
+            <span className="ds-nav-item__icon" aria-hidden><HiOutlinePlay size={18} /></span>
             <span>게임으로</span>
           </button>
         )}
@@ -112,7 +122,7 @@ export function Sidebar({
             className="ds-inbox-badge"
             title="내 방에 새 방명록"
           >
-            <span>📨</span>
+            <span aria-hidden><HiOutlineInbox size={16} /></span>
             <span>방명록</span>
             <span className="ds-inbox-badge__count">{unreadCount}</span>
           </button>
@@ -140,7 +150,7 @@ export function Sidebar({
           {isGuest ? '저장되지 않음' : (user?.email ?? '게스트')}
         </div>
         <button type="button" onClick={logout} className="ds-nav-item" aria-label="로그아웃">
-          <span className="ds-nav-item__icon">⎋</span>
+          <span className="ds-nav-item__icon" aria-hidden><HiOutlineArrowRightOnRectangle size={18} /></span>
           <span>{isGuest ? '나가기' : '로그아웃'}</span>
         </button>
       </div>
@@ -175,12 +185,12 @@ function ProgressBar({
 function NavItem({
   active,
   onClick,
-  icon,
+  Icon,
   children,
 }: {
   active: boolean;
   onClick: () => void;
-  icon: string;
+  Icon: React.ComponentType<{ className?: string; size?: number }>;
   children: ReactNode;
 }) {
   return (
@@ -191,7 +201,7 @@ function NavItem({
       aria-current={active ? 'page' : undefined}
     >
       <span className="ds-nav-item__icon" aria-hidden>
-        {icon}
+        <Icon size={18} />
       </span>
       <span>{children}</span>
     </button>

@@ -45,7 +45,72 @@ export function createGame(seed?: number): GameState {
     isPaused: false,
     combo: 0,
     lastClearCount: 0,
+    hold: null,
+    holdUsedThisTurn: false,
+    lastWasTSpin: false,
+    backToBack: false,
   };
+}
+
+/**
+ * Hold 슬롯에 현재 piece 를 넣고, 보관된 piece 를 꺼냄 (없으면 next 사용).
+ * 한 piece 의 turn 동안 한 번만 사용 가능.
+ */
+export function holdPiece(state: GameState): GameState {
+  if (state.isGameOver || state.isPaused) return state;
+  if (state.holdUsedThisTurn) return state;
+  const currentType = state.current.type;
+  if (state.hold === null) {
+    // 보관된 게 없으면 — 현재 보관, 다음 piece 꺼냄
+    const newPiece = spawnPiece(state.next);
+    if (collides(state.board, newPiece)) {
+      return { ...state, hold: currentType, current: newPiece, next: randomType(), holdUsedThisTurn: true, isGameOver: true };
+    }
+    return {
+      ...state,
+      hold: currentType,
+      current: newPiece,
+      next: randomType(),
+      holdUsedThisTurn: true,
+    };
+  }
+  // 이미 보관된 게 있으면 — swap (next 는 그대로)
+  const newPiece = spawnPiece(state.hold);
+  if (collides(state.board, newPiece)) {
+    return { ...state, hold: currentType, current: newPiece, holdUsedThisTurn: true, isGameOver: true };
+  }
+  return {
+    ...state,
+    hold: currentType,
+    current: newPiece,
+    holdUsedThisTurn: true,
+  };
+}
+
+/**
+ * T-Spin 판정 — lock 직전 T piece 의 3x3 박스 4 코너 중 3 개 이상이
+ * 채워져(또는 보드 밖) 있으면 T-Spin 으로 인정.
+ *
+ * 표준 SRS 는 "마지막 액션이 회전" 도 요구하지만, 단순화 — 일단 좁은 구멍에
+ * T 가 박혀있으면 보너스 인정.
+ */
+function detectTSpin(board: Board, piece: Piece): boolean {
+  if (piece.type !== 'T') return false;
+  const corners = [
+    [piece.x, piece.y],
+    [piece.x + 2, piece.y],
+    [piece.x, piece.y + 2],
+    [piece.x + 2, piece.y + 2],
+  ];
+  let filled = 0;
+  for (const [cx, cy] of corners) {
+    if (cx < 0 || cx >= BOARD_COLS || cy < 0 || cy >= BOARD_ROWS) {
+      filled++;
+      continue;
+    }
+    if (board[cy][cx] !== 0) filled++;
+  }
+  return filled >= 3;
 }
 
 // === Seedable RNG ===
@@ -197,18 +262,31 @@ export function ghostY(state: GameState): number {
 }
 
 function lockAndAdvance(state: GameState): GameState {
+  // T-Spin 은 lock 직전 (lock 으로 가구 옮기기 전) 보드 + piece 로 판정
+  const isTSpin = detectTSpin(state.board, state.current);
   const lockedBoard = lock(state.board, state.current);
   const [cleared, count] = clearLines(lockedBoard);
   const newLines = state.lines + count;
   const newLevel = Math.floor(newLines / 10) + 1;
-  // 콤보 계산 — 라인 클리어가 연속될 때마다 카운트, 없으면 0.
+  // 콤보 — 클리어 연속, 없으면 0
   const newCombo = count > 0 ? state.combo + 1 : 0;
-  // 점수: 기본 lineScore × 콤보 보너스 (콤보 2 부터 1.5x, 3+ 부터 2x)
+  // 콤보 멀티: 2 → ×1.5, 3 → ×2, 5+ → ×3
   let comboMult = 1;
   if (newCombo >= 5) comboMult = 3;
   else if (newCombo >= 3) comboMult = 2;
   else if (newCombo >= 2) comboMult = 1.5;
-  const earned = Math.floor(lineScore(count, state.level) * comboMult);
+  // T-Spin 보너스: T-Spin 라인 클리어 점수 가산
+  let bonus = lineScore(count, state.level);
+  if (isTSpin && count > 0) {
+    // 표준 T-Spin 점수: single 800, double 1200, triple 1600 (× level)
+    const tsScores: Record<number, number> = { 1: 800, 2: 1200, 3: 1600 };
+    bonus = (tsScores[count] ?? bonus) * state.level;
+  }
+  // Back-to-back 보너스: 직전 클리어도 difficult (T-spin 또는 tetris) 였으면 ×1.5
+  const isDifficult = isTSpin || count === 4;
+  const b2b = state.backToBack && isDifficult && count > 0;
+  if (b2b) bonus = Math.floor(bonus * 1.5);
+  const earned = Math.floor(bonus * comboMult);
 
   const nextPiece = spawnPiece(state.next);
   const isGameOver = collides(cleared, nextPiece);
@@ -224,6 +302,10 @@ function lockAndAdvance(state: GameState): GameState {
     isGameOver,
     combo: newCombo,
     lastClearCount: count,
+    holdUsedThisTurn: false, // 새 piece 시작 — hold 다시 사용 가능
+    lastWasTSpin: isTSpin && count > 0,
+    // 다음에 B2B 가 유지되려면 이번도 difficult clear 여야 함. 단순 클리어면 끊김.
+    backToBack: count > 0 ? isDifficult : state.backToBack,
   };
 }
 

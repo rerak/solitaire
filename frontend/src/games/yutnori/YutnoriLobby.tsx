@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ApiError } from '../../shared/api/client';
-import { createYutnoriRoom, joinYutnoriRoom } from './api';
+import { createYutnoriRoom, joinYutnoriRoom, type BotDifficulty } from './api';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { FormField } from '../../shared/components/FormField';
@@ -17,6 +17,7 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [maxPlayers, setMaxPlayers] = useState<2 | 3 | 4>(2);
+  const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('normal');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,7 +26,12 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const res = await createYutnoriRoom(name.trim() || '플레이어 1', maxPlayers, vsBot);
+      const res = await createYutnoriRoom(
+        name.trim() || '플레이어 1',
+        maxPlayers,
+        vsBot,
+        botDifficulty,
+      );
       onJoined(res.code, res.your_player_idx, name.trim() || '플레이어 1');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '방 만들기에 실패했습니다.');
@@ -119,6 +125,34 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
                     ? '3명이 돌아가며 진행. 잡기/업기가 더 복잡해집니다.'
                     : '4명 — 가장 전통적인 가족 윷놀이 인원.'}
               </div>
+            </div>
+            <div>
+              <div className="ds-eyebrow" style={{ marginBottom: 6 }}>봇 난이도 (봇과 플레이 시)</div>
+              <div className="flex flex-wrap gap-2">
+                {(['easy', 'normal', 'hard'] as BotDifficulty[]).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setBotDifficulty(d)}
+                    className="ds-btn ds-btn--secondary"
+                    style={{
+                      padding: '6px 12px',
+                      borderColor: botDifficulty === d ? 'var(--color-primary)' : undefined,
+                      borderWidth: botDifficulty === d ? 2 : 1,
+                    }}
+                    disabled={busy}
+                  >
+                    {d === 'easy' ? '🟢 쉬움' : d === 'normal' ? '🟡 보통' : '🔴 어려움'}
+                  </button>
+                ))}
+              </div>
+              <p className="ds-caption" style={{ marginTop: 6, fontSize: 11 }}>
+                {botDifficulty === 'easy'
+                  ? '봇이 거의 무작위로 둠 — 처음 배울 때 좋음.'
+                  : botDifficulty === 'normal'
+                    ? '봇이 잡기 / 진행 휴리스틱으로 둠 — 균형잡힌 상대.'
+                    : '봇이 위험 회피 + 업기 보너스까지 고려 — 진짜 게임.'}
+              </p>
             </div>
             {error && <div className="ds-field-error">{error}</div>}
             <div className="flex gap-2 justify-end flex-wrap">

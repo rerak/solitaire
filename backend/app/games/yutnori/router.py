@@ -59,6 +59,9 @@ class CreateRoomReq(BaseModel):
     host_name: str = Field(default="Player 1", max_length=20)
     max_players: int = Field(default=2, ge=2, le=4)
     vs_bot: bool = Field(default=False, description="True 면 빈 자리를 봇으로 채워 즉시 시작")
+    bot_difficulty: str = Field(
+        default="normal", description="'easy' | 'normal' | 'hard' — vs_bot 일 때만 적용",
+    )
 
 
 class CreateRoomResp(BaseModel):
@@ -73,6 +76,7 @@ async def create_room(body: CreateRoomReq) -> CreateRoomResp:
         body.host_name.strip() or "Player 1",
         body.max_players,
         vs_bot=body.vs_bot,
+        bot_difficulty=body.bot_difficulty if body.bot_difficulty in ("easy", "normal", "hard") else "normal",
     )
     return CreateRoomResp(code=room.code, your_player_idx=0, max_players=room.state.max_players)
 
@@ -299,7 +303,7 @@ async def _run_bot_turn(room: Room) -> None:
                 await room.broadcast({"type": "bot_skip", "player_idx": cur.idx})
                 await _broadcast_state(room)
                 return
-            choice = choose_bot_move(state)
+            choice = choose_bot_move(state, difficulty=room.bot_difficulty)
             if choice is None:
                 end_turn_skip(state)
                 await _broadcast_state(room)

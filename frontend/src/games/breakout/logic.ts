@@ -337,11 +337,22 @@ function damageBrick(state: GameState, br: Brick, now: number): void {
 
 export function applyItem(state: GameState, type: ItemType, now: number): void {
   switch (type) {
-    case 'grow':
-      state.effects.paddleSize = { multiplier: 1.5, expires: now + 15_000 };
-      state.paddle.w = PADDLE_BASE_W * 1.5;
+    case 'grow': {
+      // 콤보 — 이미 grow 활성이면 multiplier 누적 (최대 2.2배), 지속시간 누적
+      const cur = state.effects.paddleSize;
+      const baseMult = 1.5;
+      let newMult = baseMult;
+      let newExpires = now + 15_000;
+      if (cur && cur.multiplier > 1) {
+        newMult = Math.min(2.2, cur.multiplier + 0.25);
+        newExpires = Math.max(cur.expires, now) + 8_000;
+      }
+      state.effects.paddleSize = { multiplier: newMult, expires: newExpires };
+      state.paddle.w = PADDLE_BASE_W * newMult;
       break;
+    }
     case 'shrink':
+      // shrink 는 콤보 X — 그냥 덮어쓰기 (디버프)
       state.effects.paddleSize = { multiplier: 0.7, expires: now + 10_000 };
       state.paddle.w = PADDLE_BASE_W * 0.7;
       break;
@@ -366,12 +377,25 @@ export function applyItem(state: GameState, type: ItemType, now: number): void {
       }
       break;
     }
-    case 'fast':
-      state.effects.ballSpeed = { multiplier: 1.5, expires: now + 8_000 };
+    case 'fast': {
+      // 콤보 — 누적 가속, 최대 2.5배
+      const cur = state.effects.ballSpeed;
+      let newMult = 1.5;
+      let newExpires = now + 8_000;
+      if (cur) {
+        newMult = Math.min(2.5, cur.multiplier + 0.3);
+        newExpires = Math.max(cur.expires, now) + 5_000;
+      }
+      state.effects.ballSpeed = { multiplier: newMult, expires: newExpires };
       break;
-    case 'laser':
-      state.effects.laser = { expires: now + 10_000, lastShot: 0 };
+    }
+    case 'laser': {
+      // 콤보 — 지속시간 +5초, 발사 간격은 lastShot 으로 별도 제어하니 그대로
+      const cur = state.effects.laser;
+      const newExpires = cur ? Math.max(cur.expires, now) + 6_000 : now + 10_000;
+      state.effects.laser = { expires: newExpires, lastShot: cur?.lastShot ?? 0 };
       break;
+    }
   }
 }
 

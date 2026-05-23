@@ -4,6 +4,7 @@ import { useAuth } from '../../../shared/auth/AuthContext';
 import { signalPet } from '../../../shared/components/petEvents';
 import { triggerFx } from '../../../shared/fx/effectsBus';
 import { playBgm, playSfx } from '../../../shared/fx/sound';
+import { HiOutlineEye, HiOutlineLightBulb, HiOutlineBolt, HiOutlineSparkles } from 'react-icons/hi2';
 import type { CardDesign } from '../../../shared/cards/designs';
 import type { GameState, PileId } from '../types';
 import {
@@ -423,7 +424,13 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                   disabled={won}
                   aria-label={autoPlaying ? '자동 완성 정지' : '자동 완성 시작'}
                 >
-                  {autoPlaying ? '정지' : '✨ 자동 완성'}
+                  {autoPlaying ? (
+                    '정지'
+                  ) : (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <HiOutlineSparkles size={14} /> 자동 완성
+                    </span>
+                  )}
                 </Button>
               )}
               <Button
@@ -440,7 +447,9 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                 disabled={won || autoPlaying || tokens.peek <= 0}
                 title="스톡 다음 3장 미리보기 (게임당 1회)"
               >
-                🔮 미리보기 ({tokens.peek})
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <HiOutlineEye size={14} /> 미리보기 ({tokens.peek})
+                </span>
               </Button>
               <Button
                 variant="secondary"
@@ -448,7 +457,9 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                 disabled={won || autoPlaying || tokens.hintRun <= 0}
                 title="힌트의 수를 자동으로 둠 (게임당 1회)"
               >
-                💡 힌트 실행 ({tokens.hintRun})
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <HiOutlineLightBulb size={14} /> 힌트 실행 ({tokens.hintRun})
+                </span>
               </Button>
               <Button
                 variant="secondary"
@@ -456,7 +467,9 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                 disabled={won || autoPlaying || tokens.autoFnd <= 0 || !canAutoComplete}
                 title="가능한 모든 카드를 foundation 으로 (게임당 1회)"
               >
-                ⚡ 자동완성 ({tokens.autoFnd})
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <HiOutlineBolt size={14} /> 자동완성 ({tokens.autoFnd})
+                </span>
               </Button>
               <Button
                 variant="secondary"

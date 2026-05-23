@@ -31,6 +31,8 @@ class Room:
     afk_task: asyncio.Task | None = None
     # 봇 턴 자동 실행 task. 상태 변경 시 재예약.
     bot_task: asyncio.Task | None = None
+    # 봇 난이도 — vs_bot 방에서만 의미 있음. 'easy' | 'normal' | 'hard'
+    bot_difficulty: str = "normal"
 
     @property
     def code(self) -> str:
@@ -63,7 +65,13 @@ class RoomManager:
         self._rooms: dict[str, Room] = {}
         self._lock = asyncio.Lock()
 
-    async def create_room(self, host_name: str, max_players: int = 2, vs_bot: bool = False) -> Room:
+    async def create_room(
+        self,
+        host_name: str,
+        max_players: int = 2,
+        vs_bot: bool = False,
+        bot_difficulty: str = "normal",
+    ) -> Room:
         async with self._lock:
             # 코드 중복 시 재시도 (확률적으로 극히 낮음)
             for _ in range(8):
@@ -71,9 +79,14 @@ class RoomManager:
                 if state.room_code not in self._rooms:
                     room = Room(state=state)
                     if vs_bot:
+                        room.bot_difficulty = bot_difficulty
                         # 봇을 즉시 채워서 게임 시작 (max_players 만큼)
+                        # 난이도별 이름 — 시각적 구분
+                        bot_label = {"easy": "🟢 봇", "normal": "🟡 봇", "hard": "🔴 봇"}.get(
+                            bot_difficulty, "🤖 봇",
+                        )
                         for _i in range(max_players - 1):
-                            add_bot(state)
+                            add_bot(state, bot_label)
                     self._rooms[state.room_code] = room
                     return room
             raise RuntimeError("방 코드 생성 실패. 다시 시도해 주세요.")

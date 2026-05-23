@@ -16,9 +16,11 @@ import {
   autoFoundationTarget,
   createGame,
   elapsedSeconds,
+  findHint,
   isWon,
   moveCard,
   supermoveLimit,
+  type Hint,
 } from './logic';
 import type { FreeCellPileId, GameState } from './types';
 
@@ -165,6 +167,23 @@ export function FreeCellGame({ design, onEndGame }: Props) {
     setReportError(null);
   }
 
+  // 힌트
+  const [hint, setHint] = useState<Hint | null>(null);
+  const hintTimerRef = useRef<number | null>(null);
+  function showHint() {
+    if (won) return;
+    const result = findHint(state);
+    setHint(result);
+    if (hintTimerRef.current !== null) window.clearTimeout(hintTimerRef.current);
+    hintTimerRef.current = window.setTimeout(() => setHint(null), 4000);
+  }
+  function runHint() {
+    if (!hint || hint.kind !== 'move') return;
+    const next = moveCard(state, hint.source, hint.cardId, hint.target);
+    if (next) push(next);
+    setHint(null);
+  }
+
   function toggleDaily() {
     const next = !isDaily;
     setIsDaily(next);
@@ -190,12 +209,15 @@ export function FreeCellGame({ design, onEndGame }: Props) {
       if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         handleUndo();
+      } else if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        showHint();
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [history.length]);
+  }, [history.length, state, won]);
 
   // 승리 시 보고
   useEffect(() => {
@@ -239,6 +261,14 @@ export function FreeCellGame({ design, onEndGame }: Props) {
               </Button>
               <Button
                 variant="secondary"
+                onClick={showHint}
+                disabled={won}
+                title="다음 한 수 추천"
+              >
+                💡 힌트 (H)
+              </Button>
+              <Button
+                variant="secondary"
                 onClick={handleUndo}
                 disabled={!history.length || won}
                 title="단축키: R"
@@ -270,6 +300,17 @@ export function FreeCellGame({ design, onEndGame }: Props) {
             value={`최대 ${supermoveCap}장`}
           />
         </div>
+
+        {hint && (
+          <div className="ds-hint-banner" role="status">
+            <span style={{ flex: 1 }}>💡 {hint.reason}</span>
+            {hint.kind === 'move' && (
+              <Button variant="secondary" onClick={runHint}>
+                이 수 두기
+              </Button>
+            )}
+          </div>
+        )}
 
         <div className="relative" style={{ width: boardWidth }}>
           {/* Top: free cells 4 + foundations 4 */}
