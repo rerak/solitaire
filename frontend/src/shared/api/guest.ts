@@ -144,6 +144,13 @@ export function guestMockResponse(path: string, method: string): unknown | null 
   if (path === '/api/pet') {
     return { treats: 0, stage: 'kitten', next_threshold: 10 };
   }
+  // 룸 layout — 게스트는 빈 배치로 (편집 불가)
+  if (path === '/api/rooms/layout' && method === 'PUT') {
+    return { items: [] };
+  }
+  if (path.endsWith('/layout') && method === 'GET') {
+    return { items: [] };
+  }
   // 다른 유저의 룸 정보 — 게스트는 친구 방문 불가. 명시적으로 차단.
   if (path.startsWith('/api/rooms/')) {
     return null; // null 이면 위에서 throw "게스트는 사용할 수 없는 기능"

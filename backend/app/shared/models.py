@@ -129,6 +129,17 @@ class UserCharacter(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
+class UserRoomLayout(Base):
+    """사용자의 MyRoom 가구 배치 — JSON 직렬화된 layout 문자열."""
+
+    __tablename__ = "user_room_layouts"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    # JSON 문자열 — { items: [{id, kind, x, y, color?}, ...] }
+    layout: Mapped[str] = mapped_column(String(8192), nullable=False, default="{\"items\":[]}", server_default="{\"items\":[]}")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
 class RoomGuestbookEntry(Base):
     """다른 유저의 방명록에 남긴 메시지.
 

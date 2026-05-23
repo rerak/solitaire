@@ -14,9 +14,17 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select
 
+import json
+
 from ..shared.deps import CurrentUser, DbSession
-from ..shared.models import RoomGuestbookEntry, User, UserCharacter
-from ..shared.schemas import GuestbookCreate, GuestbookEntryPublic, RoomPublic
+from ..shared.models import RoomGuestbookEntry, User, UserCharacter, UserRoomLayout
+from ..shared.schemas import (
+    GuestbookCreate,
+    GuestbookEntryPublic,
+    RoomLayout,
+    RoomLayoutUpdate,
+    RoomPublic,
+)
 from ..shared.services.progression import ProgressionSnapshot
 
 
@@ -117,6 +125,41 @@ def list_guestbook(room_code: int, _: CurrentUser, db: DbSession) -> list[Guestb
         )
         for entry, visitor in rows
     ]
+
+
+@router.get(
+    "/{room_code}/layout",
+    response_model=RoomLayout,
+    summary="해당 방의 가구 배치",
+)
+def get_layout(room_code: int, _: CurrentUser, db: DbSession) -> RoomLayout:
+    """다른 유저 방을 방문할 때 그 방의 가구 배치 조회. 없으면 빈 배치."""
+    row = db.get(UserRoomLayout, room_code)
+    if row is None or not row.layout:
+        return RoomLayout(items=[])
+    try:
+        data = json.loads(row.layout)
+        return RoomLayout.model_validate(data)
+    except (json.JSONDecodeError, Exception):
+        return RoomLayout(items=[])
+
+
+@router.put(
+    "/layout",
+    response_model=RoomLayout,
+    summary="내 방 가구 배치 저장",
+)
+def put_layout(payload: RoomLayoutUpdate, user: CurrentUser, db: DbSession) -> RoomLayout:
+    serialized = json.dumps(payload.model_dump())
+    row = db.get(UserRoomLayout, user.id)
+    if row is None:
+        row = UserRoomLayout(user_id=user.id, layout=serialized)
+        db.add(row)
+    else:
+        row.layout = serialized
+        row.updated_at = _utcnow()
+    db.commit()
+    return RoomLayout(items=payload.items)
 
 
 @router.post(

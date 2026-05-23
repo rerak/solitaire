@@ -14,7 +14,9 @@ import { useCharacter } from '../character/CharacterContext';
 import {
   fetchGuestbook,
   fetchRoom,
+  fetchRoomLayout,
   postGuestbook,
+  saveRoomLayout,
   type GuestbookEntry,
   type RoomPublic,
 } from '../api/rooms';
@@ -22,6 +24,14 @@ import { PageHeader } from '../components/PageHeader';
 import { Button } from '../components/Button';
 import { RoomSocket, type ChatMessage, type Visitor } from './roomSocket';
 import { playBgm } from '../fx/sound';
+import {
+  ALL_KINDS,
+  DEFAULT_LAYOUT_ITEMS,
+  FURNITURE_CATALOG,
+  renderFurniture,
+  type FurnitureItem,
+  type FurnitureKind,
+} from './furniture';
 
 const ROOM_W = 1000;
 const ROOM_H = 580;
@@ -231,7 +241,158 @@ function RoomCanvas({
   // 디스코 모드 — 본인 방에서만 토글 가능, 모든 방문자 같이 봄 (로컬만 — 추후 broadcast 가능)
   const [disco, setDisco] = useState(false);
 
-  // 가구 클릭 → 캐릭터 워프
+  // SVG ref — 가구 드래그 시 좌표 변환과 스크린샷에 모두 사용 (선언 순서 주의: 아래의
+  // svg 요소들이 모두 이 ref 를 사용함).
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  // === 가구 배치 ===
+  const isOwnerRoom = user?.id === room.room_code;
+  const [layoutItems, setLayoutItems] = useState<FurnitureItem[]>([]);
+  const [editMode, setEditMode] = useState(false);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const draggingRef = useRef<{ id: string; offsetX: number; offsetY: number } | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
+
+  // 룸 진입 / 변경 시 layout 로드
+  useEffect(() => {
+    let cancelled = false;
+    fetchRoomLayout(room.room_code)
+      .then((data) => {
+        if (cancelled) return;
+        // 빈 배치면 기본 가구 배치 사용 (본인 방인 경우만)
+        if (data.items.length === 0 && isOwnerRoom) {
+          setLayoutItems(DEFAULT_LAYOUT_ITEMS);
+        } else {
+          setLayoutItems(
+            data.items.map((it) => ({
+              id: it.id,
+              kind: it.kind as FurnitureKind,
+              x: it.x,
+              y: it.y,
+              color: it.color ?? undefined,
+            })),
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled && isOwnerRoom) setLayoutItems(DEFAULT_LAYOUT_ITEMS);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [room.room_code, isOwnerRoom]);
+
+  // 저장 — debounced (500ms)
+  function scheduleSave(items: FurnitureItem[]) {
+    if (!isOwnerRoom) return;
+    if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      saveRoomLayout(items.map((it) => ({ ...it, color: it.color ?? null }))).catch(() => {});
+    }, 500);
+  }
+
+  function updateLayout(updater: (cur: FurnitureItem[]) => FurnitureItem[]) {
+    setLayoutItems((cur) => {
+      const next = updater(cur);
+      scheduleSave(next);
+      return next;
+    });
+  }
+
+  function addFurniture(kind: FurnitureKind) {
+    const id = `f-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const spec = FURNITURE_CATALOG[kind];
+    updateLayout((cur) => [
+      ...cur,
+      { id, kind, x: ROOM_W / 2, y: 380, color: spec.defaultColor },
+    ]);
+    setSelectedItemId(id);
+  }
+
+  function deleteSelected() {
+    if (!selectedItemId) return;
+    updateLayout((cur) => cur.filter((it) => it.id !== selectedItemId));
+    setSelectedItemId(null);
+  }
+
+  function cycleColor() {
+    if (!selectedItemId) return;
+    updateLayout((cur) =>
+      cur.map((it) => {
+        if (it.id !== selectedItemId) return it;
+        const spec = FURNITURE_CATALOG[it.kind];
+        const idx = spec.colorOptions.indexOf(it.color ?? spec.defaultColor);
+        const next = spec.colorOptions[(idx + 1) % spec.colorOptions.length];
+        return { ...it, color: next };
+      }),
+    );
+  }
+
+  // 드래그 — SVG 좌표계로 변환
+  function svgPoint(e: React.MouseEvent | MouseEvent, svg: SVGSVGElement): { x: number; y: number } {
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return { x: 0, y: 0 };
+    const loc = pt.matrixTransform(ctm.inverse());
+    return { x: loc.x, y: loc.y };
+  }
+
+  function onFurnitureMouseDown(e: React.MouseEvent, item: FurnitureItem) {
+    if (!editMode || !isOwnerRoom) {
+      // 편집 모드 아닐 때: 가구 액션 (컴퓨터 클릭 = 허브로)
+      if (item.kind === 'computer-desk') {
+        onUseComputer?.();
+      } else if (item.kind === 'couch' || item.kind === 'chair' || item.kind === 'bed') {
+        teleport(item.x, item.y + 20, 'down');
+      }
+      return;
+    }
+    e.stopPropagation();
+    const svg = svgRef.current;
+    if (!svg) return;
+    const pt = svgPoint(e, svg);
+    setSelectedItemId(item.id);
+    draggingRef.current = {
+      id: item.id,
+      offsetX: pt.x - item.x,
+      offsetY: pt.y - item.y,
+    };
+  }
+
+  // 마우스 이동 / 떼기 — window 레벨로 잡아서 빠른 드래그도 따라가도록
+  useEffect(() => {
+    if (!editMode) return;
+    function onMove(e: MouseEvent) {
+      const drag = draggingRef.current;
+      if (!drag || !svgRef.current) return;
+      const pt = svgPoint(e, svgRef.current);
+      updateLayout((cur) =>
+        cur.map((it) =>
+          it.id === drag.id
+            ? {
+                ...it,
+                x: Math.max(60, Math.min(ROOM_W - 60, pt.x - drag.offsetX)),
+                y: Math.max(160, Math.min(ROOM_H - 60, pt.y - drag.offsetY)),
+              }
+            : it,
+        ),
+      );
+    }
+    function onUp() {
+      draggingRef.current = null;
+    }
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editMode]);
+
+  // 가구 클릭 → 캐릭터 워프 (이동 모드 — 기존 로직 유지하기 위해 wrapper)
   const teleport = (x: number, y: number, facing: 'down' | 'up' | 'left' | 'right') => {
     myPosRef.current.x = x;
     myPosRef.current.y = y;
@@ -374,10 +535,9 @@ function RoomCanvas({
   }, [visitors, user]);
 
   const isOwner = user?.id === room.room_code;
-  const svgScreenshotRef = useRef<SVGSVGElement>(null);
 
   async function takeScreenshot() {
-    const svg = svgScreenshotRef.current;
+    const svg = svgRef.current;
     if (!svg) return;
     const xml = new XMLSerializer().serializeToString(svg);
     const svg64 = btoa(unescape(encodeURIComponent(xml)));
@@ -403,9 +563,50 @@ function RoomCanvas({
 
   return (
     <div className={`ds-myroom__canvas${disco ? ' ds-myroom__canvas--disco' : ''}`}>
-      <svg ref={svgScreenshotRef} viewBox={`0 0 ${ROOM_W} ${ROOM_H}`} className="ds-myroom__svg">
+      <svg
+        ref={svgRef}
+        viewBox={`0 0 ${ROOM_W} ${ROOM_H}`}
+        className={`ds-myroom__svg${editMode ? ' ds-myroom__svg--edit' : ''}`}
+        onClick={() => editMode && setSelectedItemId(null)}
+      >
+        <defs>
+          <pattern id="tv-static" patternUnits="userSpaceOnUse" width="2" height="2">
+            <rect width="1" height="1" fill="rgba(255,255,255,0.18)" />
+          </pattern>
+        </defs>
         <Background />
-        <Furniture onTeleport={teleport} onUseComputer={onUseComputer} />
+        {/* 데이터 기반 가구 렌더링 */}
+        {layoutItems.map((item) => {
+          const spec = FURNITURE_CATALOG[item.kind];
+          const w = spec.width;
+          const h = spec.height;
+          const isSelected = selectedItemId === item.id && editMode;
+          return (
+            <g
+              key={item.id}
+              style={{
+                cursor: editMode ? (isSelected ? 'grabbing' : 'grab') : 'pointer',
+              }}
+              onMouseDown={(e) => onFurnitureMouseDown(e, item)}
+            >
+              {renderFurniture(item)}
+              {isSelected && (
+                <rect
+                  x={item.x - w / 2}
+                  y={item.y - h / 2}
+                  width={w}
+                  height={h}
+                  fill="none"
+                  stroke="#fde047"
+                  strokeWidth={3}
+                  strokeDasharray="6 4"
+                  rx={4}
+                  style={{ pointerEvents: 'none' }}
+                />
+              )}
+            </g>
+          );
+        })}
         {/* 다른 방문자들 (서버에서 받은 위치로 렌더) */}
         {others.map((v) => (
           <RoomCharacter
@@ -435,13 +636,26 @@ function RoomCanvas({
       />
       <div className="ds-myroom__actions">
         {isOwner && (
-          <button
-            type="button"
-            className="ds-myroom__action-btn"
-            onClick={() => setDisco((v) => !v)}
-          >
-            {disco ? '☀️ 디스코 끄기' : '🌙 디스코 켜기'}
-          </button>
+          <>
+            <button
+              type="button"
+              className="ds-myroom__action-btn"
+              onClick={() => {
+                setEditMode((v) => !v);
+                setSelectedItemId(null);
+              }}
+              style={editMode ? { borderColor: '#fde047', color: '#fde047' } : undefined}
+            >
+              {editMode ? '✓ 편집 끝내기' : '🪑 가구 편집'}
+            </button>
+            <button
+              type="button"
+              className="ds-myroom__action-btn"
+              onClick={() => setDisco((v) => !v)}
+            >
+              {disco ? '☀️ 디스코 끄기' : '🌙 디스코 켜기'}
+            </button>
+          </>
         )}
         <button
           type="button"
@@ -451,6 +665,45 @@ function RoomCanvas({
           📸 스크린샷
         </button>
       </div>
+
+      {/* 편집 모드: 선택한 가구 액션 (색 변경 / 삭제) */}
+      {editMode && selectedItemId && (
+        <div className="ds-myroom__edit-actions">
+          <button type="button" className="ds-myroom__action-btn" onClick={cycleColor}>
+            🎨 색 변경
+          </button>
+          <button
+            type="button"
+            className="ds-myroom__action-btn"
+            onClick={deleteSelected}
+            style={{ borderColor: '#dc2626', color: '#fca5a5' }}
+          >
+            🗑 삭제
+          </button>
+        </div>
+      )}
+
+      {/* 편집 모드: 가구 카탈로그 (드래그 대신 클릭으로 추가) */}
+      {editMode && (
+        <div className="ds-myroom__catalog">
+          <div className="ds-eyebrow ds-text-xs" style={{ marginBottom: 6, color: '#fde047' }}>
+            가구 추가 (클릭)
+          </div>
+          <div className="ds-myroom__catalog-list">
+            {ALL_KINDS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => addFurniture(k)}
+                className="ds-myroom__catalog-item"
+                title={FURNITURE_CATALOG[k].label}
+              >
+                {FURNITURE_CATALOG[k].label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="ds-hub2d__hint">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</span>
         <span>이 방 안의 사람: {Object.keys(visitors).length}명</span>
@@ -568,67 +821,7 @@ function Background() {
   );
 }
 
-function Furniture({
-  onTeleport,
-  onUseComputer,
-}: {
-  onTeleport?: (x: number, y: number, facing: 'down' | 'up' | 'left' | 'right') => void;
-  onUseComputer?: () => void;
-}) {
-  return (
-    <g>
-      {/* 카펫 */}
-      <ellipse cx="500" cy="380" rx="260" ry="80" fill="#a855f7" opacity="0.25" />
-      <ellipse cx="500" cy="380" rx="220" ry="62" fill="#a855f7" opacity="0.35" />
-      {/* 소파 — 클릭하면 캐릭터가 그 위에 앉음 */}
-      <g
-        style={{ cursor: onTeleport ? 'pointer' : 'default' }}
-        onClick={() => onTeleport?.(150, 440, 'down')}
-      >
-        <rect x="60" y="430" width="180" height="60" rx="8" fill="#3b3a52" stroke="#1f1633" strokeWidth="2" />
-        <rect x="60" y="410" width="180" height="30" rx="8" fill="#4b4a62" stroke="#1f1633" strokeWidth="2" />
-        <rect x="55" y="420" width="20" height="70" rx="4" fill="#3b3a52" stroke="#1f1633" strokeWidth="2" />
-        <rect x="225" y="420" width="20" height="70" rx="4" fill="#3b3a52" stroke="#1f1633" strokeWidth="2" />
-        <title>클릭하면 소파에 앉습니다</title>
-      </g>
-      {/* 책상 */}
-      <rect x="760" y="380" width="180" height="40" fill="#5c3a1d" stroke="#3b2410" strokeWidth="2" />
-      <rect x="770" y="420" width="10" height="80" fill="#5c3a1d" stroke="#3b2410" strokeWidth="2" />
-      <rect x="920" y="420" width="10" height="80" fill="#5c3a1d" stroke="#3b2410" strokeWidth="2" />
-      {/* 책상 위 컴퓨터 — 클릭하면 게임 허브로 */}
-      <g
-        style={{ cursor: onUseComputer ? 'pointer' : 'default' }}
-        onClick={() => onUseComputer?.()}
-      >
-        <rect x="800" y="340" width="80" height="44" fill="#1f1633" stroke="#0c0a1a" strokeWidth="2" />
-        <rect x="804" y="344" width="72" height="34" fill="#06b6d4" opacity="0.6" />
-        <rect x="830" y="384" width="20" height="6" fill="#3b3a52" />
-        <text x="840" y="368" textAnchor="middle" fill="#fff" fontSize="9" fontWeight="700" style={{ pointerEvents: 'none' }}>HUB</text>
-        <title>컴퓨터를 켜서 게임 허브로 돌아갑니다</title>
-      </g>
-      {/* 식물 */}
-      <rect x="380" y="460" width="50" height="40" fill="#7c2d12" />
-      <ellipse cx="405" cy="450" rx="32" ry="18" fill="#22c55e" />
-      <ellipse cx="395" cy="438" rx="22" ry="14" fill="#22c55e" />
-      <ellipse cx="418" cy="438" rx="20" ry="14" fill="#16a34a" />
-      {/* 책장 */}
-      <rect x="540" y="300" width="100" height="120" fill="#5c3a1d" stroke="#3b2410" strokeWidth="2" />
-      <line x1="540" y1="330" x2="640" y2="330" stroke="#3b2410" strokeWidth="2" />
-      <line x1="540" y1="360" x2="640" y2="360" stroke="#3b2410" strokeWidth="2" />
-      <line x1="540" y1="390" x2="640" y2="390" stroke="#3b2410" strokeWidth="2" />
-      {/* 책들 */}
-      {[
-        ['#dc2626', 540, 310],
-        ['#facc15', 555, 308],
-        ['#22c55e', 570, 312],
-        ['#a855f7', 585, 309],
-        ['#06b6d4', 600, 311],
-      ].map(([c, x, y], i) => (
-        <rect key={i} x={x as number} y={y as number} width="12" height="20" fill={c as string} stroke="#1f1633" strokeWidth="1" />
-      ))}
-    </g>
-  );
-}
+// 옛 정적 Furniture() 는 제거 — 이제 데이터 기반으로 렌더 (renderFurniture)
 
 function RoomCharacter({
   appearance,

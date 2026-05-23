@@ -308,6 +308,25 @@ class LeaderboardsResponse(BaseModel):
     categories: list[LeaderboardCategory]
 
 
+class FurnitureItem(BaseModel):
+    """방 가구 한 개. kind 는 프론트의 카탈로그 키. 색상은 선택값."""
+    id: str
+    kind: str
+    x: float
+    y: float
+    color: str | None = None
+
+
+class RoomLayout(BaseModel):
+    """방 배치 — 가구 리스트."""
+    items: list[FurnitureItem] = Field(default_factory=list)
+
+
+class RoomLayoutUpdate(BaseModel):
+    """본인 방 배치 저장. items 최대 50개로 제한."""
+    items: list[FurnitureItem] = Field(default_factory=list, max_length=50)
+
+
 class GuestbookEntryPublic(BaseModel):
     """방명록 한 줄."""
 
