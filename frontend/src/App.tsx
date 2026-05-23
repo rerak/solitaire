@@ -4,7 +4,7 @@ import { AppShell } from './shared/components/AppShell';
 import { AuthGate } from './shared/components/AuthGate';
 import { GameHub } from './shared/components/GameHub';
 import { LevelUpToast } from './shared/components/LevelUpToast';
-import { Pet } from './shared/components/Pet';
+import { PetCat3D } from './shared/hub3d/PetCat3D';
 import { EffectsLayer } from './shared/fx/EffectsLayer';
 import { SettingsPage } from './shared/components/SettingsPage';
 import { StatsPage } from './shared/components/StatsPage';
@@ -146,7 +146,7 @@ function AppContent() {
       >
         {renderView()}
       </AppShell>
-      <Pet />
+      <PetCat3D />
       <EffectsLayer />
       <LevelUpToast />
     </>

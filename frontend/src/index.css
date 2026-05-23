@@ -2551,7 +2551,8 @@ body {
 .ds-hub3d {
   position: relative;
   width: 100%;
-  height: clamp(360px, 52vh, 520px);
+  /* 페이지 헤더(약 80px) + 페이지 패딩 + 하단 펫 공간을 빼고 가능한 한 크게 */
+  height: clamp(420px, calc(100vh - 240px), 820px);
   border-radius: 12px;
   overflow: hidden;
   margin-bottom: 16px;
@@ -2670,6 +2671,33 @@ body {
   to {
     opacity: 1;
     transform: translate(-50%, 0);
+  }
+}
+
+/* =====================================================================
+ * 3D 보셀 펫 — 화면 하단을 걸어다니는 작은 R3F Canvas.
+ * 컨테이너의 left 가 JS 로 매 프레임 set 됨 (2D Pet 와 동일 방식).
+ * ===================================================================== */
+.ds-pet3d {
+  position: fixed;
+  bottom: 8px;
+  width: 120px;
+  height: 120px;
+  z-index: 90;
+  pointer-events: none;
+  user-select: none;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
+}
+.ds-pet3d canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+@media (max-width: 640px) {
+  .ds-pet3d {
+    width: 80px;
+    height: 80px;
+    bottom: 4px;
   }
 }
 

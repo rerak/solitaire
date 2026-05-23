@@ -1,4 +1,3 @@
-import { Eyebrow } from './Badge';
 import { PageHeader } from './PageHeader';
 import { Hub3D } from '../hub3d/Hub3D';
 import { useAuth } from '../auth/AuthContext';
@@ -76,7 +75,10 @@ export function GameHub({
   return (
     <div className="ds-page ds-page--hub">
       <div className="ds-page__inner">
-        <PageHeader eyebrow="게임 허브" title="플레이할 게임을 골라주세요" />
+        <PageHeader
+          eyebrow="게임 허브"
+          title="캐릭터를 움직여 포털로 들어가세요"
+        />
         <Hub3D
           onPlaySolitaire={onPlaySolitaire}
           onPlayTetris={onPlayTetris}
@@ -85,26 +87,33 @@ export function GameHub({
           onPlayFreeCell={onPlayFreeCell}
           yutnoriDisabled={isGuest}
         />
-        <div className="grid gap-6 sm:grid-cols-2" style={{ marginTop: 32 }}>
-          {games.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              onClick={g.onClick}
-              className="ds-choice-card"
-              style={{ padding: 24, opacity: g.disabled ? 0.4 : 1 }}
-              disabled={g.disabled}
-              title={g.disabled ? g.disabledReason : undefined}
-            >
-              <div className="ds-choice-card__preview">{g.preview}</div>
-              <Eyebrow>{g.eyebrow}</Eyebrow>
-              <div className="ds-choice-card__title">{g.title}</div>
-              <div className="ds-caption">
-                {g.disabled ? g.disabledReason : g.tagline}
-              </div>
-            </button>
-          ))}
-        </div>
+        {/* 빠른 진입 — 3D 가 불편하거나 키보드/접근성 유저용 fallback */}
+        <details className="ds-quick-pick" style={{ marginTop: 16 }}>
+          <summary className="ds-eyebrow" style={{ cursor: 'pointer' }}>
+            바로 들어가기 (목록)
+          </summary>
+          <div
+            className="flex flex-wrap gap-2"
+            style={{ marginTop: 12 }}
+          >
+            {games.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={g.onClick}
+                disabled={g.disabled}
+                className="ds-btn ds-btn--secondary"
+                style={{
+                  padding: '8px 14px',
+                  opacity: g.disabled ? 0.4 : 1,
+                }}
+                title={g.disabled ? g.disabledReason : undefined}
+              >
+                {g.title}
+              </button>
+            ))}
+          </div>
+        </details>
       </div>
     </div>
   );
