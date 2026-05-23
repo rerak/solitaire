@@ -1,16 +1,14 @@
 /**
- * 로얄 정원 — Match-3 퍼즐.
+ * 로얄 정원 — Match-3 퍼즐 with 시각 효과.
  *
- * 입력 = 드래그/스와이프. 마우스나 손가락을 누른 채 인접 방향으로 끌면
- * 그 방향의 이웃과 swap. 짧은 드래그 (<14px) 는 무시 (의도치 않은 swap 방지).
- *
- * 특수 타일:
- *   가로 4매치  → 세로 폭탄 (수직 화살)
- *   세로 4매치  → 가로 폭탄 (수평 화살)
- *   L/T/+      → 3x3 박스 폭탄
- *   5+ 매치    → 무지개 (color bomb)
+ * 시각 효과:
+ *  - 드래그: 잡은 타일 lift + glow, 드래그 방향이 정해지면 그 이웃 타일 강조
+ *  - 스왑: 두 타일이 280ms 동안 실제로 자리를 바꾸는 transform 애니메이션
+ *  - 매치 안 됨: 한 번 더 바뀌어 원위치 (revert)
+ *  - 매치/폭탄 발동: 폭발 자리에서 sparkle + burst + (특수 타일별로) line flash
+ *  - 3D: perspective + active 시 translateZ + 약간의 tilt
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { triggerFx } from '../../shared/fx/effectsBus';
@@ -33,13 +31,8 @@ type Props = {
   initialMode?: 'classic' | 'daily';
 };
 
-/** 5색 — 과일 이모지. logic.NUM_COLORS=5 와 동기화. */
 const TILE_ICONS = ['🍓', '🍋', '🍇', '🍏', '🫐'];
-
-/** 색 → 배경. */
 const TILE_BG = ['#fecdd3', '#fef08a', '#ddd6fe', '#bbf7d0', '#bfdbfe'];
-
-/** 특수 타일 별 가시적 오버레이 — 일반 색 위에 추가로 그림. */
 const SPECIAL_LABEL: Record<Special, string> = {
   normal: '',
   'h-bomb': '↔',
@@ -47,6 +40,11 @@ const SPECIAL_LABEL: Record<Special, string> = {
   'box-bomb': '✦',
   rainbow: '🌈',
 };
+
+/** Swap 애니메이션 duration (ms). */
+const SWAP_MS = 280;
+/** 폭발 이펙트가 보이는 동안 보드 입력 잠금 (ms). */
+const FX_HOLD_MS = 200;
 
 function todaySeed(): number {
   const d = new Date();
@@ -60,12 +58,22 @@ function todayDateString(): string {
   return `${y}-${m}-${day}`;
 }
 
+type PendingSwap = {
+  from: { r: number; c: number };
+  to: { r: number; c: number };
+  phase: 'forward' | 'revert';
+};
+
 export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
   const [mode] = useState<'classic' | 'daily'>(initialMode);
   const [state, setState] = useState<GameState>(() =>
     createGame(initialMode === 'daily' ? todaySeed() : undefined),
   );
-  const [shake, setShake] = useState<{ r: number; c: number } | null>(null);
+  const [pendingSwap, setPendingSwap] = useState<PendingSwap | null>(null);
+  const [exploding, setExploding] = useState<Set<string>>(new Set());
+  /** 드래그 중인 source / target 셀. UI 강조용. */
+  const [dragHover, setDragHover] = useState<{ source: string; target: string | null } | null>(null);
+  const [busy, setBusy] = useState(false);
   const auth = useAuth();
   const queryClient = useQueryClient();
   const startedAtRef = useRef(Date.now());
@@ -76,58 +84,159 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
     playBgm('hub');
   }, []);
 
-  const handleSwap = useCallback((r1: number, c1: number, r2: number, c2: number) => {
-    setState((s) => {
-      const next = tryApplySwap(s, r1, c1, r2, c2);
-      if (next === null) {
-        setShake({ r: r1, c: c1 });
-        window.setTimeout(() => setShake(null), 350);
-        playSfx('click');
-        return s;
-      }
-      if (next.lastClearedCount > 0) {
-        playSfx('lineClear');
-        if (next.lastCascade >= 2) {
-          triggerFx('floatText', {
-            text: `COMBO x${next.lastCascade}`,
-            color: '#f472b6',
-          });
-        }
-        if (next.lastClearedCount >= 10) {
-          triggerFx('sparkle', { color: '#fde047', count: 8 });
-        }
-      }
-      return next;
-    });
+  // ============================================================
+  // 보드 / 셀 사이즈 측정
+  // ============================================================
+  const boardRef = useRef<HTMLDivElement>(null);
+  const [cellSize, setCellSize] = useState(40);
+
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      // 8 cells + 7 gaps (4px) + padding (8px each side)
+      const size = Math.max(20, (w - 16 - 7 * 4) / 8);
+      setCellSize(size);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
+  // 셀의 화면 좌표 (board 의 viewport 기준) — fx 트리거용.
+  const cellViewportXY = useCallback(
+    (r: number, c: number) => {
+      const el = boardRef.current;
+      if (!el) return null;
+      const rect = el.getBoundingClientRect();
+      const step = cellSize + 4; // gap
+      const x = rect.left + 8 + c * step + cellSize / 2;
+      const y = rect.top + 8 + r * step + cellSize / 2;
+      return { x, y };
+    },
+    [cellSize],
+  );
+
   // ============================================================
-  // 드래그 입력 — Pointer Events (마우스 + 터치 통합)
+  // Swap 실행 — 애니메이션 + state update + fx
   // ============================================================
-  // 누른 자리, 시작 좌표를 ref 에 저장. move 이벤트마다 이동량 판정.
+  const performSwap = useCallback(
+    (r1: number, c1: number, r2: number, c2: number) => {
+      if (busy) return;
+      setBusy(true);
+      setPendingSwap({ from: { r: r1, c: c1 }, to: { r: r2, c: c2 }, phase: 'forward' });
+
+      window.setTimeout(() => {
+        // 280ms 후 실제 swap 시도
+        const next = tryApplySwap(state, r1, c1, r2, c2);
+
+        if (next === null) {
+          // 매치 없음 — 원위치 애니메이션
+          setPendingSwap({ from: { r: r1, c: c1 }, to: { r: r2, c: c2 }, phase: 'revert' });
+          playSfx('click');
+          window.setTimeout(() => {
+            setPendingSwap(null);
+            setBusy(false);
+          }, SWAP_MS);
+          return;
+        }
+
+        // 성공 — pendingSwap 해제 + 폭발 이펙트
+        setPendingSwap(null);
+        triggerExplosionFx(next);
+        // 매치/폭발한 자리들 short-duration scale 효과
+        if (next.lastAffectedKeys.length > 0) {
+          setExploding(new Set(next.lastAffectedKeys));
+          window.setTimeout(() => setExploding(new Set()), FX_HOLD_MS);
+        }
+        setState(next);
+        window.setTimeout(() => setBusy(false), FX_HOLD_MS);
+      }, SWAP_MS);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, busy],
+  );
+
+  const triggerExplosionFx = useCallback(
+    (next: GameState) => {
+      if (next.lastClearedCount === 0) return;
+      playSfx('lineClear');
+
+      // 평균 위치 + 셀별 sparkle
+      let sx = 0;
+      let sy = 0;
+      let n = 0;
+      for (const k of next.lastAffectedKeys) {
+        const [r, c] = k.split(',').map(Number);
+        const xy = cellViewportXY(r, c);
+        if (xy) {
+          sx += xy.x;
+          sy += xy.y;
+          n++;
+        }
+      }
+      const cx = n > 0 ? sx / n : window.innerWidth / 2;
+      const cy = n > 0 ? sy / n : window.innerHeight / 2;
+
+      // 가운데에서 burst
+      const sparkleColors = ['#fde047', '#fb7185', '#a78bfa', '#86efac', '#22d3ee'];
+      const color = sparkleColors[Math.floor(Math.random() * sparkleColors.length)];
+
+      // 특수 타일별 추가 효과
+      if (next.lastSpecialsTriggered.includes('rainbow')) {
+        triggerFx('floatText', { x: cx, y: cy, text: '🌈 RAINBOW!', color: '#f472b6' });
+        triggerFx('sparkle', { x: cx, y: cy, color: '#f472b6', count: 18 });
+        triggerFx('glow', { color: 'rgba(244, 114, 182, 0.28)' });
+      } else if (next.lastSpecialsTriggered.includes('box-bomb')) {
+        triggerFx('floatText', { x: cx, y: cy, text: '💥 BOMB!', color: '#f43f5e' });
+        triggerFx('sparkle', { x: cx, y: cy, color: '#f43f5e', count: 14 });
+        triggerFx('glow', { color: 'rgba(244, 63, 94, 0.22)' });
+      } else if (
+        next.lastSpecialsTriggered.includes('h-bomb') ||
+        next.lastSpecialsTriggered.includes('v-bomb')
+      ) {
+        triggerFx('floatText', { x: cx, y: cy, text: '⚡ LINE!', color: '#fbbf24' });
+        triggerFx('sparkle', { x: cx, y: cy, color: '#fbbf24', count: 12 });
+      } else {
+        triggerFx('burst', { x: cx, y: cy, color, count: Math.min(12, next.lastClearedCount) });
+      }
+
+      // cascade combo 텍스트
+      if (next.lastCascade >= 2) {
+        triggerFx('floatText', {
+          x: cx,
+          y: cy - 40,
+          text: `COMBO ×${next.lastCascade}`,
+          color: '#22d3ee',
+        });
+      }
+
+      // 큰 매치 추가 sparkle
+      if (next.lastClearedCount >= 8) {
+        triggerFx('sparkle', { x: cx, y: cy, color: '#fde047', count: 10 });
+      }
+    },
+    [cellViewportXY],
+  );
+
+  // ============================================================
+  // 드래그 입력 — Pointer Events
+  // ============================================================
   const dragRef = useRef<{
     r: number;
     c: number;
     x: number;
     y: number;
-    swapped: boolean; // 이번 드래그에서 이미 swap 적용했는지
+    swapped: boolean;
   } | null>(null);
 
-  /** 보드 컨테이너의 셀 픽셀 크기 측정용. */
-  const boardRef = useRef<HTMLDivElement>(null);
-
-  function cellSizePx(): number {
-    const el = boardRef.current;
-    if (!el) return 40;
-    const rect = el.getBoundingClientRect();
-    // 보드 8 셀 + 7 gap (4px) + padding (8px*2)
-    return (rect.width - 16 - 7 * 4) / 8;
-  }
-
   function handlePointerDown(e: React.PointerEvent, r: number, c: number) {
-    if (state.isOver) return;
+    if (state.isOver || busy) return;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     dragRef.current = { r, c, x: e.clientX, y: e.clientY, swapped: false };
+    setDragHover({ source: `${r},${c}`, target: null });
   }
 
   function handlePointerMove(e: React.PointerEvent) {
@@ -137,27 +246,45 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
     const dy = e.clientY - drag.y;
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
-    // dead zone — 약간의 손떨림 무시
-    const threshold = Math.max(14, cellSizePx() * 0.4);
-    if (Math.max(absX, absY) < threshold) return;
+    const threshold = Math.max(14, cellSize * 0.4);
+
+    // dead zone 미만이면 target hover 없음 (source 만 강조)
+    if (Math.max(absX, absY) < threshold * 0.6) {
+      setDragHover({ source: `${drag.r},${drag.c}`, target: null });
+      return;
+    }
 
     let dr = 0;
     let dc = 0;
     if (absX > absY) dc = dx > 0 ? 1 : -1;
     else dr = dy > 0 ? 1 : -1;
-
     const r2 = drag.r + dr;
     const c2 = drag.c + dc;
-    if (r2 < 0 || r2 >= BOARD_SIZE || c2 < 0 || c2 >= BOARD_SIZE) {
-      drag.swapped = true; // out of bounds — 시도 끝
+    const inBounds = r2 >= 0 && r2 < BOARD_SIZE && c2 >= 0 && c2 < BOARD_SIZE;
+
+    if (Math.max(absX, absY) < threshold) {
+      // 방향은 정해졌지만 임계 미달 — target hover 만
+      if (inBounds) {
+        setDragHover({ source: `${drag.r},${drag.c}`, target: `${r2},${c2}` });
+      } else {
+        setDragHover({ source: `${drag.r},${drag.c}`, target: null });
+      }
+      return;
+    }
+
+    // 임계 도달 — swap 실행
+    if (!inBounds) {
+      drag.swapped = true;
       return;
     }
     drag.swapped = true;
-    handleSwap(drag.r, drag.c, r2, c2);
+    setDragHover(null);
+    performSwap(drag.r, drag.c, r2, c2);
   }
 
   function handlePointerEnd() {
     dragRef.current = null;
+    setDragHover(null);
   }
 
   function handleRestart() {
@@ -165,6 +292,9 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
     reportedRef.current = false;
     setReportError(null);
     setState(createGame(mode === 'daily' ? todaySeed() : undefined));
+    setBusy(false);
+    setPendingSwap(null);
+    setExploding(new Set());
   }
 
   useEffect(() => {
@@ -189,7 +319,7 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
       .catch((err) => setReportError(err?.message ?? '결과 저장에 실패했습니다.'));
   }, [state.isOver, state.score, mode, queryClient, auth]);
 
-  // 패시브 false 로 touchmove preventDefault — 페이지 스크롤 방지.
+  // 페이지 스크롤 방지 — pointermove 가 보드 위일 때만.
   useEffect(() => {
     const el = boardRef.current;
     if (!el) return;
@@ -199,6 +329,30 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
     el.addEventListener('touchmove', noScroll, { passive: false });
     return () => el.removeEventListener('touchmove', noScroll);
   }, []);
+
+  // ============================================================
+  // 렌더링
+  // ============================================================
+  const swapTransform = useMemo(() => {
+    if (!pendingSwap) return null;
+    const step = cellSize + 4;
+    const dirR = pendingSwap.to.r - pendingSwap.from.r;
+    const dirC = pendingSwap.to.c - pendingSwap.from.c;
+    // forward 단계: source 가 target 자리로, target 이 source 자리로.
+    // revert 단계: 같은 방향. (전체 cycle 으로 보면 0 → forward 위치 → forward 위치 → ... 이지만
+    //  revert 시점에 transform 을 0 으로 되돌리면 forward 위치에서 0 으로 다시 transition 됨.)
+    const phase = pendingSwap.phase;
+    return {
+      source: {
+        x: phase === 'forward' ? dirC * step : 0,
+        y: phase === 'forward' ? dirR * step : 0,
+      },
+      target: {
+        x: phase === 'forward' ? -dirC * step : 0,
+        y: phase === 'forward' ? -dirR * step : 0,
+      },
+    };
+  }, [pendingSwap, cellSize]);
 
   return (
     <div className="ds-page">
@@ -235,6 +389,7 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
+          className="ds-match3-board"
           style={{
             display: 'grid',
             gridTemplateColumns: `repeat(${BOARD_SIZE}, 1fr)`,
@@ -251,30 +406,64 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
         >
           {state.board.flatMap((row, r) =>
             row.map((tile, c) => {
-              const isShaking = shake?.r === r && shake?.c === c;
+              const key = `${r},${c}`;
+              const isSource = pendingSwap
+                ? pendingSwap.from.r === r && pendingSwap.from.c === c
+                : dragHover?.source === key;
+              const isTarget = pendingSwap
+                ? pendingSwap.to.r === r && pendingSwap.to.c === c
+                : dragHover?.target === key;
+              const isExploding = exploding.has(key);
+
               const bg = tile
                 ? tile.special === 'rainbow'
                   ? 'linear-gradient(45deg, #fb7185, #fbbf24, #86efac, #60a5fa, #a78bfa)'
                   : TILE_BG[tile.color]
                 : 'transparent';
               const special = tile?.special ?? 'normal';
+
+              // Swap 변환
+              let transform = '';
+              if (pendingSwap && swapTransform) {
+                if (isSource) {
+                  transform = `translate3d(${swapTransform.source.x}px, ${swapTransform.source.y}px, 12px)`;
+                } else if (isTarget) {
+                  transform = `translate3d(${swapTransform.target.x}px, ${swapTransform.target.y}px, 12px)`;
+                }
+              } else if (isSource && !isTarget) {
+                // 드래그 중 source — lift
+                transform = 'translate3d(0, -6px, 12px) scale(1.08)';
+              } else if (isTarget) {
+                // 드래그 hover target — 살짝 들썩
+                transform = 'translate3d(0, -2px, 6px) scale(1.03)';
+              }
+
               return (
                 <div
-                  key={tile?.id ?? `${r}-${c}`}
+                  key={tile?.id ?? key}
                   onPointerDown={(e) => handlePointerDown(e, r, c)}
-                  className={`ds-match3-tile ${isShaking ? 'ds-match3-tile--shake' : ''} ds-match3-tile--${special}`}
+                  className={`ds-match3-tile ds-match3-tile--${special}${
+                    isExploding ? ' ds-match3-tile--exploding' : ''
+                  }${isSource && !pendingSwap ? ' ds-match3-tile--source' : ''}${
+                    isTarget && !pendingSwap ? ' ds-match3-tile--target' : ''
+                  }${pendingSwap && (isSource || isTarget) ? ' ds-match3-tile--moving' : ''}`}
                   style={{
                     aspectRatio: '1 / 1',
                     background: bg,
                     border: '1px solid rgba(0,0,0,0.12)',
                     borderRadius: 8,
                     fontSize: 22,
-                    cursor: 'grab',
+                    cursor: busy ? 'default' : 'grab',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     position: 'relative',
                     touchAction: 'none',
+                    transform: transform || undefined,
+                    transition: pendingSwap
+                      ? `transform ${SWAP_MS}ms cubic-bezier(0.4, 0.0, 0.2, 1)`
+                      : 'transform 120ms cubic-bezier(0.4, 0.0, 0.2, 1)',
+                    transformStyle: 'preserve-3d',
                   }}
                   aria-label={tile ? `행 ${r + 1} 열 ${c + 1}` : '빈 칸'}
                 >

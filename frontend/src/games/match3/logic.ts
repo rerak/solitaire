@@ -50,6 +50,10 @@ export type GameState = {
   lastCascade: number;
   /** 마지막 사이클에서 제거된 타일 수. */
   lastClearedCount: number;
+  /** 마지막 swap 직후 제거된 자리들 "r,c" — UI 폭발 효과 위치 계산용. */
+  lastAffectedKeys: string[];
+  /** 마지막 swap 으로 발동된 특수 타일의 종류 (FX 선택용). */
+  lastSpecialsTriggered: Special[];
   isOver: boolean;
 };
 
@@ -123,6 +127,8 @@ export function createGame(seed?: number): GameState {
     movesLeft: MAX_MOVES,
     lastCascade: 0,
     lastClearedCount: 0,
+    lastAffectedKeys: [],
+    lastSpecialsTriggered: [],
     isOver: false,
   };
 }
@@ -575,6 +581,10 @@ type ResolveResult = {
   totalCleared: number;
   totalGained: number;
   cascade: number;
+  /** 모든 cascade 단계에서 제거된 자리들의 union — UI 폭발 위치용. */
+  affected: string[];
+  /** 활성화된 특수 타일들의 종류 (sparkle/burst FX 색상/모드 결정). */
+  specialsTriggered: Special[];
 };
 
 /** 매치 + 특수 타일 활성화 + 중력 cascade. swap 자리는 첫 사이클에서만 spawn 우선. */
@@ -587,14 +597,14 @@ function resolveCascade(
   let totalGained = 0;
   let cascade = 0;
   let pendingSwap = swapCells;
+  const affected: string[] = [];
+  const specialsTriggered: Special[] = [];
 
-  // 안전 가드 — 무한 루프 방지
   for (let iter = 0; iter < 30; iter++) {
     const groups = buildGroups(cur);
     if (groups.length === 0) break;
     cascade++;
 
-    // 그룹별 special spawn 결정
     const allMatched = new Set<string>();
     const spawns: { key: string; special: Special; color: number }[] = [];
     for (const g of groups) {
@@ -605,32 +615,35 @@ function resolveCascade(
       }
     }
 
-    // 점수
     const baseGain = allMatched.size * 10;
     const cascadeBonus = cascade >= 2 ? 1 + 0.5 * (cascade - 1) : 1;
     let cycleGain = Math.floor(baseGain * cascadeBonus);
-    // 큰 매치 보너스
     for (const g of groups) {
       if (g.cells.length >= 5) cycleGain += 50;
       else if (g.cells.length >= 4) cycleGain += 20;
     }
     totalGained += cycleGain;
 
-    // spawn 자리는 제거되지 않고 새 special 로 교체.
     const preservedSpawns = new Set(spawns.map((s) => s.key));
 
-    // 활성화 영역 확장 — allMatched 안의 특수 타일들 발동.
+    // 활성화 영역 확장 + 어떤 특수 타일이 발동되었는지 기록.
+    for (const k of allMatched) {
+      const [r, c] = parseKey(k);
+      const t = cur[r][c];
+      if (t && t.special !== 'normal' && !preservedSpawns.has(k)) {
+        specialsTriggered.push(t.special);
+      }
+    }
+
     const cleared = expandActivation(cur, allMatched, preservedSpawns);
-
     totalCleared += cleared.size;
+    for (const k of cleared) affected.push(k);
 
-    // 다음 보드 생성
     const next = cloneBoard(cur);
     for (const k of cleared) {
       const [r, c] = parseKey(k);
       next[r][c] = null;
     }
-    // spawn 자리에 새 special 타일 배치 (cleared 에서 빠짐)
     for (const sp of spawns) {
       const [r, c] = parseKey(sp.key);
       next[r][c] = makeTile(sp.color, sp.special);
@@ -638,7 +651,7 @@ function resolveCascade(
     cur = applyGravityAndRefill(next);
     pendingSwap = undefined;
   }
-  return { board: cur, totalCleared, totalGained, cascade };
+  return { board: cur, totalCleared, totalGained, cascade, affected, specialsTriggered };
 }
 
 // ============================================================
@@ -697,6 +710,15 @@ export function tryApplySwap(
   const swapCells: [string, string] = [keyOf(r1, c1), keyOf(r2, c2)];
   const result = resolveCascade(board, combo ? undefined : swapCells);
 
+  // affected — combo + cascade union
+  const affected = [...(combo?.cleared ?? []), ...result.affected];
+  // 콤보로 발동된 특수 타일 종류
+  const comboSpecials: Special[] = [];
+  if (combo) {
+    if (a.special !== 'normal') comboSpecials.push(a.special);
+    if (b.special !== 'normal') comboSpecials.push(b.special);
+  }
+
   const movesLeft = state.movesLeft - 1;
   return {
     ...state,
@@ -705,6 +727,8 @@ export function tryApplySwap(
     movesLeft,
     lastCascade: (combo ? 1 : 0) + result.cascade,
     lastClearedCount: comboCleared + result.totalCleared,
+    lastAffectedKeys: affected,
+    lastSpecialsTriggered: [...comboSpecials, ...result.specialsTriggered],
     isOver: movesLeft <= 0,
   };
 }

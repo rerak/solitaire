@@ -3551,11 +3551,62 @@ body {
 }
 
 /* === 로얄 정원 (Match-3) === */
+
+/* 보드 — 3D perspective 부모. */
+.ds-match3-board {
+  perspective: 900px;
+  perspective-origin: 50% 30%;
+}
+
 .ds-match3-tile {
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
   position: relative;
+  /* 카드 같은 내부 입체감 — 위쪽 빛, 아래쪽 그림자. */
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.08),
+    0 2px 4px rgba(0, 0, 0, 0.12);
+}
+
+/* 드래그 중인 source 타일 — 들어올린 느낌 + primary 글로우 */
+.ds-match3-tile--source {
+  z-index: 5;
+  box-shadow:
+    0 0 0 3px var(--color-primary, #a855f7),
+    0 0 22px color-mix(in srgb, var(--color-primary, #a855f7) 70%, transparent),
+    0 8px 16px rgba(0, 0, 0, 0.28),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.7) !important;
+}
+
+/* 드래그 hover 중인 target 타일 — 부드러운 highlight */
+.ds-match3-tile--target {
+  z-index: 4;
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 0 14px rgba(255, 255, 255, 0.5),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.7) !important;
+}
+
+/* swap 중인 타일 — 그림자 강조 */
+.ds-match3-tile--moving {
+  z-index: 8;
+  box-shadow:
+    0 12px 24px rgba(0, 0, 0, 0.35),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+/* 폭발 — 매치된 자리에서 잠깐 보이는 fade-out + scale-up */
+.ds-match3-tile--exploding {
+  animation: ds-match3-explode 220ms ease-out forwards;
+  z-index: 10;
+  pointer-events: none;
+}
+@keyframes ds-match3-explode {
+  0%   { transform: scale(1) rotateZ(0); filter: brightness(1); }
+  35%  { transform: scale(1.35) rotateZ(-10deg); filter: brightness(1.6); }
+  100% { transform: scale(0.3) rotateZ(15deg); filter: brightness(2); opacity: 0; }
 }
 .ds-match3-tile:disabled {
   opacity: 0.5;
