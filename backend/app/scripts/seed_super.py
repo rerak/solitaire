@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import logging
 import os
-from datetime import UTC, date, datetime
+import traceback
+from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
@@ -40,12 +41,25 @@ def _get_password() -> str:
     return os.environ.get("SEED_SUPER_PASSWORD", SUPER_DEFAULT_PASSWORD)
 
 
+def _log_step(step: str, log_fn=log.info) -> None:
+    log_fn("[seed_super] step=%s", step)
+
+
 def seed_super_account() -> None:
-    """슈퍼 계정 보강. 어떤 상태에서 호출해도 안전 (idempotent)."""
+    """슈퍼 계정 보강. 어떤 상태에서 호출해도 안전 (idempotent).
+
+    단계별 로깅 + 트레이스백 한 줄 출력 — Render 검색에서 원인 식별 용이.
+    """
     db: Session = SessionLocal()
+    current_step = "start"
     try:
+        current_step = "lookup_user"
+        _log_step(current_step)
         user = db.query(User).filter(User.email == SUPER_EMAIL).one_or_none()
+
         if user is None:
+            current_step = "create_user"
+            _log_step(current_step)
             user = User(
                 email=SUPER_EMAIL,
                 password_hash=hash_password(_get_password()),
@@ -59,8 +73,8 @@ def seed_super_account() -> None:
             db.flush()
             log.info("[seed_super] created user id=%s", user.id)
         else:
-            # 이미 존재하면 보강만 — 비밀번호는 건드리지 않음 (운영자가 바꿨을
-            # 수도 있음). 단 display_name / total_xp / coins 는 최소값을 보장.
+            current_step = "update_user"
+            _log_step(current_step)
             if not user.display_name:
                 user.display_name = SUPER_DISPLAY_NAME
             if (user.total_xp or 0) < SUPER_TOTAL_XP:
@@ -68,11 +82,15 @@ def seed_super_account() -> None:
             if (user.coins or 0) < SUPER_COINS:
                 user.coins = SUPER_COINS
 
-        # 모든 상점 아이템 잠금해제
+        current_step = "unlocks_query"
+        _log_step(current_step)
         existing_unlocks = {
             row[0]
             for row in db.query(UserUnlock.item_id).filter(UserUnlock.user_id == user.id).all()
         }
+
+        current_step = "unlocks_insert"
+        _log_step(current_step)
         for item in SHOP_ITEMS:
             if item["id"] in existing_unlocks:
                 continue
@@ -84,29 +102,37 @@ def seed_super_account() -> None:
                 )
             )
 
-        # 모든 도전과제 해금
+        current_step = "achievements_query"
+        _log_step(current_step)
         existing_achievements = {
             row[0]
             for row in db.query(AchievementUnlock.code).filter(
                 AchievementUnlock.user_id == user.id
             ).all()
         }
+
+        current_step = "achievements_insert"
+        _log_step(current_step)
         for ach in ACHIEVEMENTS:
-            if ach.code in existing_achievements:
+            code = getattr(ach, "code", None) or (ach.get("code") if isinstance(ach, dict) else None)
+            if code is None or code in existing_achievements:
                 continue
             db.add(
                 AchievementUnlock(
                     user_id=user.id,
-                    code=ach.code,
+                    code=code,
                     unlocked_at=datetime.now(UTC),
                 )
             )
 
-        # 기본 캐릭터 row — 없으면 만든다 (외형은 default 사용)
+        current_step = "character_check"
+        _log_step(current_step)
         char = db.get(UserCharacter, user.id)
         if char is None:
             db.add(UserCharacter(user_id=user.id))
 
+        current_step = "commit"
+        _log_step(current_step)
         db.commit()
         log.info(
             "[seed_super] OK user_id=%s unlocks=%s achievements=%s",
@@ -114,8 +140,15 @@ def seed_super_account() -> None:
             len(SHOP_ITEMS),
             len(ACHIEVEMENTS),
         )
-    except Exception:
+    except Exception as exc:
         db.rollback()
-        log.exception("[seed_super] failed")
+        # Render 의 압축된 로그 검색에서도 한 줄에 보이도록 traceback 도 한 줄로.
+        tb_one_line = " | ".join(traceback.format_exc().splitlines())
+        log.error(
+            "[seed_super] FAILED at step=%s err=%s | trace=%s",
+            current_step,
+            repr(exc),
+            tb_one_line,
+        )
     finally:
         db.close()
