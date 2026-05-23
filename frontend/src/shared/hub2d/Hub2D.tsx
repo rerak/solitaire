@@ -211,23 +211,40 @@ export function Hub2D(props: Hub2DProps) {
         aria-label="게임 허브 맵"
       >
         <defs>
-          {/* 배경 그리드 */}
+          {/* 배경 그리드 — 테마의 hub-grid 색을 사용해 sakura/midnight/ocean 등에서도
+              자연스럽게 어울리도록. */}
           <pattern id="hub2d-grid" width="40" height="40" patternUnits="userSpaceOnUse">
             <path
               d="M 40 0 L 0 0 0 40"
               fill="none"
-              stroke="rgba(168, 85, 247, 0.1)"
+              stroke="var(--hub-grid-2, rgba(168, 85, 247, 0.1))"
               strokeWidth="1"
+              strokeOpacity="0.35"
             />
           </pattern>
-          {/* 중앙 별빛 */}
+          {/* 중앙 별빛 — 테마 primary 색 기반의 발광 */}
           <radialGradient id="hub2d-center" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(168, 85, 247, 0.55)" />
-            <stop offset="100%" stopColor="rgba(168, 85, 247, 0)" />
+            <stop
+              offset="0%"
+              stopColor="var(--color-primary, #a855f7)"
+              stopOpacity="0.45"
+            />
+            <stop
+              offset="100%"
+              stopColor="var(--color-primary, #a855f7)"
+              stopOpacity="0"
+            />
           </radialGradient>
         </defs>
 
-        <rect width="100%" height="100%" fill="rgba(8, 4, 16, 0.6)" />
+        {/* 배경 베이스 — 테마의 hub-sky-base-1 (가장 진한 색) 위에 살짝 어둡게.
+            light 테마(벚꽃)에서는 옅은 배경이 그대로 보임. */}
+        <rect
+          width="100%"
+          height="100%"
+          fill="var(--hub-sky-base-1, rgba(8, 4, 16, 1))"
+          opacity="0.65"
+        />
         <rect width="100%" height="100%" fill="url(#hub2d-grid)" />
 
         {/* 중앙 빛무리 */}
@@ -277,7 +294,8 @@ export function Hub2D(props: Hub2DProps) {
               />
               <circle
                 r={PORTAL_TILE_R}
-                fill="rgba(10, 5, 20, 0.85)"
+                fill="var(--hub-sky-base-1, rgba(10, 5, 20, 1))"
+                fillOpacity="0.88"
                 stroke={p.color}
                 strokeWidth={isNearby ? 4 : 2.5}
                 className="ds-hub2d__portal-ring"
@@ -285,7 +303,7 @@ export function Hub2D(props: Hub2DProps) {
               <text
                 y="6"
                 textAnchor="middle"
-                fill={p.disabled ? '#9ca3af' : '#fff'}
+                fill={p.disabled ? '#9ca3af' : 'var(--color-ink-on-canvas, #fff)'}
                 fontSize="15"
                 fontWeight="700"
                 fontFamily="var(--font-title, sans-serif)"
