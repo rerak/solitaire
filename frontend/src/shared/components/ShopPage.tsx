@@ -20,7 +20,7 @@ const CATEGORY_LABEL: Record<string, string> = {
 
 export function ShopPage() {
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, refreshMe } = useAuth();
   const { data, isLoading, error } = useQuery({
     queryKey: ['shop-catalog'],
     queryFn: fetchShopCatalog,
@@ -30,11 +30,14 @@ export function ShopPage() {
     mutationFn: (itemId: string) => purchaseItem(itemId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['shop-catalog'] });
-      queryClient.invalidateQueries({ queryKey: ['me'] });
+      // AuthContext 의 user.coins / unlocked_items 도 즉시 갱신 — Settings 가
+      // 잠금해제 된 카드/테마를 바로 선택할 수 있도록.
+      void refreshMe();
     },
   });
 
-  const coins = data?.coins ?? 0;
+  // 서버 응답이 가장 정확하지만, 응답 전에는 user.coins 가 fallback.
+  const coins = data?.coins ?? user?.coins ?? 0;
 
   const byCategory: Record<string, ShopItem[]> = {};
   if (data) {

@@ -32,6 +32,8 @@ type AuthContextValue = {
   /** 최근 XP 적립 — 토스트 알림용. ~6초 후 자동으로 null. */
   lastReward: XpRewardPublic | null;
   reportReward: (r: XpRewardPublic | null | undefined) => void;
+  /** 코인 / 잠금해제 변화 후 user 정보를 재조회. */
+  refreshMe: () => Promise<void>;
 };
 
 /** 게스트 세션의 가짜 유저 — UI 가 user 가 있을 때처럼 자연스럽게 동작하도록. */
@@ -122,6 +124,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (r && r.amount > 0) setLastReward(r);
   }, []);
 
+  const refreshMe = useCallback(async () => {
+    if (isGuestMode()) return;
+    try {
+      const me = await fetchMe();
+      setUser(me);
+    } catch {
+      // 토큰 만료 등 — 조용히 무시. 다음 인증 시점에 처리됨.
+    }
+  }, []);
+
   const isGuest = user?.id === -1;
 
   const value = useMemo<AuthContextValue>(
@@ -136,6 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updateProgression,
       lastReward,
       reportReward,
+      refreshMe,
     }),
     [
       user,
@@ -148,6 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updateProgression,
       lastReward,
       reportReward,
+      refreshMe,
     ],
   );
 

@@ -17,6 +17,8 @@ export type Theme = {
   hubOrbs: [string, string, string];
   /** light = true 면 밝은 캔버스 + 어두운 별. false 면 다크 캔버스 + 흰 별. */
   light?: boolean;
+  /** 잠금해제 필요 시 상점 아이템 ID. 없으면 free / 기본 제공. */
+  unlock_id?: string;
 };
 
 export const THEMES: Theme[] = [
@@ -55,6 +57,32 @@ export const THEMES: Theme[] = [
     preview: { canvas: '#f5f5f7', elevated: '#ffffff', primary: '#0066cc', ink: '#1d1d1f' },
     hubOrbs: ['#60a5fa', '#f472b6', '#fbbf24'],
     light: true,
+  },
+  // === 상점 잠금해제 테마 ===
+  {
+    id: 'theme_sakura',
+    name: '벚꽃 Sakura',
+    tagline: '연분홍 꽃잎이 흩날리는 봄날의 정거장 (상점 잠금해제)',
+    preview: { canvas: '#fce7f3', elevated: '#fdf2f8', primary: '#ec4899', ink: '#831843' },
+    hubOrbs: ['#f9a8d4', '#fbcfe8', '#a78bfa'],
+    light: true,
+    unlock_id: 'theme_sakura',
+  },
+  {
+    id: 'theme_midnight',
+    name: '미드나잇',
+    tagline: '깊은 인디고 + 차가운 흰 달 (상점 잠금해제)',
+    preview: { canvas: '#0f172a', elevated: '#1e293b', primary: '#e2e8f0', ink: '#f8fafc' },
+    hubOrbs: ['#94a3b8', '#475569', '#1e293b'],
+    unlock_id: 'theme_midnight',
+  },
+  {
+    id: 'theme_ocean',
+    name: '오션',
+    tagline: '심해의 시안과 코발트가 흐르는 정거장 (상점 잠금해제)',
+    preview: { canvas: '#082f49', elevated: '#0c4a6e', primary: '#0891b2', ink: '#e0f2fe' },
+    hubOrbs: ['#0891b2', '#1e3a8a', '#06b6d4'],
+    unlock_id: 'theme_ocean',
   },
 ];
 

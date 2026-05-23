@@ -927,10 +927,17 @@ function RoomCharacter({
           <rect x="-12" y="-6" width="24" height="4" fill="#fbbf24" stroke="#92400e" strokeWidth="1" />
         </g>
       )}
-      {showEyes && (
+      {showEyes && appearance.accessory !== 'sunglasses' && (
         <>
           <circle cx={-4 + eyeOffsetX} cy={1 + eyeOffsetY} r="2" fill="#0c0a1a" />
           <circle cx={4 + eyeOffsetX} cy={1 + eyeOffsetY} r="2" fill="#0c0a1a" />
+        </>
+      )}
+      {showEyes && appearance.accessory === 'sunglasses' && (
+        <>
+          <rect x="-8" y="-1" width="6" height="4" rx="1" fill="#0c0a1a" />
+          <rect x="2" y="-1" width="6" height="4" rx="1" fill="#0c0a1a" />
+          <rect x="-2" y="0.5" width="4" height="1" fill="#0c0a1a" />
         </>
       )}
     </g>

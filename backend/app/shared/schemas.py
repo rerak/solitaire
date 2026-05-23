@@ -56,6 +56,8 @@ class UserPublic(BaseModel):
     progression: ProgressionPublic | None = None
     # 상점 통화 — 게임플레이로 적립.
     coins: int = 0
+    # 잠금해제한 아이템 ID 목록 — 카드/테마/액세서리 선택 시 검증용.
+    unlocked_items: list[str] = []
 
 
 class Token(BaseModel):

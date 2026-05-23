@@ -13,6 +13,7 @@ export type UserPublic = {
   created_at: string;
   progression?: ProgressionPublic | null;
   coins?: number;
+  unlocked_items?: string[];
 };
 
 export type TokenResponse = {

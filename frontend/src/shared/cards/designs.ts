@@ -17,6 +17,8 @@ export type CardDesign = {
   accent: string;
   /** Optional 1px border on the face. */
   faceBorder?: string;
+  /** 잠금해제 필요 시 상점 아이템 ID. 없으면 free / 기본 제공. */
+  unlock_id?: string;
 };
 
 export const CARD_DESIGNS: CardDesign[] = [
@@ -182,6 +184,54 @@ export const CARD_DESIGNS: CardDesign[] = [
     face: 'minimal',
     accent: '#ffffff',
     faceBorder: 'rgba(255, 255, 255, 0.15)',
+  },
+  // === 상점 잠금해제 디자인 ===
+  {
+    id: 'card_neon',
+    name: '네온 글로우',
+    tagline: '사이언+퍼플 네온, 어두운 클럽 분위기 (상점 잠금해제)',
+    back: `radial-gradient(circle at 30% 20%, rgba(34, 211, 238, 0.5) 0%, transparent 50%),
+           radial-gradient(circle at 70% 80%, rgba(168, 85, 247, 0.5) 0%, transparent 50%),
+           linear-gradient(135deg, #0a0a14 0%, #1a0a2e 100%)`,
+    face: 'minimal',
+    accent: '#22d3ee',
+    faceBorder: 'rgba(34, 211, 238, 0.45)',
+    unlock_id: 'card_neon',
+  },
+  {
+    id: 'card_minimal_ink',
+    name: '미니멀 잉크',
+    tagline: '잉크 번짐 같은 미니멀 텍스처 (상점 잠금해제)',
+    back: `radial-gradient(circle at 20% 30%, rgba(0, 0, 0, 0.08) 0%, transparent 60%),
+           radial-gradient(circle at 80% 70%, rgba(0, 0, 0, 0.06) 0%, transparent 50%),
+           #f4f1ea`,
+    face: 'minimal',
+    accent: '#1f2937',
+    faceBorder: 'rgba(0, 0, 0, 0.12)',
+    unlock_id: 'card_minimal_ink',
+  },
+  {
+    id: 'card_retro_arcade',
+    name: '레트로 아케이드',
+    tagline: '8비트 픽셀 + 네온 오렌지/마젠타 (상점 잠금해제)',
+    back: `repeating-conic-gradient(from 0deg at 50% 50%, rgba(251, 146, 60, 0.6) 0deg 30deg, rgba(244, 63, 94, 0.6) 30deg 60deg) 0 0 / 16px 16px,
+           linear-gradient(135deg, #4c0519 0%, #7c2d12 100%)`,
+    face: 'racing',
+    accent: '#fb923c',
+    unlock_id: 'card_retro_arcade',
+  },
+  {
+    id: 'card_galaxy',
+    name: '갤럭시',
+    tagline: '깊은 보라 + 황금 별 (상점 잠금해제)',
+    back: `radial-gradient(rgba(253, 224, 71, 0.7) 1px, transparent 1.5px) 0 0 / 24px 24px,
+           radial-gradient(rgba(255, 255, 255, 0.6) 1px, transparent 1.5px) 12px 12px / 24px 24px,
+           radial-gradient(rgba(168, 85, 247, 0.4) 1px, transparent 2px) 6px 18px / 32px 32px,
+           linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%)`,
+    face: 'starship',
+    accent: '#fde047',
+    faceBorder: 'rgba(253, 224, 71, 0.35)',
+    unlock_id: 'card_galaxy',
   },
 ];
 

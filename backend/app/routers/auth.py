@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
 from ..shared.deps import CurrentUser, DbSession
-from ..shared.models import User
+from ..shared.models import User, UserUnlock
 from ..shared.schemas import ProgressionPublic, Token, UserLogin, UserPublic, UserRegister
 from ..shared.security import create_access_token, hash_password, verify_password
 from ..shared.services.progression import ProgressionSnapshot
@@ -27,9 +27,14 @@ def _find_user_by_email(db, email: str) -> User | None:
     return db.execute(stmt).scalar_one_or_none()
 
 
-def _user_to_public(user: User) -> UserPublic:
-    """User → UserPublic + 진행 상태 합성."""
+def _user_to_public(user: User, db=None) -> UserPublic:
+    """User → UserPublic + 진행 상태 + 잠금해제 아이템 목록."""
     snap = ProgressionSnapshot.from_xp(user.total_xp or 0)
+    unlocked: list[str] = []
+    if db is not None:
+        unlocked = list(
+            db.scalars(select(UserUnlock.item_id).where(UserUnlock.user_id == user.id))
+        )
     return UserPublic(
         id=user.id,
         email=user.email,
@@ -41,15 +46,16 @@ def _user_to_public(user: User) -> UserPublic:
             xp_needed=snap.xp_needed,
         ),
         coins=user.coins or 0,
+        unlocked_items=unlocked,
     )
 
 
-def _make_token(user: User) -> Token:
+def _make_token(user: User, db=None) -> Token:
     access_token = create_access_token(subject=user.id)
     return Token(
         access_token=access_token,
         token_type="bearer",
-        user=_user_to_public(user),
+        user=_user_to_public(user, db),
     )
 
 
@@ -78,7 +84,7 @@ def register(payload: UserRegister, db: DbSession) -> Token:
     db.commit()
     db.refresh(user)
 
-    return _make_token(user)
+    return _make_token(user, db)
 
 
 @router.post(
@@ -98,7 +104,7 @@ def login(payload: UserLogin, db: DbSession) -> Token:
             detail="이메일 또는 비밀번호가 올바르지 않습니다.",
         )
 
-    return _make_token(user)
+    return _make_token(user, db)
 
 
 @router.get(
@@ -106,6 +112,6 @@ def login(payload: UserLogin, db: DbSession) -> Token:
     response_model=UserPublic,
     summary="내 정보",
 )
-def me(user: CurrentUser) -> UserPublic:
+def me(user: CurrentUser, db: DbSession) -> UserPublic:
     """현재 토큰의 주인 사용자 정보를 돌려준다."""
-    return _user_to_public(user)
+    return _user_to_public(user, db)

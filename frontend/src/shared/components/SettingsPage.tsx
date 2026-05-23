@@ -11,11 +11,13 @@ import {
   type CustomCardBack,
   type FaceVariant,
 } from '../cards/designs';
+import { useAuth } from '../auth/AuthContext';
 import { useCharacter } from '../character/CharacterContext';
 import { isBgmEnabled, isSfxEnabled, playBgm, playSfx, setBgmEnabled, setSfxEnabled, stopBgm } from '../fx/sound';
 import { ChoiceCard } from './ChoiceCard';
 import { PageHeader } from './PageHeader';
 import { useEffect, useState } from 'react';
+import { lockLabel } from '../shop/itemCosts';
 
 const FACE_LABEL: Record<FaceVariant, string> = {
   classic: '클래식',
@@ -31,6 +33,8 @@ type Props = {
   onCardDesignChange: (id: string) => void;
   customBack: CustomCardBack;
   onCustomBackChange: (next: CustomCardBack) => void;
+  /** "상점 가기" — 사이드바 'shop' 으로 네비 */
+  onGoToShop?: () => void;
 };
 
 export function SettingsPage({
@@ -40,9 +44,13 @@ export function SettingsPage({
   onCardDesignChange,
   customBack,
   onCustomBackChange,
+  onGoToShop,
 }: Props) {
   const customDesign = buildCustomDesign(customBack);
   const customSelected = cardDesignId === CUSTOM_DESIGN_ID;
+  const { user } = useAuth();
+  const unlocked = new Set(user?.unlocked_items ?? []);
+  const isUnlocked = (id?: string) => !id || unlocked.has(id);
 
   return (
     <div className="ds-page">
@@ -55,18 +63,24 @@ export function SettingsPage({
           tagline="사이트 전체에 행성·오로라·플라즈마가 천천히 일렁이는 배경. 사이드바·페이지 모든 곳에 적용됩니다."
         >
           <div className="ds-grid">
-            {THEMES.map((theme) => (
-              <ChoiceCard
-                key={theme.id}
-                selected={theme.id === themeId}
-                onSelect={() => onThemeChange(theme.id)}
-                preview={<SpaceThemePreview theme={theme} />}
-                eyebrow={theme.light ? '밝은 우주' : '어두운 우주'}
-                title={theme.name}
-                tagline={theme.tagline}
-                accent={theme.preview.primary}
-              />
-            ))}
+            {THEMES.map((theme) => {
+              const locked = !isUnlocked(theme.unlock_id);
+              return (
+                <ChoiceCard
+                  key={theme.id}
+                  selected={theme.id === themeId}
+                  onSelect={() => onThemeChange(theme.id)}
+                  preview={<SpaceThemePreview theme={theme} />}
+                  eyebrow={theme.light ? '밝은 우주' : '어두운 우주'}
+                  title={theme.name}
+                  tagline={theme.tagline}
+                  accent={theme.preview.primary}
+                  locked={locked}
+                  lockedLabel={lockLabel(theme.unlock_id)}
+                  onLockedClick={onGoToShop}
+                />
+              );
+            })}
           </div>
         </Section>
 
@@ -83,7 +97,7 @@ export function SettingsPage({
           title="3D 허브 아바타"
           tagline="메인 화면 3D 공간에서 걸어다니는 캐릭터의 외형을 골라보세요."
         >
-          <CharacterEditor />
+          <CharacterEditor onGoToShop={onGoToShop} />
         </Section>
 
         <Section
@@ -100,18 +114,24 @@ export function SettingsPage({
           tagline="덱을 고르세요. 앞면 스타일과 뒷면 패턴이 한 세트로 적용됩니다."
         >
           <div className="ds-grid">
-            {CARD_DESIGNS.map((design) => (
-              <ChoiceCard
-                key={design.id}
-                selected={design.id === cardDesignId}
-                onSelect={() => onCardDesignChange(design.id)}
-                preview={<CardDesignPreview design={design} />}
-                eyebrow={`앞면 — ${FACE_LABEL[design.face]}`}
-                title={design.name}
-                tagline={design.tagline}
-                accent={design.accent}
-              />
-            ))}
+            {CARD_DESIGNS.map((design) => {
+              const locked = !isUnlocked(design.unlock_id);
+              return (
+                <ChoiceCard
+                  key={design.id}
+                  selected={design.id === cardDesignId}
+                  onSelect={() => onCardDesignChange(design.id)}
+                  preview={<CardDesignPreview design={design} />}
+                  eyebrow={`앞면 — ${FACE_LABEL[design.face]}`}
+                  title={design.name}
+                  tagline={design.tagline}
+                  accent={design.accent}
+                  locked={locked}
+                  lockedLabel={lockLabel(design.unlock_id)}
+                  onLockedClick={onGoToShop}
+                />
+              );
+            })}
             <ChoiceCard
               key={CUSTOM_DESIGN_ID}
               selected={customSelected}
@@ -637,19 +657,17 @@ const HAIR_STYLES: { id: string; label: string }[] = [
   { id: 'cap', label: '모자' },
 ];
 
-const ACCESSORIES: { id: string; label: string; locked?: (level: number) => boolean }[] = [
+const ACCESSORIES: { id: string; label: string; unlock_id?: string }[] = [
   { id: 'none', label: '없음' },
-  { id: 'wizard', label: '🧙 마법사 모자 (Lv 5+)', locked: (l) => l < 5 },
-  { id: 'crown', label: '👑 왕관 (Lv 10+)', locked: (l) => l < 10 },
+  { id: 'sunglasses', label: '🕶️ 선글라스', unlock_id: 'acc_sunglasses' },
+  { id: 'wizard', label: '🧙 마법사 모자', unlock_id: 'acc_wizard' },
+  { id: 'crown', label: '👑 왕관', unlock_id: 'acc_crown' },
 ];
 
-function CharacterEditor() {
+function CharacterEditor({ onGoToShop }: { onGoToShop?: () => void }) {
   const { appearance, update } = useCharacter();
-
-  // 액세서리 잠금: 진행 레벨에 따라. 게스트는 모두 잠긴 상태로 둬도 되지만
-  // 보조 사용 흐름이라 그냥 모두 풀어주는 것도 괜찮음 — 일단 레벨 의존.
-  // 현재 user 객체를 직접 끌고 오지 않고 단순화 — 향후 level 가져와도 됨.
-  const level = 999; // 일단 모두 풀림 (커스터마이즈는 자유)
+  const { user } = useAuth();
+  const unlocked = new Set(user?.unlocked_items ?? []);
 
   return (
     <div
@@ -713,25 +731,29 @@ function CharacterEditor() {
             <div className="ds-eyebrow mb-2">액세서리</div>
             <div className="flex flex-wrap gap-2">
               {ACCESSORIES.map((a) => {
-                const locked = a.locked?.(level) ?? false;
+                const locked = !!a.unlock_id && !unlocked.has(a.unlock_id);
                 const selected = appearance.accessory === a.id;
+                const label = locked ? `${a.label} · ${lockLabel(a.unlock_id)}` : a.label;
                 return (
                   <button
                     key={a.id}
                     type="button"
-                    onClick={() => !locked && update({ accessory: a.id })}
-                    disabled={locked}
+                    onClick={() => {
+                      if (locked) onGoToShop?.();
+                      else update({ accessory: a.id });
+                    }}
                     className="ds-btn ds-btn--secondary"
                     style={{
                       height: 32,
                       padding: '6px 12px',
                       borderColor: selected ? 'var(--color-primary)' : undefined,
                       borderWidth: selected ? 2 : 1,
-                      opacity: locked ? 0.45 : 1,
-                      cursor: locked ? 'not-allowed' : 'pointer',
+                      opacity: locked ? 0.55 : 1,
+                      cursor: 'pointer',
                     }}
+                    title={locked ? '상점에서 구매하세요' : undefined}
                   >
-                    {a.label}
+                    {label}
                   </button>
                 );
               })}
@@ -850,9 +872,20 @@ function CharacterPreviewSvg({ appearance }: { appearance: { skin_color: string;
           <rect x="25" y="18" width="30" height="4" fill="#fbbf24" stroke="#92400e" strokeWidth="0.7" />
         </>
       )}
-      {/* 눈 */}
-      <rect x="32" y="34" width="4" height="4" fill="#0c0a1a" />
-      <rect x="44" y="34" width="4" height="4" fill="#0c0a1a" />
+      {/* 눈 — 선글라스가 있으면 가려짐 */}
+      {appearance.accessory !== 'sunglasses' && (
+        <>
+          <rect x="32" y="34" width="4" height="4" fill="#0c0a1a" />
+          <rect x="44" y="34" width="4" height="4" fill="#0c0a1a" />
+        </>
+      )}
+      {appearance.accessory === 'sunglasses' && (
+        <>
+          <rect x="29" y="32" width="9" height="6" rx="1" fill="#0c0a1a" />
+          <rect x="42" y="32" width="9" height="6" rx="1" fill="#0c0a1a" />
+          <rect x="38" y="34" width="4" height="1.5" fill="#0c0a1a" />
+        </>
+      )}
     </svg>
   );
 }

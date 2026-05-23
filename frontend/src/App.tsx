@@ -213,6 +213,7 @@ function AppContent() {
           onCardDesignChange={setCardDesignId}
           customBack={customBack}
           onCustomBackChange={setCustomBack}
+          onGoToShop={() => setView('shop')}
         />
       );
     }
