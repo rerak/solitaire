@@ -1,34 +1,71 @@
-import { useEffect, useState } from 'react';
-import { AchievementsPage } from './shared/components/AchievementsPage';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { AppShell } from './shared/components/AppShell';
 import { AuthGate } from './shared/components/AuthGate';
 import { GameHub } from './shared/components/GameHub';
 import { LevelUpToast } from './shared/components/LevelUpToast';
-import { PetCat3D } from './shared/hub3d/PetCat3D';
 import { EffectsLayer } from './shared/fx/EffectsLayer';
-import { SettingsPage } from './shared/components/SettingsPage';
-import { StatsPage } from './shared/components/StatsPage';
 import type { NavKey } from './shared/components/Sidebar';
 import { AuthProvider, useAuth } from './shared/auth/AuthContext';
 import { CharacterProvider } from './shared/character/CharacterContext';
 import { DEFAULT_THEME_ID, isValidThemeId } from './shared/themes';
-import { GameBoard, type GameStartOpts } from './games/solitaire/components/GameBoard';
 import { SolitaireLobby } from './games/solitaire/components/SolitaireLobby';
+import type { GameStartOpts } from './games/solitaire/components/GameBoard';
 import {
   DEFAULT_CARD_DESIGN_ID,
   DEFAULT_CUSTOM_BACK,
   resolveCardDesign,
   type CustomCardBack,
 } from './shared/cards/designs';
-import { TetrisGame } from './games/tetris/TetrisGame';
-import { BreakoutGame } from './games/breakout/BreakoutGame';
-import { FreeCellGame } from './games/freecell/FreeCellGame';
-import { MyRoom } from './shared/hub2d/MyRoom';
-import { YutnoriGame } from './games/yutnori/YutnoriGame';
 import { YutnoriLobby } from './games/yutnori/YutnoriLobby';
 import { clearActiveYutnoriRoom, loadActiveYutnoriRoom } from './games/yutnori/session';
 import { fetchYutnoriRoomInfo } from './games/yutnori/api';
 import type { PlayerIdx } from './games/yutnori/types';
+
+// 무거운 컴포넌트는 lazy-load — 첫 화면(허브)에 필요 없는 것 우선.
+// three.js 의존성이 있는 PetCat3D 와 게임 컴포넌트들이 가장 크다.
+const AchievementsPage = lazy(() =>
+  import('./shared/components/AchievementsPage').then((m) => ({ default: m.AchievementsPage })),
+);
+const LeaderboardsPage = lazy(() =>
+  import('./shared/components/LeaderboardsPage').then((m) => ({ default: m.LeaderboardsPage })),
+);
+const SettingsPage = lazy(() =>
+  import('./shared/components/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+const StatsPage = lazy(() =>
+  import('./shared/components/StatsPage').then((m) => ({ default: m.StatsPage })),
+);
+const PetCat3D = lazy(() =>
+  import('./shared/hub3d/PetCat3D').then((m) => ({ default: m.PetCat3D })),
+);
+const GameBoard = lazy(() =>
+  import('./games/solitaire/components/GameBoard').then((m) => ({ default: m.GameBoard })),
+);
+const TetrisGame = lazy(() =>
+  import('./games/tetris/TetrisGame').then((m) => ({ default: m.TetrisGame })),
+);
+const BreakoutGame = lazy(() =>
+  import('./games/breakout/BreakoutGame').then((m) => ({ default: m.BreakoutGame })),
+);
+const FreeCellGame = lazy(() =>
+  import('./games/freecell/FreeCellGame').then((m) => ({ default: m.FreeCellGame })),
+);
+const MyRoom = lazy(() =>
+  import('./shared/hub2d/MyRoom').then((m) => ({ default: m.MyRoom })),
+);
+const YutnoriGame = lazy(() =>
+  import('./games/yutnori/YutnoriGame').then((m) => ({ default: m.YutnoriGame })),
+);
+
+function LoadingFallback() {
+  return (
+    <div className="ds-page">
+      <div className="ds-page__inner">
+        <p className="ds-caption">불러오는 중…</p>
+      </div>
+    </div>
+  );
+}
 
 type View = NavKey;
 
@@ -146,9 +183,11 @@ function AppContent() {
           setGame(null);
         }}
       >
-        {renderView()}
+        <Suspense fallback={<LoadingFallback />}>{renderView()}</Suspense>
       </AppShell>
-      <PetCat3D />
+      <Suspense fallback={null}>
+        <PetCat3D />
+      </Suspense>
       <EffectsLayer />
       <LevelUpToast />
     </>
@@ -168,6 +207,7 @@ function AppContent() {
       );
     }
     if (view === 'stats') return <StatsPage />;
+    if (view === 'leaderboards') return <LeaderboardsPage />;
     if (view === 'achievements') return <AchievementsPage />;
 
     // "게임" 탭 — 진행 중인 게임이 있으면 그 게임 화면, 아니면 허브 / 로비 라우팅

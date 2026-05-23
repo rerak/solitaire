@@ -140,6 +140,18 @@ export function guestMockResponse(path: string, method: string): unknown | null 
   if (path.startsWith('/api/rooms/')) {
     return null; // null 이면 위에서 throw "게스트는 사용할 수 없는 기능"
   }
+  // 리더보드 — 게스트도 볼 순 있지만 빈 목록.
+  if (path === '/api/leaderboards') {
+    return {
+      categories: [
+        { game_type: 'tetris', metric: 'best_score', label: '테트리스 — 최고 점수', higher_is_better: true, entries: [] },
+        { game_type: 'breakout', metric: 'best_score', label: '벽돌깨기 — 최고 점수', higher_is_better: true, entries: [] },
+        { game_type: 'solitaire', metric: 'fastest_win', label: '솔리테어 — 가장 빠른 승리', higher_is_better: false, entries: [] },
+        { game_type: 'freecell', metric: 'fastest_win', label: 'FreeCell — 가장 빠른 승리', higher_is_better: false, entries: [] },
+        { game_type: 'yutnori', metric: 'wins', label: '윷놀이 — 승리 횟수', higher_is_better: true, entries: [] },
+      ],
+    };
+  }
   // 일일 미션 — 게스트는 진행 안 됨 (저장 안 되니까). 미션 목록만 노출, current=0.
   if (path === '/api/daily-missions') {
     const missions = [

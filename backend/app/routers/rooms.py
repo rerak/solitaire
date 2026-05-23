@@ -10,10 +10,11 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, status
+from sqlalchemy import select
 
 from ..shared.deps import CurrentUser, DbSession
-from ..shared.models import User, UserCharacter
-from ..shared.schemas import RoomPublic
+from ..shared.models import RoomGuestbookEntry, User, UserCharacter
+from ..shared.schemas import GuestbookCreate, GuestbookEntryPublic, RoomPublic
 from ..shared.services.progression import ProgressionSnapshot
 
 router = APIRouter(prefix="/api/rooms", tags=["rooms"])
@@ -58,4 +59,67 @@ def get_room(room_code: int, _: CurrentUser, db: DbSession) -> RoomPublic:
         display_name=display_name,
         level=snap.level,
         **appearance,
+    )
+
+
+def _display_name(user: User) -> str:
+    return user.email.split("@", 1)[0] if user.email else f"player-{user.id}"
+
+
+@router.get(
+    "/{room_code}/guestbook",
+    response_model=list[GuestbookEntryPublic],
+    summary="방명록 목록 (최근 30개)",
+)
+def list_guestbook(room_code: int, _: CurrentUser, db: DbSession) -> list[GuestbookEntryPublic]:
+    """해당 룸의 최근 방명록 30개. 인증 필요 (게스트는 차단)."""
+    rows = db.execute(
+        select(RoomGuestbookEntry, User)
+        .join(User, User.id == RoomGuestbookEntry.visitor_id)
+        .where(RoomGuestbookEntry.room_owner_id == room_code)
+        .order_by(RoomGuestbookEntry.created_at.desc())
+        .limit(30)
+    ).all()
+    return [
+        GuestbookEntryPublic(
+            id=entry.id,
+            visitor_id=entry.visitor_id,
+            visitor_name=_display_name(visitor),
+            message=entry.message,
+            created_at=entry.created_at,
+        )
+        for entry, visitor in rows
+    ]
+
+
+@router.post(
+    "/{room_code}/guestbook",
+    response_model=GuestbookEntryPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="방명록 쓰기",
+)
+def post_guestbook(
+    room_code: int,
+    payload: GuestbookCreate,
+    user: CurrentUser,
+    db: DbSession,
+) -> GuestbookEntryPublic:
+    # 룸 존재 확인
+    owner = db.get(User, room_code)
+    if owner is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="존재하지 않는 룸입니다.")
+    entry = RoomGuestbookEntry(
+        room_owner_id=room_code,
+        visitor_id=user.id,
+        message=payload.message.strip(),
+    )
+    db.add(entry)
+    db.commit()
+    db.refresh(entry)
+    return GuestbookEntryPublic(
+        id=entry.id,
+        visitor_id=entry.visitor_id,
+        visitor_name=_display_name(user),
+        message=entry.message,
+        created_at=entry.created_at,
     )

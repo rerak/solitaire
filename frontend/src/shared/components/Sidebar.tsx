@@ -1,7 +1,7 @@
 import { useAuth } from '../auth/AuthContext';
 import { useState, type ReactNode } from 'react';
 
-export type NavKey = 'lobby' | 'stats' | 'achievements' | 'settings';
+export type NavKey = 'lobby' | 'stats' | 'achievements' | 'leaderboards' | 'settings';
 
 type NavDef = {
   key: NavKey;
@@ -12,6 +12,7 @@ type NavDef = {
 const NAV: NavDef[] = [
   { key: 'lobby', label: '게임', icon: '◇' },
   { key: 'stats', label: '통계', icon: '▤' },
+  { key: 'leaderboards', label: '리더보드', icon: '🏆' },
   { key: 'achievements', label: '도전과제', icon: '★' },
   { key: 'settings', label: '설정', icon: '⚙' },
 ];

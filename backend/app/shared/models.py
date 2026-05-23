@@ -126,6 +126,21 @@ class UserCharacter(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
+class RoomGuestbookEntry(Base):
+    """다른 유저의 방명록에 남긴 메시지.
+
+    room_owner_id 의 방에 visitor_id 가 남긴 글. 본인 방에도 가능.
+    """
+
+    __tablename__ = "room_guestbook"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    room_owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    visitor_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    message: Mapped[str] = mapped_column(String(280), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
 class AchievementUnlock(Base):
     """잠금 해제된 도전과제 기록.
 

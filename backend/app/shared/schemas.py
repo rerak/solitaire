@@ -276,6 +276,47 @@ class DailyMissionPublic(BaseModel):
 
 # ----- 마이룸 / 친구 방문 -----
 
+class LeaderboardEntry(BaseModel):
+    """리더보드 한 줄 — 게임 종류별 베스트 점수."""
+
+    rank: int
+    user_id: int
+    display_name: str
+    level: int
+    value: int  # 점수 / 시간(초) / 등 — 카테고리 별 의미 다름
+
+
+class LeaderboardCategory(BaseModel):
+    """카테고리 (게임+측정값) 별 상위 N 명."""
+
+    game_type: str
+    metric: str  # 'best_score' | 'fastest_win'
+    label: str
+    higher_is_better: bool
+    entries: list[LeaderboardEntry]
+
+
+class LeaderboardsResponse(BaseModel):
+    categories: list[LeaderboardCategory]
+
+
+class GuestbookEntryPublic(BaseModel):
+    """방명록 한 줄."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    visitor_id: int
+    visitor_name: str  # 이메일 prefix
+    message: str
+    created_at: datetime
+
+
+class GuestbookCreate(BaseModel):
+    """방명록 쓰기 요청."""
+    message: str = Field(min_length=1, max_length=280)
+
+
 class RoomPublic(BaseModel):
     """다른 유저의 마이룸 공개 정보 — 친구가 방문해서 볼 수 있는 안전한 슬라이스.
 

@@ -8,12 +8,19 @@
  * 사용자 커스터마이즈 가능하게 확장 예정.
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
 import { useCharacter } from '../character/CharacterContext';
-import { fetchRoom, type RoomPublic } from '../api/rooms';
+import {
+  fetchGuestbook,
+  fetchRoom,
+  postGuestbook,
+  type GuestbookEntry,
+  type RoomPublic,
+} from '../api/rooms';
 import { PageHeader } from '../components/PageHeader';
 import { Button } from '../components/Button';
+import { RoomSocket, type Visitor } from './roomSocket';
 
 const ROOM_W = 1000;
 const ROOM_H = 580;
@@ -75,6 +82,7 @@ export function MyRoom({ visitingRoomCode, onVisit, onBackHome, onBackToHub }: P
         )}
 
         {room && <RoomCanvas room={room} />}
+        {room && !isGuest && <GuestbookPanel roomCode={room.room_code} isOwn={isOwn} />}
 
         {isOwn && !isGuest && room && (
           <OwnRoomFooter myRoomCode={room.room_code} onVisit={onVisit} />
@@ -178,23 +186,68 @@ function OwnRoomFooter({
 type Vec2 = { x: number; y: number };
 
 /**
- * 방 캔버스 — 인테리어 + 캐릭터 (WASD 로 움직이며 구경).
- * 친구 방이면 그 친구 캐릭터를 보여주고, 본인은 자기 캐릭터로 움직임.
+ * 방 캔버스 — 인테리어 + 모든 방문자 캐릭터.
+ *
+ * WebSocket 으로 같은 방 모든 참가자의 위치를 실시간 공유.
+ * 내 입력은 즉시 로컬 렌더 + 서버 broadcast.
  */
 function RoomCanvas({ room }: { room: RoomPublic }) {
   const { appearance: myAppearance } = useCharacter();
   const { user } = useAuth();
-  const isVisiting = user?.id !== room.room_code;
 
-  // 본인 캐릭터 위치 (구경 중일 때 움직임)
-  const [myPos, setMyPos] = useState<Vec2>({ x: 200, y: 380 });
-  const myPosRef = useRef(myPos);
+  // 모든 방문자 (자기 포함). user_id 키, 다른 사람들은 서버 message 로 갱신, 자기는 로컬.
+  const [visitors, setVisitors] = useState<Record<number, Visitor>>({});
+  const visitorsRef = useRef(visitors);
+  visitorsRef.current = visitors;
+
+  // 자기 위치는 별도 ref + state — 매 프레임 로컬 업데이트.
+  const myPosRef = useRef<Vec2>({ x: 200, y: 380 });
+  const [myPos, setMyPos] = useState<Vec2>(myPosRef.current);
   const [myFacing, setMyFacing] = useState<'down' | 'up' | 'left' | 'right'>('down');
+  const myFacingRef = useRef(myFacing);
+  myFacingRef.current = myFacing;
   const keysRef = useRef({ up: false, down: false, left: false, right: false });
 
-  // 방 주인 캐릭터 위치 — 정적으로 한 자리
-  const ownerPos: Vec2 = useMemo(() => ({ x: 500, y: 320 }), []);
+  const sockRef = useRef<RoomSocket | null>(null);
+  const lastSentAtRef = useRef(0);
+  const SEND_INTERVAL = 100; // ms — ~10Hz
 
+  // WebSocket 연결 — 방이 바뀔 때마다 새로 연결
+  useEffect(() => {
+    if (!user || user.id < 0) return; // 게스트는 멀티 참가 불가
+    const sock = new RoomSocket(room.room_code, user.id, myAppearance, {
+      onPresence: (list) => {
+        const next: Record<number, Visitor> = {};
+        for (const v of list) next[v.user_id] = v;
+        setVisitors(next);
+      },
+      onJoined: (v) => {
+        setVisitors((cur) => ({ ...cur, [v.user_id]: v }));
+      },
+      onLeft: (uid) => {
+        setVisitors((cur) => {
+          const { [uid]: _gone, ...rest } = cur;
+          void _gone;
+          return rest;
+        });
+      },
+      onMove: (uid, x, y, facing) => {
+        setVisitors((cur) => {
+          const v = cur[uid];
+          if (!v) return cur;
+          return { ...cur, [uid]: { ...v, x, y, facing } };
+        });
+      },
+    });
+    sock.connect();
+    sockRef.current = sock;
+    return () => {
+      sock.close();
+      sockRef.current = null;
+    };
+  }, [room.room_code, user, myAppearance]);
+
+  // 키보드 입력
   useEffect(() => {
     function down(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
@@ -220,6 +273,7 @@ function RoomCanvas({ room }: { room: RoomPublic }) {
     };
   }, []);
 
+  // 이동 루프 + 위치 broadcast
   useEffect(() => {
     let raf = 0;
     let lastT = performance.now();
@@ -232,6 +286,7 @@ function RoomCanvas({ room }: { room: RoomPublic }) {
       if (keysRef.current.down) dy += 1;
       if (keysRef.current.left) dx -= 1;
       if (keysRef.current.right) dx += 1;
+      let moved = false;
       if (dx !== 0 || dy !== 0) {
         const len = Math.hypot(dx, dy);
         myPosRef.current.x += (dx / len) * MOVE_SPEED * dt;
@@ -239,11 +294,19 @@ function RoomCanvas({ room }: { room: RoomPublic }) {
         myPosRef.current.x = Math.max(60, Math.min(ROOM_W - 60, myPosRef.current.x));
         myPosRef.current.y = Math.max(160, Math.min(ROOM_H - 60, myPosRef.current.y));
         setMyPos({ ...myPosRef.current });
+        let newFacing: 'down' | 'up' | 'left' | 'right';
         if (Math.abs(dx) > Math.abs(dy)) {
-          setMyFacing(dx > 0 ? 'right' : 'left');
+          newFacing = dx > 0 ? 'right' : 'left';
         } else {
-          setMyFacing(dy > 0 ? 'down' : 'up');
+          newFacing = dy > 0 ? 'down' : 'up';
         }
+        if (newFacing !== myFacingRef.current) setMyFacing(newFacing);
+        moved = true;
+      }
+      // 위치 broadcast — 움직임 있을 때만, throttled
+      if (moved && t - lastSentAtRef.current >= SEND_INTERVAL && sockRef.current) {
+        lastSentAtRef.current = t;
+        sockRef.current.sendMove(myPosRef.current.x, myPosRef.current.y, myFacingRef.current);
       }
       raf = requestAnimationFrame(tick);
     }
@@ -251,45 +314,40 @@ function RoomCanvas({ room }: { room: RoomPublic }) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  // 다른 방문자들 (자기 제외)
+  const others = useMemo(() => {
+    if (!user) return Object.values(visitors);
+    return Object.values(visitors).filter((v) => v.user_id !== user.id);
+  }, [visitors, user]);
+
   return (
     <div className="ds-myroom__canvas">
       <svg viewBox={`0 0 ${ROOM_W} ${ROOM_H}`} className="ds-myroom__svg">
         <Background />
         <Furniture />
-        {/* 방 주인 캐릭터 (visiting 일 때는 친구, own 일 때는 본인 — 정적 위치) */}
-        {!isVisiting ? null : (
+        {/* 다른 방문자들 (서버에서 받은 위치로 렌더) */}
+        {others.map((v) => (
           <RoomCharacter
-            appearance={room}
-            x={ownerPos.x}
-            y={ownerPos.y}
-            facing="down"
-            label={`${room.display_name} (Lv ${room.level})`}
+            key={v.user_id}
+            appearance={v.appearance}
+            x={v.x}
+            y={v.y}
+            facing={v.facing}
+            label={`${v.name} (Lv ${v.level})`}
           />
-        )}
-        {/* 방문자 캐릭터 (visiting 일 때만 = 나) */}
-        {isVisiting && (
-          <RoomCharacter
-            appearance={myAppearance}
-            x={myPos.x}
-            y={myPos.y}
-            facing={myFacing}
-            label="나"
-          />
-        )}
-        {/* 본인 방일 때는 자기 캐릭터를 가운데에 (구경 캐릭터 없음) */}
-        {!isVisiting && (
-          <RoomCharacter
-            appearance={room}
-            x={myPos.x}
-            y={myPos.y}
-            facing={myFacing}
-            label={`${room.display_name} (Lv ${room.level})`}
-          />
-        )}
+        ))}
+        {/* 내 캐릭터 — 로컬 위치 즉시 반영 */}
+        <RoomCharacter
+          appearance={myAppearance}
+          x={myPos.x}
+          y={myPos.y}
+          facing={myFacing}
+          label={user?.id === room.room_code ? `${room.display_name} (나)` : '나'}
+        />
       </svg>
       <div className="ds-hub2d__hint">
-        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동하며 구경</span>
-        {isVisiting && <span>방 주인은 정적으로 표시됩니다</span>}
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</span>
+        <span>이 방 안의 사람: {Object.keys(visitors).length}명</span>
       </div>
     </div>
   );
@@ -448,3 +506,93 @@ function RoomCharacter({
   );
 }
 
+/**
+ * 방명록 패널 — 최근 30개 메시지 + 작성 폼.
+ * 본인 방에서도 자기한테 메모처럼 남길 수 있음.
+ */
+function GuestbookPanel({ roomCode, isOwn }: { roomCode: number; isOwn: boolean }) {
+  const qc = useQueryClient();
+  const { data: entries = [] } = useQuery({
+    queryKey: ['guestbook', roomCode],
+    queryFn: () => fetchGuestbook(roomCode),
+    staleTime: 30_000,
+  });
+  const [message, setMessage] = useState('');
+  const mutate = useMutation({
+    mutationFn: (msg: string) => postGuestbook(roomCode, msg),
+    onSuccess: () => {
+      setMessage('');
+      qc.invalidateQueries({ queryKey: ['guestbook', roomCode] });
+    },
+  });
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const trimmed = message.trim();
+    if (!trimmed || mutate.isPending) return;
+    mutate.mutate(trimmed);
+  }
+
+  return (
+    <div className="ds-guestbook" style={{ marginTop: 16 }}>
+      <div className="ds-eyebrow" style={{ marginBottom: 10 }}>
+        {isOwn ? '내 방 방명록' : '방명록 남기기'}
+      </div>
+      <form onSubmit={submit} className="ds-guestbook__form">
+        <input
+          type="text"
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder={isOwn ? '내 방에 메모 남기기...' : '메시지를 남겨보세요...'}
+          maxLength={280}
+          className="ds-guestbook__input"
+          disabled={mutate.isPending}
+        />
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!message.trim() || mutate.isPending}
+        >
+          {mutate.isPending ? '...' : '남기기'}
+        </Button>
+      </form>
+      <div className="ds-guestbook__list">
+        {entries.length === 0 && (
+          <p className="ds-caption" style={{ opacity: 0.6 }}>
+            아직 남겨진 방명록이 없습니다.
+          </p>
+        )}
+        {entries.map((e) => (
+          <GuestbookItem key={e.id} entry={e} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function GuestbookItem({ entry }: { entry: GuestbookEntry }) {
+  const date = new Date(entry.created_at);
+  const ago = relativeTime(date);
+  return (
+    <div className="ds-guestbook__item">
+      <div className="ds-guestbook__item-head">
+        <span className="ds-guestbook__name">{entry.visitor_name}</span>
+        <span className="ds-guestbook__time">{ago}</span>
+      </div>
+      <div className="ds-guestbook__msg">{entry.message}</div>
+    </div>
+  );
+}
+
+function relativeTime(d: Date): string {
+  const diff = Date.now() - d.getTime();
+  const sec = Math.floor(diff / 1000);
+  if (sec < 60) return '방금 전';
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}분 전`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}시간 전`;
+  const day = Math.floor(hr / 24);
+  if (day < 7) return `${day}일 전`;
+  return d.toLocaleDateString('ko-KR');
+}
