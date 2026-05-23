@@ -34,15 +34,29 @@ type Props = {
 };
 
 /**
- * 셀 한 칸의 픽셀 크기. 모바일 / 좁은 화면에선 좀 더 작게.
+ * 셀 한 칸의 픽셀 크기. 화면 크기에 맞춰 부드럽게 스케일링.
+ * 보드(10열) + 좌우 패딩 + 안전 마진을 고려해 viewport width 기반 계산.
  */
 const CELL_DESKTOP = 34;
-const CELL_MOBILE = 20;
+const CELL_MAX_MOBILE = 32;
+const CELL_MIN = 18;
 
 function useCellSize(): number {
   const [size, setSize] = useState(CELL_DESKTOP);
   useEffect(() => {
-    const compute = () => setSize(window.innerWidth < 640 ? CELL_MOBILE : CELL_DESKTOP);
+    const compute = () => {
+      const w = window.innerWidth;
+      if (w >= 960) {
+        // 데스크탑 — 사이드바 정보 패널과 함께. 고정 셀 크기.
+        setSize(CELL_DESKTOP);
+        return;
+      }
+      // 모바일/태블릿 — 보드가 화면 폭에 맞춰 줄어든다.
+      // 보드 = 10 셀 + 좌우 패딩 32px. 그 외 페이지 좌우 여백 24px.
+      const usable = Math.max(0, w - 24);
+      const cell = Math.floor((usable - 16) / 10);
+      setSize(Math.max(CELL_MIN, Math.min(CELL_MAX_MOBILE, cell)));
+    };
     compute();
     window.addEventListener('resize', compute);
     return () => window.removeEventListener('resize', compute);
@@ -83,6 +97,8 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
   const [state, setState] = useState<GameState>(() =>
     createGame(initialMode === 'daily' ? todaySeed() : undefined),
   );
+  // 보드 영역 터치 입력 — 스와이프로 이동/드롭, 탭으로 회전.
+  const touchStartRef = useRef<{ x: number; y: number; t: number } | null>(null);
   const cell = useCellSize();
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -303,9 +319,54 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
           )}
         </div>
 
-        <div className="flex flex-wrap items-start gap-6">
+        <div className="ds-tetris-layout">
           {/* 보드 */}
-          <div className="relative" ref={boardWrapRef}>
+          <div
+            className="relative ds-tetris-board"
+            ref={boardWrapRef}
+            // 모바일 스와이프 — 보드 자체에서 좌/우/아래/위 swipe = move/소프트드롭/회전, 탭 = 회전, 길게 = 하드드롭
+            onTouchStart={(e) => {
+              const t = e.touches[0];
+              touchStartRef.current = { x: t.clientX, y: t.clientY, t: Date.now() };
+            }}
+            onTouchEnd={(e) => {
+              const start = touchStartRef.current;
+              touchStartRef.current = null;
+              if (!start) return;
+              const t = e.changedTouches[0];
+              const dx = t.clientX - start.x;
+              const dy = t.clientY - start.y;
+              const dt = Date.now() - start.t;
+              const absX = Math.abs(dx);
+              const absY = Math.abs(dy);
+              // 짧은 탭 — 회전
+              if (Math.max(absX, absY) < 16 && dt < 300) {
+                setState((s) => tryRotate(s, 1));
+                return;
+              }
+              // 빠른 위 스와이프 — 하드 드롭
+              if (dy < -40 && absY > absX) {
+                setState((s) => hardDrop(s));
+                return;
+              }
+              // 아래 스와이프 — 소프트 드롭
+              if (dy > 20 && absY > absX) {
+                setState((s) => softDrop(s));
+                return;
+              }
+              // 좌/우 스와이프 — 이동 (큰 스와이프면 여러 칸)
+              if (absX > 20) {
+                const steps = Math.min(5, Math.floor(absX / 30) + 1);
+                const dir = dx > 0 ? 1 : -1;
+                setState((s) => {
+                  let next = s;
+                  for (let i = 0; i < steps; i++) next = tryMove(next, dir, 0);
+                  return next;
+                });
+              }
+            }}
+            style={{ touchAction: 'none' }}
+          >
             <Board cells={display} cellSize={cell} />
 
             {state.isPaused && !state.isGameOver && (
@@ -334,8 +395,8 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
             )}
           </div>
 
-          {/* 사이드 정보 */}
-          <aside className="flex flex-col gap-4 min-w-[140px]">
+          {/* 사이드 정보 — 모바일에선 보드 아래로 stack (CSS) */}
+          <aside className="ds-tetris-aside flex flex-col gap-4 min-w-[140px]">
             <InfoBox label="점수" value={state.score.toLocaleString('en-US')} large />
             <InfoBox label="레벨" value={String(state.level)} />
             <InfoBox label="라인" value={String(state.lines)} />
@@ -348,6 +409,9 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
 
         <p className="ds-caption mt-6 ds-hidden-on-mobile">
           ← → 좌우 · ↑ 회전 · ↓ 소프트 드롭 · Space 하드 드롭 · Z 반대 회전 · P 일시정지
+        </p>
+        <p className="ds-caption mt-3 ds-only-on-mobile" style={{ textAlign: 'center', opacity: 0.7 }}>
+          탭 = 회전 · ← → 스와이프 = 이동 · ↑ 스와이프 = 하드 드롭 · ↓ 스와이프 = 소프트 드롭
         </p>
 
         {/* 모바일 전용 컨트롤 패드 — 키보드 없는 환경에서 조작 가능. */}

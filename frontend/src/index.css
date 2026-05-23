@@ -813,64 +813,86 @@ body {
   }
 }
 
-/* 모바일: 사이드바를 상단 가로 바로 전환 */
+/* 모바일: 사이드바를 화면 하단 고정 탭바로 전환. 안전영역(노치) 처리 포함. */
 @media (max-width: 767px) {
   .ds-sidebar {
-    position: sticky;
-    top: 0;
-    inset: auto;
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
     width: 100%;
+    height: auto;
     flex-direction: row;
-    align-items: center;
-    gap: 12px;
+    align-items: stretch;
+    gap: 0;
     border-right: none;
-    border-bottom: 1px solid var(--color-hairline);
-    padding: 12px 16px;
-    overflow-x: auto;
+    border-top: 1px solid var(--color-hairline);
+    padding: 6px 4px;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+    background: var(--color-canvas-elevated);
+    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.18);
+    z-index: 50;
   }
-  .ds-sidebar__brand {
-    margin-bottom: 0;
-    flex-shrink: 0;
-  }
-  /* 모바일 상단 바에서는 로고가 너무 크지 않게 — 높이 고정. */
-  .ds-sidebar__brand-button {
-    margin-bottom: 0;
-    flex-shrink: 0;
-    width: auto;
-  }
-  .ds-sidebar__logo {
-    max-width: 120px;
-    max-height: 40px;
-  }
+  /* 상단 발광은 모바일 하단바엔 어색 — 끔. */
+  .ds-sidebar::before,
+  .ds-sidebar::after { display: none; }
+
+  /* 로고 + 푸터는 하단바에서 숨기고, 별도의 hamburger 메뉴/프로필 으로 대체 가능.
+     MVP: 그냥 숨기고 메인 nav 만 표시. (로그아웃은 설정 페이지에서) */
+  .ds-sidebar__brand-button,
+  .ds-sidebar__footer { display: none; }
+
   .ds-sidebar__nav {
-    flex-direction: row;
-    flex: 0 0 auto;
-    gap: 4px;
-  }
-  .ds-sidebar__footer {
-    border-top: none;
-    border-left: 1px solid var(--color-hairline);
-    padding-left: 12px;
-    padding-top: 0;
-    margin-top: 0;
-    margin-left: auto;
+    flex: 1;
     flex-direction: row;
     align-items: center;
-    flex-shrink: 0;
+    justify-content: space-around;
+    gap: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
   }
+  .ds-sidebar__nav::-webkit-scrollbar { display: none; }
+
   .ds-nav-item {
+    flex: 0 0 auto;
+    flex-direction: column;
     border-left: none;
-    border-bottom: 3px solid transparent;
+    border-bottom: none;
     white-space: nowrap;
-    padding: 8px 12px;
+    padding: 6px 10px;
+    gap: 2px;
+    min-width: 56px;
+    min-height: 52px;
+    border-radius: 8px;
+  }
+  .ds-nav-item span {
+    font-size: 10px;
+    letter-spacing: 0.5px;
+  }
+  .ds-nav-item__icon {
+    width: auto;
+    font-size: 18px;
   }
   .ds-nav-item--active {
     border-left: none;
-    border-bottom-color: var(--color-primary);
+    border-bottom: none;
+    background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+    color: var(--color-primary);
   }
+  /* 메인 영역 — 사이드바가 하단으로 갔으므로 left margin 제거 + 하단 safe area
+     + 사이드바 높이만큼 padding-bottom. */
   .ds-shell__main {
     margin-left: 0;
-    min-height: calc(100vh - 60px);
+    min-height: 100vh;
+    padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* 하단 nav 의 inbox 배지 — 가운데 위로 작은 점만 표시. */
+  .ds-inbox-badge {
+    display: none;
   }
 }
 
@@ -3566,6 +3588,43 @@ body {
   80% { transform: translateX(3px) rotate(1deg); }
 }
 
+/* === 테트리스 레이아웃 === */
+.ds-tetris-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+.ds-tetris-board {
+  display: flex;
+  justify-content: center;
+}
+.ds-tetris-aside {
+  flex: 0 0 auto;
+}
+.ds-only-on-mobile { display: none; }
+
+@media (max-width: 900px) and (pointer: coarse), (max-width: 700px) {
+  .ds-tetris-layout {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .ds-tetris-aside {
+    width: 100%;
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px !important;
+  }
+  .ds-tetris-aside > * {
+    flex: 1 1 100px;
+    min-width: 90px;
+    max-width: 160px;
+  }
+  .ds-only-on-mobile { display: block; }
+}
+
 /* === 테트리스 모바일 컨트롤 패드 === */
 .ds-tetris-pad {
   display: none; /* 데스크탑에서는 숨김 */
@@ -3610,15 +3669,95 @@ body {
   .ds-hidden-on-mobile { display: none; }
 }
 
-/* === 모바일 추가 조정 === */
-@media (max-width: 600px) {
-  /* 페이지 패딩 줄이고 헤더 폰트 다이얼 다운 */
-  .ds-page { padding: 12px 8px; }
-  .ds-page__inner { padding: 0 4px; }
-  .ds-display { font-size: 26px !important; }
-  .ds-page__header { gap: 8px; flex-wrap: wrap; }
-  .ds-daily-grid { gap: 12px; }
+/* === 모바일 종합 조정 (≤767px) === */
+@media (max-width: 767px) {
+  /* 페이지 — 패딩 슬림하게, 헤더 폰트 작게. */
+  .ds-page { padding: 12px 10px; }
+  .ds-page__inner { padding: 0; }
+  .ds-display { font-size: 22px !important; line-height: 1.2 !important; }
+  .ds-display-sm { font-size: 17px !important; }
+  .ds-page__header {
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .ds-page__actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  /* 카드 그리드들 — 모바일에선 1~2열로. */
+  .ds-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+  .ds-daily-grid { gap: 10px; grid-template-columns: 1fr; }
   .ds-daily-card { padding: 12px 14px; }
-  .ds-daily-card__head { flex-direction: column; align-items: stretch; }
+  .ds-daily-card__head { flex-direction: column; align-items: stretch; gap: 8px; }
+  .ds-shop-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .ds-shop-card { padding: 10px; }
+  .ds-shop-card__preview { font-size: 24px; }
+  .ds-friends {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+  .ds-leaderboards {
+    grid-template-columns: 1fr !important;
+    gap: 16px;
+  }
+  .ds-today-widget__cards {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* 모든 ds-btn — 터치 사이즈 44px 확보. */
+  .ds-btn {
+    min-height: 44px;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  /* 폼 인풋 — 터치 사이즈 + iOS 줌 방지 (16px 이상) */
+  input, select, textarea {
+    font-size: 16px !important;
+    min-height: 44px;
+  }
+  input[type="checkbox"], input[type="radio"] {
+    min-height: 0;
+  }
+  input[type="color"] { min-height: 32px; }
+
+  /* 칩/필터 - 적당한 터치 사이즈 */
+  .ds-segmented__btn { min-height: 40px; }
+
+  /* 통계/차트 페이지 — 가로 스크롤 가능하게 */
+  .ds-stats-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* 알림/리스트 — 패딩 슬림 */
+  .ds-notification { padding: 10px 12px; }
+  .ds-notification__msg { font-size: 13px; }
+
+  /* 사이드바 inbox 배지 (사이드바 안쪽) 는 이미 숨김 */
+
+  /* 사운드 토글 / 카드 디자인 그리드 등 작은 그리드 */
+  .ds-difficulty-detail { flex-direction: column; }
+  .ds-difficulty-detail__chip { width: 100%; }
+}
+
+/* ≤480px — 매우 작은 화면 추가 디테일 */
+@media (max-width: 480px) {
   .ds-shop-grid { grid-template-columns: repeat(2, 1fr); }
+  .ds-display { font-size: 20px !important; }
+  .ds-page { padding: 10px 8px; }
+  .ds-page__inner { padding: 0 2px; }
+  /* 사이드바 항목 더 컴팩트 */
+  .ds-nav-item {
+    min-width: 48px !important;
+    padding: 4px 6px !important;
+  }
+  .ds-nav-item span:not(.ds-nav-item__icon) {
+    font-size: 9px !important;
+  }
 }
