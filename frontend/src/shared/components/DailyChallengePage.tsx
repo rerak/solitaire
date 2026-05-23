@@ -31,7 +31,7 @@ const GAME_LABEL: Record<DailyGameType, string> = {
   solitaire: '솔리테어',
   tetris: '테트리스',
   g2048: '2048',
-  match3: '과일 매치',
+  match3: '로얄 정원',
 };
 
 const GAME_TAGLINE: Record<DailyGameType, string> = {

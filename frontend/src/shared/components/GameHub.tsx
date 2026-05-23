@@ -54,7 +54,7 @@ export function GameHub({
     { id: 'freecell', title: 'FreeCell', onClick: onPlayFreeCell },
     { id: 'tetris', title: '테트리스', onClick: onPlayTetris },
     { id: 'g2048', title: '2048', onClick: onPlay2048 },
-    { id: 'match3', title: '과일 매치', onClick: onPlayMatch3 },
+    { id: 'match3', title: '로얄 정원', onClick: onPlayMatch3 },
     { id: 'breakout', title: '벽돌깨기', onClick: onPlayBreakout },
     {
       id: 'yutnori',

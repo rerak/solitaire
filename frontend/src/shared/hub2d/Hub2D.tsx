@@ -63,7 +63,7 @@ export function Hub2D(props: Hub2DProps) {
       { id: 'myroom', label: 'MY ROOM', color: '#e879f9', x: CENTER_X, y: CENTER_Y, onEnter: props.onEnterMyRoom },
       { id: 'tetris', label: '테트리스', color: '#fde047', ...at(0), onEnter: props.onPlayTetris },
       { id: 'g2048', label: '2048', color: '#edc22e', ...at(1), onEnter: props.onPlay2048 },
-      { id: 'match3', label: '과일매치', color: '#fb7185', ...at(2), onEnter: props.onPlayMatch3 },
+      { id: 'match3', label: '로얄정원', color: '#fb7185', ...at(2), onEnter: props.onPlayMatch3 },
       { id: 'breakout', label: '벽돌깨기', color: '#f97316', ...at(3), onEnter: props.onPlayBreakout },
       { id: 'yutnori', label: '윷놀이', color: '#22c55e', ...at(4), onEnter: props.onPlayYutnori, disabled: props.yutnoriDisabled },
       { id: 'freecell', label: 'FreeCell', color: '#a855f7', ...at(5), onEnter: props.onPlayFreeCell },

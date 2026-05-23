@@ -3567,11 +3567,12 @@ body {
   100% { background-position: -200% 0; }
 }
 
-/* === Match-3 (과일 매치) === */
+/* === 로얄 정원 (Match-3) === */
 .ds-match3-tile {
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+  -webkit-user-select: none;
   user-select: none;
+  position: relative;
 }
 .ds-match3-tile:disabled {
   opacity: 0.5;
@@ -3586,6 +3587,47 @@ body {
   40% { transform: translateX(4px) rotate(2deg); }
   60% { transform: translateX(-3px) rotate(-1deg); }
   80% { transform: translateX(3px) rotate(1deg); }
+}
+
+/* 특수 타일 — 위에 작은 뱃지 + 미묘한 글로우 */
+.ds-match3-tile__badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 999px;
+  line-height: 1.2;
+  z-index: 2;
+}
+.ds-match3-tile--h-bomb,
+.ds-match3-tile--v-bomb {
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85) inset,
+              0 0 12px rgba(251, 191, 36, 0.55);
+}
+.ds-match3-tile--box-bomb {
+  box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.9) inset,
+              0 0 14px rgba(244, 63, 94, 0.55);
+  animation: ds-match3-box-pulse 1.4s ease-in-out infinite;
+}
+@keyframes ds-match3-box-pulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.9) inset, 0 0 14px rgba(244, 63, 94, 0.55); }
+  50%      { box-shadow: 0 0 0 2px rgba(244, 63, 94, 1) inset,   0 0 22px rgba(244, 63, 94, 0.85); }
+}
+.ds-match3-tile--rainbow {
+  animation: ds-match3-rainbow-spin 3s linear infinite, ds-match3-rainbow-glow 1.8s ease-in-out infinite;
+  box-shadow: 0 0 14px rgba(255, 255, 255, 0.5);
+}
+@keyframes ds-match3-rainbow-spin {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+@keyframes ds-match3-rainbow-glow {
+  0%, 100% { filter: brightness(1) saturate(1); }
+  50%      { filter: brightness(1.15) saturate(1.25); }
 }
 
 /* === 테트리스 레이아웃 === */
