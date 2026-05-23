@@ -122,6 +122,10 @@ export type ActiveEffects = {
 
 export type GameState = {
   level: number; // 1-based, 현재 스테이지
+  /** 레벨별 공 속도 배율 — createGame/advanceLevel 에서 계산. step normalize 와 launch 모두 이 값을 사용. */
+  levelSpeedScale: number;
+  /** 레벨 시작 시각 (epoch ms) — 시간이 길어지면 살짝씩 가속해 지루함 방지. */
+  levelStartedAt: number;
   score: number;
   lives: number;
   bricksBroken: number;

@@ -164,7 +164,8 @@ export function BreakoutGame({ onEndGame }: Props) {
       if (inputRef.current.launchRequested) {
         inputRef.current.launchRequested = false;
         if (s.phase === 'playing') {
-          launchStuckBalls(s, 1 + (s.level - 1) * 0.1);
+          // 속도 배율은 state.levelSpeedScale + 시간 가속 (stallBoost) 로 자동 적용됨.
+          launchStuckBalls(s);
         } else if (s.phase === 'next') {
           stateRef.current = advanceLevel(s);
         }

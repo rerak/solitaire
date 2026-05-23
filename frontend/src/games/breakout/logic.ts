@@ -45,11 +45,42 @@ function brnd(): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
+/**
+ * 레벨당 공 속도 배율.
+ *
+ * 곡선 설계:
+ *  - L1 = 1.00 (기준, 부드러운 시작)
+ *  - 매 레벨 +8% (1.08, 1.16, ...)
+ *  - L9 부터 1.64 로 cap → 후반에 갑자기 너무 빨라지지 않도록.
+ *
+ * 이전엔 launch 에서만 levelSpeedScale 을 곱했고 step normalize 에서는
+ * BALL_BASE_SPEED 로 리셋해버려서, 실제 게임 중에는 레벨 가속이 사실상 없었음.
+ * 이제 step normalize 도 이 값을 사용해 일관되게 빨라진다.
+ */
+export function scaleForLevel(level: number): number {
+  const PER_LEVEL = 0.08;
+  const MAX = 1.64; // ~ L9 부터 cap
+  return Math.min(MAX, 1 + (Math.max(1, level) - 1) * PER_LEVEL);
+}
+
+/**
+ * 한 레벨 안에서 너무 오래 끌면 살짝씩 가속해 지루함 방지.
+ * 60초마다 +6%, 최대 +18% 까지.
+ */
+export function stallBoost(levelStartedAt: number, now: number): number {
+  const elapsed = Math.max(0, now - levelStartedAt) / 1000; // sec
+  const tiers = Math.floor(elapsed / 60); // 0,1,2,3,...
+  const boost = Math.min(0.18, tiers * 0.06);
+  return 1 + boost;
+}
+
 export function createGame(level = 1): GameState {
   const paddle: Paddle = { x: FIELD_W / 2, w: PADDLE_BASE_W };
   const balls: Ball[] = [makeStuckBall(paddle)];
   return {
     level,
+    levelSpeedScale: scaleForLevel(level),
+    levelStartedAt: Date.now(),
     score: 0,
     lives: STARTING_LIVES,
     bricksBroken: 0,
@@ -79,12 +110,20 @@ function makeStuckBall(paddle: Paddle): Ball {
 }
 
 /** 패들에 붙어있는 공을 위쪽으로 발사. */
-export function launchStuckBalls(state: GameState, levelSpeedScale = 1): void {
-  const speed = BALL_BASE_SPEED * levelSpeedScale * effectMultiplier(state.effects.ballSpeed);
+/**
+ * 정체된 공들을 발사. levelSpeedScale 인자는 deprecated — state.levelSpeedScale
+ * 을 자동 사용한다. 외부 호출자가 명시적으로 0이 아닌 값을 전달하면 그것이 우선
+ * (테스트 / 디버그 용).
+ */
+export function launchStuckBalls(state: GameState, override?: number): void {
+  const levelScale = override ?? state.levelSpeedScale ?? 1;
+  const stall = stallBoost(state.levelStartedAt ?? Date.now(), Date.now());
+  const speed =
+    BALL_BASE_SPEED * levelScale * stall * effectMultiplier(state.effects.ballSpeed);
   for (const b of state.balls) {
     if (!b.stuck) continue;
     // 살짝 비스듬히 위로
-    const angle = (-Math.PI / 2) + (brnd() - 0.5) * 0.6;
+    const angle = -Math.PI / 2 + (brnd() - 0.5) * 0.6;
     b.vx = Math.cos(angle) * speed;
     b.vy = Math.sin(angle) * speed;
     b.stuck = false;
@@ -224,11 +263,14 @@ function clamp(v: number, lo: number, hi: number): number {
 
 function moveBall(state: GameState, b: Ball, dt: number): void {
   const speedMul = effectMultiplier(state.effects.ballSpeed);
+  const levelScale = state.levelSpeedScale ?? 1;
+  // 한 레벨 안에서 시간이 지나면 살짝씩 가속 — 너무 오래 끌리는 답답함 방지.
+  const stall = stallBoost(state.levelStartedAt ?? Date.now(), Date.now());
   // 효과 배율은 현재 vx,vy 의 크기에 곱한 후 정규화 — 매 프레임 다시 곱해지지 않도록
-  // base 속도를 가정하고 length 만 조정.
+  // base 속도 * 레벨 가속 * 시간 가속 * 효과 배율 로 target 결정.
   const len = Math.hypot(b.vx, b.vy);
   if (len > 0) {
-    const target = BALL_BASE_SPEED * speedMul;
+    const target = BALL_BASE_SPEED * levelScale * stall * speedMul;
     if (Math.abs(len - target) > 1) {
       const k = target / len;
       b.vx *= k;
@@ -412,13 +454,17 @@ export function maybeShootLaser(state: GameState, now: number): void {
 
 export function advanceLevel(state: GameState): GameState {
   if (state.phase !== 'next') return state;
+  const nextLevel = state.level + 1;
   return {
-    ...createGame(state.level + 1),
+    ...createGame(nextLevel),
     // 누적값 보존
     score: state.score,
     lives: state.lives,
     bricksBroken: state.bricksBroken,
     itemsCollected: state.itemsCollected,
+    // 명시적으로 — createGame 이 이미 채워주지만 안전 위해 한 번 더.
+    levelSpeedScale: scaleForLevel(nextLevel),
+    levelStartedAt: Date.now(),
   };
 }
 
