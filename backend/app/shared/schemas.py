@@ -26,6 +26,12 @@ class UserLogin(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class UserProfileUpdate(BaseModel):
+    """내 프로필 부분 수정 — 현재는 닉네임만."""
+
+    display_name: str | None = Field(default=None, min_length=2, max_length=20)
+
+
 # ----- 응답 -----
 
 class ProgressionPublic(BaseModel):
@@ -52,12 +58,16 @@ class UserPublic(BaseModel):
     id: int
     email: EmailStr
     created_at: datetime
+    # 닉네임 — 없으면 클라이언트가 email 앞부분을 표시.
+    display_name: str | None = None
     # 진행 상태는 항상 함께 — 클라이언트가 사이드바 등에서 즉시 사용.
     progression: ProgressionPublic | None = None
     # 상점 통화 — 게임플레이로 적립.
     coins: int = 0
     # 잠금해제한 아이템 ID 목록 — 카드/테마/액세서리 선택 시 검증용.
     unlocked_items: list[str] = []
+    # 연속 로그인 일수 (오늘 포함).
+    login_streak: int = 0
 
 
 class Token(BaseModel):

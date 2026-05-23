@@ -18,6 +18,7 @@ from sqlalchemy import desc, select
 from ...shared.deps import CurrentUser, DbSession
 from ...shared.models import Game, User, UserFriend
 from ...shared.schemas import DailyChallengePublic
+from ...shared.services.display_name import display_name_for
 from ...shared.services.progression import ProgressionSnapshot
 from .difficulty import DAILY_DIFFICULTY
 
@@ -76,10 +77,8 @@ def _seed_for(d: date) -> int:
     return d.year * 10_000 + d.month * 100 + d.day
 
 
-def _display_name(email: str | None, user_id: int) -> str:
-    if email:
-        return email.split("@", 1)[0]
-    return f"player-{user_id}"
+def _display_name(email: str | None, user_id: int, nickname: str | None = None) -> str:
+    return display_name_for(nickname, email, user_id)
 
 
 def _level_for(total_xp: int | None) -> int:
@@ -156,6 +155,7 @@ def _leaderboard_rows(
         select(
             Game.user_id,
             User.email,
+            User.display_name,
             User.total_xp,
             Game.duration_seconds,
             Game.moves,
@@ -184,7 +184,7 @@ def _leaderboard_rows(
 
     rows = db.execute(stmt.limit(50)).all()
     entries: list[DailyLeaderboardEntry] = []
-    for i, (uid, email, xp, dur, mv, sc, won) in enumerate(rows):
+    for i, (uid, email, nick, xp, dur, mv, sc, won) in enumerate(rows):
         if game_type in ("tetris", "g2048"):
             value = int(sc or 0)
         else:
@@ -193,7 +193,7 @@ def _leaderboard_rows(
             DailyLeaderboardEntry(
                 rank=i + 1,
                 user_id=uid,
-                display_name=_display_name(email, uid),
+                display_name=_display_name(email, uid, nick),
                 level=_level_for(xp),
                 value=value,
                 moves=mv,

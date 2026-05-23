@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { AppShell } from './shared/components/AppShell';
 import { AuthGate } from './shared/components/AuthGate';
+import { ErrorBoundary } from './shared/components/ErrorBoundary';
+import { PageSkeleton } from './shared/components/Skeleton';
 import { GameHub } from './shared/components/GameHub';
 import { LevelUpToast } from './shared/components/LevelUpToast';
 import { EffectsLayer } from './shared/fx/EffectsLayer';
@@ -70,13 +72,7 @@ const YutnoriGame = lazy(() =>
 );
 
 function LoadingFallback() {
-  return (
-    <div className="ds-page">
-      <div className="ds-page__inner">
-        <p className="ds-caption">불러오는 중…</p>
-      </div>
-    </div>
-  );
+  return <PageSkeleton cards={6} />;
 }
 
 type View = NavKey;
@@ -196,7 +192,9 @@ function AppContent() {
           setGame(null);
         }}
       >
-        <Suspense fallback={<LoadingFallback />}>{renderView()}</Suspense>
+        <ErrorBoundary>
+          <Suspense fallback={<LoadingFallback />}>{renderView()}</Suspense>
+        </ErrorBoundary>
       </AppShell>
       <EffectsLayer />
       <LevelUpToast />

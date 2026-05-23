@@ -8,14 +8,31 @@
 """
 from __future__ import annotations
 
+from datetime import UTC, date, datetime, timedelta
+
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
 from ..shared.deps import CurrentUser, DbSession
 from ..shared.models import User, UserUnlock
-from ..shared.schemas import ProgressionPublic, Token, UserLogin, UserPublic, UserRegister
+from ..shared.schemas import (
+    ProgressionPublic,
+    Token,
+    UserLogin,
+    UserProfileUpdate,
+    UserPublic,
+    UserRegister,
+)
 from ..shared.security import create_access_token, hash_password, verify_password
 from ..shared.services.progression import ProgressionSnapshot
+
+# 로그인 streak 마일스톤 — 누적 일수 도달 시 보너스 코인.
+STREAK_MILESTONES: dict[int, int] = {
+    3: 50,
+    7: 150,
+    14: 300,
+    30: 1000,
+}
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -39,6 +56,7 @@ def _user_to_public(user: User, db=None) -> UserPublic:
         id=user.id,
         email=user.email,
         created_at=user.created_at,
+        display_name=user.display_name,
         progression=ProgressionPublic(
             total_xp=snap.total_xp,
             level=snap.level,
@@ -47,7 +65,29 @@ def _user_to_public(user: User, db=None) -> UserPublic:
         ),
         coins=user.coins or 0,
         unlocked_items=unlocked,
+        login_streak=user.login_streak or 0,
     )
+
+
+def _bump_login_streak(user: User, db) -> int:
+    """오늘 처음 /me 호출이면 streak 갱신 + 마일스톤 코인 적립.
+
+    반환값: 이번에 적립된 보너스 코인 (0 이면 아무 일도 안 일어남).
+    """
+    today = datetime.now(UTC).date()
+    last = user.last_login_date
+    if last == today:
+        return 0
+    if last is None or last < today - timedelta(days=1):
+        user.login_streak = 1
+    else:
+        user.login_streak = (user.login_streak or 0) + 1
+    user.last_login_date = today
+    bonus = STREAK_MILESTONES.get(user.login_streak, 0)
+    if bonus > 0:
+        user.coins = (user.coins or 0) + bonus
+    db.commit()
+    return bonus
 
 
 def _make_token(user: User, db=None) -> Token:
@@ -113,5 +153,40 @@ def login(payload: UserLogin, db: DbSession) -> Token:
     summary="내 정보",
 )
 def me(user: CurrentUser, db: DbSession) -> UserPublic:
-    """현재 토큰의 주인 사용자 정보를 돌려준다."""
+    """현재 토큰의 주인 사용자 정보를 돌려준다.
+
+    오늘 첫 호출이라면 streak 가 갱신되고 마일스톤 보너스가 적립된다.
+    클라이언트는 streak 변화에서 마일스톤 알림을 보여줄 수 있다.
+    """
+    bonus = _bump_login_streak(user, db)
+    if bonus > 0:
+        from .notifications import create_notification
+        create_notification(
+            db,
+            user_id=user.id,
+            kind="streak_reward",
+            message=f"🔥 {user.login_streak}일 연속 출석 — 보너스 {bonus} 코인!",
+            data={"streak": user.login_streak, "bonus": bonus},
+        )
+        db.commit()
+    db.refresh(user)
+    return _user_to_public(user, db)
+
+
+@router.patch(
+    "/me",
+    response_model=UserPublic,
+    summary="내 프로필 수정 (닉네임)",
+)
+def update_me(
+    payload: UserProfileUpdate, user: CurrentUser, db: DbSession,
+) -> UserPublic:
+    if payload.display_name is not None:
+        name = payload.display_name.strip()
+        if not name:
+            user.display_name = None
+        else:
+            user.display_name = name
+    db.commit()
+    db.refresh(user)
     return _user_to_public(user, db)

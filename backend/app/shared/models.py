@@ -32,10 +32,15 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    # 사용자 표시명 — 비어있으면 email 의 앞부분을 fallback 으로 사용.
+    display_name: Mapped[str | None] = mapped_column(String(40), nullable=True)
     # RPG 진행: 누적 XP. 레벨은 코드에서 파생 (xp/level 공식은 services/progression).
     total_xp: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     # 상점 통화 — 게임 완료 시 적립, 잠금 해제 시 차감.
     coins: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # 로그인 streak — 매일 첫 /me 호출 시 갱신.
+    login_streak: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    last_login_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     def __repr__(self) -> str:  # pragma: no cover
         return f"<User id={self.id} email={self.email!r}>"

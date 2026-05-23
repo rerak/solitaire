@@ -43,7 +43,7 @@ export function isGuestMode(): boolean {
 export { GUEST_TOKEN };
 
 type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   /** 기본 true — 토큰이 있으면 자동 부착 */
   auth?: boolean;

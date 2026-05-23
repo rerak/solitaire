@@ -25,6 +25,7 @@ from ..shared.schemas import (
     RoomLayoutUpdate,
     RoomPublic,
 )
+from ..shared.services.display_name import display_name_for
 from ..shared.services.progression import ProgressionSnapshot
 
 
@@ -65,8 +66,8 @@ def get_room(room_code: int, _: CurrentUser, db: DbSession) -> RoomPublic:
             "accessory": char.accessory,
         }
 
-    # 이메일 prefix 를 표시명으로. 다른 유저에게 전체 이메일은 노출하지 않음.
-    display_name = user.email.split("@", 1)[0] if user.email else f"player-{user.id}"
+    # 닉네임이 있으면 그것, 없으면 이메일 prefix. 전체 이메일은 노출 X.
+    display_name = display_name_for(user.display_name, user.email, user.id)
 
     return RoomPublic(
         room_code=user.id,
@@ -77,7 +78,7 @@ def get_room(room_code: int, _: CurrentUser, db: DbSession) -> RoomPublic:
 
 
 def _display_name(user: User) -> str:
-    return user.email.split("@", 1)[0] if user.email else f"player-{user.id}"
+    return display_name_for(user.display_name, user.email, user.id)
 
 
 @router.get(

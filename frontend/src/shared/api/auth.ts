@@ -11,9 +11,11 @@ export type UserPublic = {
   id: number;
   email: string;
   created_at: string;
+  display_name?: string | null;
   progression?: ProgressionPublic | null;
   coins?: number;
   unlocked_items?: string[];
+  login_streak?: number;
 };
 
 export type TokenResponse = {
@@ -40,4 +42,11 @@ export function login(email: string, password: string): Promise<TokenResponse> {
 
 export function fetchMe(): Promise<UserPublic> {
   return apiRequest<UserPublic>('/api/auth/me');
+}
+
+export function updateProfile(patch: { display_name?: string | null }): Promise<UserPublic> {
+  return apiRequest<UserPublic>('/api/auth/me', {
+    method: 'PATCH',
+    body: patch,
+  });
 }

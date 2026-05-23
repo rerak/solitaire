@@ -58,6 +58,14 @@ export function SettingsPage({
         <PageHeader eyebrow="설정" title="사용자 맞춤" />
 
         <Section
+          eyebrow="프로필"
+          title="닉네임"
+          tagline="리더보드 · 친구 목록 · 방명록에 표시될 이름입니다. 2~20자."
+        >
+          <NicknameEditor />
+        </Section>
+
+        <Section
           eyebrow="테마"
           title="동적 우주 정거장"
           tagline="사이트 전체에 행성·오로라·플라즈마가 천천히 일렁이는 배경. 사이드바·페이지 모든 곳에 적용됩니다."
@@ -149,6 +157,103 @@ export function SettingsPage({
           )}
         </Section>
       </div>
+    </div>
+  );
+}
+
+function NicknameEditor() {
+  const { user, refreshMe } = useAuth();
+  const [value, setValue] = useState(user?.display_name ?? '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setValue(user?.display_name ?? '');
+  }, [user?.display_name]);
+
+  const fallback = user?.email?.split('@')[0] ?? '';
+  const trimmed = value.trim();
+  const wouldClear = trimmed.length === 0;
+  const isValid = wouldClear || (trimmed.length >= 2 && trimmed.length <= 20);
+  const noChange = (user?.display_name ?? '') === (wouldClear ? '' : trimmed);
+
+  async function save() {
+    if (!isValid || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const { updateProfile } = await import('../api/auth');
+      await updateProfile({ display_name: wouldClear ? null : trimmed });
+      await refreshMe();
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 2000);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : '닉네임 저장에 실패했습니다.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div
+      className="p-5"
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: '1px solid var(--color-hairline)',
+        borderRadius: 10,
+      }}
+    >
+      <div className="ds-eyebrow mb-2">현재 표시명</div>
+      <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 12 }}>
+        {user?.display_name?.trim() ? user.display_name : fallback}
+      </div>
+      <div className="flex gap-2 items-center" style={{ flexWrap: 'wrap' }}>
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder={`예: ${fallback || '플레이어'}`}
+          maxLength={20}
+          className="ds-input"
+          style={{
+            padding: '8px 12px',
+            border: '1px solid var(--color-hairline)',
+            borderRadius: 6,
+            background: 'var(--color-canvas)',
+            color: 'var(--color-ink-on-canvas)',
+            fontSize: 14,
+            minWidth: 200,
+          }}
+        />
+        <button
+          type="button"
+          onClick={save}
+          disabled={!isValid || saving || noChange}
+          className="ds-btn ds-btn--primary"
+          style={{ padding: '8px 16px' }}
+        >
+          {saving ? '저장 중…' : wouldClear ? '닉네임 제거' : '저장'}
+        </button>
+      </div>
+      {!isValid && trimmed.length > 0 && (
+        <p className="ds-field-error" style={{ marginTop: 8 }}>
+          닉네임은 2~20자여야 합니다.
+        </p>
+      )}
+      {saved && (
+        <p
+          className="ds-eyebrow"
+          style={{ color: 'var(--color-primary)', marginTop: 8 }}
+        >
+          ✓ 저장됨
+        </p>
+      )}
+      {error && (
+        <p className="ds-field-error" style={{ marginTop: 8 }}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }

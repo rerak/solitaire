@@ -178,6 +178,16 @@ def complete_game(
 
     # 알림 — 도전과제 해금 + 레벨업
     from .notifications import create_notification
+    from ..shared.models import UserFriend
+    from ..shared.services.display_name import display_name_for
+
+    # 친구가 나를 친구로 등록한 사람들에게 일부 이벤트 (도전과제/데일리 우승/레벨업)
+    # 알림을 보낸다 — 일방향 follow 시스템이므로 "내 팔로워" 에 해당.
+    followers = list(
+        db.scalars(select(UserFriend.user_id).where(UserFriend.friend_id == user.id))
+    )
+    actor_name = display_name_for(user.display_name, user.email, user.id)
+
     for a in newly:
         create_notification(
             db,
@@ -186,6 +196,20 @@ def complete_game(
             message=f"도전과제 해금 — {a.name}",
             data={"code": a.code, "name": a.name},
         )
+        # 친구들에게 — 너무 자주 울리지 않도록 first-time 해금만 (newly 가 이미 그것).
+        for fid in followers:
+            create_notification(
+                db,
+                user_id=fid,
+                kind="friend_achievement",
+                message=f"{actor_name} 님이 '{a.name}' 도전과제를 달성했어요",
+                data={
+                    "actor_id": user.id,
+                    "actor_name": actor_name,
+                    "achievement_code": a.code,
+                    "achievement_name": a.name,
+                },
+            )
     if reward.leveled_up:
         create_notification(
             db,
@@ -194,6 +218,33 @@ def complete_game(
             message=f"레벨 {reward.new_level} 달성!",
             data={"level": reward.new_level},
         )
+        for fid in followers:
+            create_notification(
+                db,
+                user_id=fid,
+                kind="friend_level_up",
+                message=f"{actor_name} 님이 레벨 {reward.new_level} 을 달성했어요",
+                data={
+                    "actor_id": user.id,
+                    "actor_name": actor_name,
+                    "level": reward.new_level,
+                },
+            )
+
+    # 데일리 챌린지 우승 알림 — 솔리테어 승리 또는 2048 도달 시.
+    if payload.is_daily and bool(payload.won):
+        for fid in followers:
+            create_notification(
+                db,
+                user_id=fid,
+                kind="friend_daily_win",
+                message=f"{actor_name} 님이 오늘의 {payload.game_type} 데일리에서 우승했어요",
+                data={
+                    "actor_id": user.id,
+                    "actor_name": actor_name,
+                    "game_type": payload.game_type,
+                },
+            )
 
     db.commit()
     db.refresh(game)

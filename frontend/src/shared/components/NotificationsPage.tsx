@@ -11,12 +11,16 @@ import {
   type Notification,
 } from '../api/notifications';
 import { PageHeader } from './PageHeader';
+import { Skeleton } from './Skeleton';
 import {
   HiOutlineChatBubbleOvalLeft,
   HiOutlineStar,
   HiOutlineSparkles,
   HiOutlineHome,
   HiOutlineBellAlert,
+  HiOutlineUserGroup,
+  HiOutlineFire,
+  HiOutlineTrophy,
 } from 'react-icons/hi2';
 
 export function NotificationsPage() {
@@ -44,7 +48,29 @@ export function NotificationsPage() {
     <div className="ds-page">
       <div className="ds-page__inner">
         <PageHeader eyebrow="알림" title="최근 활동" />
-        {isLoading && <p className="ds-caption">불러오는 중…</p>}
+        {isLoading && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div
+                key={i}
+                style={{
+                  display: 'flex',
+                  gap: 12,
+                  padding: 12,
+                  background: 'var(--color-surface)',
+                  border: '1px solid var(--color-hairline)',
+                  borderRadius: 10,
+                }}
+              >
+                <Skeleton width={28} height={28} radius={14} />
+                <div style={{ flex: 1 }}>
+                  <Skeleton width="60%" height={14} style={{ marginBottom: 6 }} />
+                  <Skeleton width="30%" height={11} />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         {!isLoading && items.length === 0 && (
           <p className="ds-caption" style={{ opacity: 0.6, marginTop: 16 }}>
             아직 받은 알림이 없습니다. 도전과제를 풀거나 방명록에 메시지를 받으면 여기에 표시됩니다.
@@ -87,6 +113,13 @@ function iconFor(kind: string) {
       return HiOutlineSparkles;
     case 'room_visit':
       return HiOutlineHome;
+    case 'friend_achievement':
+    case 'friend_level_up':
+      return HiOutlineUserGroup;
+    case 'friend_daily_win':
+      return HiOutlineTrophy;
+    case 'streak_reward':
+      return HiOutlineFire;
     default:
       return HiOutlineBellAlert;
   }
@@ -102,6 +135,14 @@ function colorFor(kind: string): string {
       return '#a855f7';
     case 'room_visit':
       return '#22c55e';
+    case 'friend_achievement':
+      return '#fde047';
+    case 'friend_level_up':
+      return '#a855f7';
+    case 'friend_daily_win':
+      return '#22d3ee';
+    case 'streak_reward':
+      return '#f97316';
     default:
       return '#f472b6';
   }

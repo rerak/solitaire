@@ -163,8 +163,38 @@ export function Sidebar({
           </div>
         )}
         <div className="ds-eyebrow" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {isGuest ? '저장되지 않음' : (user?.email ?? '게스트')}
+          {isGuest
+            ? '저장되지 않음'
+            : user?.display_name?.trim()
+            ? user.display_name
+            : user?.email ?? '게스트'}
         </div>
+        {!isGuest && (user?.login_streak ?? 0) > 0 && (
+          <div
+            className="ds-eyebrow"
+            style={{
+              color: 'var(--color-primary)',
+              fontSize: 11,
+              marginTop: 2,
+            }}
+            title="연속 출석"
+          >
+            🔥 {user!.login_streak} 일 연속
+          </div>
+        )}
+        {!isGuest && (user?.coins ?? 0) > 0 && (
+          <div
+            className="ds-eyebrow"
+            style={{
+              color: 'var(--color-body-muted)',
+              fontSize: 11,
+              marginTop: 2,
+            }}
+            title="상점 코인"
+          >
+            ● {user!.coins!.toLocaleString('en-US')} 코인
+          </div>
+        )}
         <button type="button" onClick={logout} className="ds-nav-item" aria-label="로그아웃">
           <span className="ds-nav-item__icon" aria-hidden><HiOutlineArrowRightOnRectangle size={18} /></span>
           <span>{isGuest ? '나가기' : '로그아웃'}</span>

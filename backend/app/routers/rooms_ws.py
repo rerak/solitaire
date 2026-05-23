@@ -26,6 +26,7 @@ from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 
 from ..shared.database import SessionLocal
 from ..shared.models import User, UserCharacter
+from ..shared.services.display_name import display_name_for
 from ..shared.services.progression import ProgressionSnapshot
 
 ws_router = APIRouter(tags=["rooms"])
@@ -88,7 +89,7 @@ manager = Manager()
 
 def _build_visitor(user: User, char: UserCharacter | None, ws: WebSocket) -> Visitor:
     snap = ProgressionSnapshot.from_xp(user.total_xp or 0)
-    name = user.email.split("@", 1)[0] if user.email else f"player-{user.id}"
+    name = display_name_for(user.display_name, user.email, user.id)
     if char is None:
         appearance = {
             "skin_color": "#fcd5b5",

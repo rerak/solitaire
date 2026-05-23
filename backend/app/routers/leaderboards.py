@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from ..shared.deps import CurrentUser, DbSession
 from ..shared.models import Game, User
 from ..shared.schemas import LeaderboardCategory, LeaderboardEntry, LeaderboardsResponse
+from ..shared.services.display_name import display_name_for
 from ..shared.services.progression import ProgressionSnapshot
 
 router = APIRouter(prefix="/api/leaderboards", tags=["leaderboards"])
@@ -26,10 +27,8 @@ router = APIRouter(prefix="/api/leaderboards", tags=["leaderboards"])
 TOP_N = 10
 
 
-def _display_name(email: str | None, user_id: int) -> str:
-    if email:
-        return email.split("@", 1)[0]
-    return f"player-{user_id}"
+def _display_name(email: str | None, user_id: int, nickname: str | None = None) -> str:
+    return display_name_for(nickname, email, user_id)
 
 
 def _level_for(total_xp: int | None) -> int:
@@ -46,7 +45,7 @@ def _best_score_board(db, game_type: str, label: str) -> LeaderboardCategory:
         .subquery()
     )
     rows = db.execute(
-        select(User.id, User.email, User.total_xp, subq.c.best)
+        select(User.id, User.email, User.display_name, User.total_xp, subq.c.best)
         .join(subq, subq.c.user_id == User.id)
         .order_by(subq.c.best.desc())
         .limit(TOP_N)
@@ -55,11 +54,11 @@ def _best_score_board(db, game_type: str, label: str) -> LeaderboardCategory:
         LeaderboardEntry(
             rank=i + 1,
             user_id=uid,
-            display_name=_display_name(email, uid),
+            display_name=_display_name(email, uid, nick),
             level=_level_for(xp),
             value=int(best),
         )
-        for i, (uid, email, xp, best) in enumerate(rows)
+        for i, (uid, email, nick, xp, best) in enumerate(rows)
     ]
     return LeaderboardCategory(
         game_type=game_type,
@@ -79,7 +78,7 @@ def _fastest_win_board(db, game_type: str, label: str) -> LeaderboardCategory:
         .subquery()
     )
     rows = db.execute(
-        select(User.id, User.email, User.total_xp, subq.c.best)
+        select(User.id, User.email, User.display_name, User.total_xp, subq.c.best)
         .join(subq, subq.c.user_id == User.id)
         .order_by(subq.c.best.asc())
         .limit(TOP_N)
@@ -88,11 +87,11 @@ def _fastest_win_board(db, game_type: str, label: str) -> LeaderboardCategory:
         LeaderboardEntry(
             rank=i + 1,
             user_id=uid,
-            display_name=_display_name(email, uid),
+            display_name=_display_name(email, uid, nick),
             level=_level_for(xp),
             value=int(best),
         )
-        for i, (uid, email, xp, best) in enumerate(rows)
+        for i, (uid, email, nick, xp, best) in enumerate(rows)
     ]
     return LeaderboardCategory(
         game_type=game_type,
@@ -112,7 +111,7 @@ def _win_count_board(db, game_type: str, label: str) -> LeaderboardCategory:
         .subquery()
     )
     rows = db.execute(
-        select(User.id, User.email, User.total_xp, subq.c.wins)
+        select(User.id, User.email, User.display_name, User.total_xp, subq.c.wins)
         .join(subq, subq.c.user_id == User.id)
         .order_by(subq.c.wins.desc())
         .limit(TOP_N)
@@ -121,11 +120,11 @@ def _win_count_board(db, game_type: str, label: str) -> LeaderboardCategory:
         LeaderboardEntry(
             rank=i + 1,
             user_id=uid,
-            display_name=_display_name(email, uid),
+            display_name=_display_name(email, uid, nick),
             level=_level_for(xp),
             value=int(wins),
         )
-        for i, (uid, email, xp, wins) in enumerate(rows)
+        for i, (uid, email, nick, xp, wins) in enumerate(rows)
     ]
     return LeaderboardCategory(
         game_type=game_type,

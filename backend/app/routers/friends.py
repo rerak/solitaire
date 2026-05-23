@@ -15,13 +15,14 @@ from sqlalchemy import select
 from ..shared.deps import CurrentUser, DbSession
 from ..shared.models import User, UserFriend
 from ..shared.schemas import FriendPublic
+from ..shared.services.display_name import display_name_for
 from ..shared.services.progression import ProgressionSnapshot
 
 router = APIRouter(prefix="/api/friends", tags=["friends"])
 
 
 def _display_name(user: User) -> str:
-    return user.email.split("@", 1)[0] if user.email else f"player-{user.id}"
+    return display_name_for(user.display_name, user.email, user.id)
 
 
 @router.get("", response_model=list[FriendPublic], summary="내 친구 목록")

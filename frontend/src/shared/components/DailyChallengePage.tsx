@@ -18,6 +18,7 @@ import {
 import { Button } from './Button';
 import { Eyebrow } from './Badge';
 import { PageHeader } from './PageHeader';
+import { Skeleton } from './Skeleton';
 
 type Props = {
   onPlaySolitaireDaily: () => void;
@@ -67,7 +68,17 @@ export function DailyChallengePage({
         {error && (
           <p className="ds-field-error">데이터를 불러오지 못했습니다.</p>
         )}
-        {isLoading && <p className="ds-caption">불러오는 중…</p>}
+        {isLoading && (
+          <div className="ds-daily-grid">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="ds-daily-card">
+                <Skeleton width="55%" height={20} style={{ marginBottom: 6 }} />
+                <Skeleton width="40%" height={14} style={{ marginBottom: 14 }} />
+                <Skeleton width="100%" height={100} radius={8} />
+              </div>
+            ))}
+          </div>
+        )}
         {data && (
           <div className="ds-daily-grid">
             {data.entries.map((e) => (
@@ -166,7 +177,13 @@ function DailyLeaderboardBox({ gameType }: { gameType: DailyGameType }) {
       </div>
       <div className="ds-daily-card__board-body">
         {error && <p className="ds-field-error">리더보드를 불러오지 못했습니다.</p>}
-        {isLoading && <p className="ds-caption">불러오는 중…</p>}
+        {isLoading && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <Skeleton width="100%" height={20} />
+            <Skeleton width="80%" height={18} />
+            <Skeleton width="65%" height={18} />
+          </div>
+        )}
         {data && data.entries.length === 0 && (
           <p className="ds-caption" style={{ opacity: 0.6 }}>
             아직 오늘 기록이 없습니다 — 첫 도전자가 되어보세요!
