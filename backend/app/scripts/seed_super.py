@@ -142,11 +142,21 @@ def seed_super_account() -> None:
         current_step = "commit"
         _log_step(current_step)
         db.commit()
+
+        # commit 후 실제 DB 에 들어간 row 개수를 다시 조회해 보고 (truth source).
+        actual_unlocks = db.query(UserUnlock).filter(UserUnlock.user_id == user.id).count()
+        actual_achievements = db.query(AchievementUnlock).filter(
+            AchievementUnlock.user_id == user.id
+        ).count()
         log.info(
-            "[seed_super] OK user_id=%s unlocks=%s achievements=%s",
+            "[seed_super] OK user_id=%s db_unlocks=%s/%s db_achievements=%s/%s coins=%s xp=%s",
             user.id,
+            actual_unlocks,
             len(SHOP_ITEMS),
+            actual_achievements,
             len(ACHIEVEMENTS),
+            user.coins,
+            user.total_xp,
         )
     except Exception as exc:
         db.rollback()
