@@ -26,6 +26,10 @@ export type GameState = {
   level: number;
   isGameOver: boolean;
   isPaused: boolean;
+  /** 연속 라인 클리어 카운트. 라인 안 깬 lockdown 으로 0 으로 리셋. */
+  combo: number;
+  /** 가장 최근에 한 번에 깬 라인 수 (1-4) — UI 글로우용. 0 = 직전 lock 은 클리어 없음. */
+  lastClearCount: number;
 };
 
 export const BOARD_COLS = 10;

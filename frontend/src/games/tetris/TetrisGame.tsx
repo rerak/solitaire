@@ -47,17 +47,27 @@ function useCellSize(): number {
   return size;
 }
 
-type TetrisMode = 'classic' | 'sprint40' | 'marathon100';
+type TetrisMode = 'classic' | 'sprint40' | 'marathon100' | 'daily';
 const MODE_TARGET: Record<TetrisMode, number> = {
   classic: Infinity,
   sprint40: 40,
   marathon100: 100,
+  daily: Infinity, // 일일은 무한 모드 + 결정적 시드
 };
 const MODE_LABEL: Record<TetrisMode, string> = {
   classic: '클래식 (무한)',
   sprint40: '스프린트 40줄',
   marathon100: '마라톤 100줄',
+  daily: '📅 일일 챌린지',
 };
+
+/** 오늘 날짜 (YYYY-MM-DD) 를 결정적 시드로 변환 — 모든 유저가 같은 보드. */
+function todaySeed(): number {
+  const d = new Date().toISOString().slice(0, 10);
+  let h = 7;
+  for (const ch of d) h = ((h * 31) + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
 
 export function TetrisGame({ onEndGame }: Props) {
   const [mode, setMode] = useState<TetrisMode>('classic');
@@ -159,12 +169,17 @@ export function TetrisGame({ onEndGame }: Props) {
     setReportError(null);
     setSavedInfo(null);
     setClearTimeMs(0);
-    setState(createGame());
-  }, []);
+    setState(createGame(mode === 'daily' ? todaySeed() : undefined));
+  }, [mode]);
 
   function changeMode(m: TetrisMode) {
     setMode(m);
-    handleRestart();
+    startedAtRef.current = Date.now();
+    reportedRef.current = false;
+    setReportError(null);
+    setSavedInfo(null);
+    setClearTimeMs(0);
+    setState(createGame(m === 'daily' ? todaySeed() : undefined));
   }
 
   // 라인 클리어 시 펫이 dance — 직전 lines 와 비교 + 시각 효과
@@ -256,7 +271,7 @@ export function TetrisGame({ onEndGame }: Props) {
         />
 
         <div className="flex flex-wrap gap-2 mb-4">
-          {(['classic', 'sprint40', 'marathon100'] as TetrisMode[]).map((m) => (
+          {(['classic', 'sprint40', 'marathon100', 'daily'] as TetrisMode[]).map((m) => (
             <button
               key={m}
               type="button"
@@ -315,6 +330,7 @@ export function TetrisGame({ onEndGame }: Props) {
             <InfoBox label="레벨" value={String(state.level)} />
             <InfoBox label="라인" value={String(state.lines)} />
             <InfoBox label="속도" value={`${speedMultiplier(state.level, tier).toFixed(2)}×`} />
+            {state.combo >= 2 && <ComboMeter combo={state.combo} />}
             <NextPreview type={state.next} />
           </aside>
         </div>
@@ -459,6 +475,39 @@ function NextPreview({ type }: { type: TetrominoType }) {
             />
           )),
         )}
+      </div>
+    </div>
+  );
+}
+
+function ComboMeter({ combo }: { combo: number }) {
+  const color =
+    combo >= 5 ? '#fde047' : combo >= 3 ? '#f472b6' : combo >= 2 ? '#a855f7' : '#22d3ee';
+  const mult = combo >= 5 ? '×3' : combo >= 3 ? '×2' : combo >= 2 ? '×1.5' : '×1';
+  return (
+    <div
+      style={{
+        padding: 14,
+        background: `linear-gradient(135deg, ${color}33 0%, transparent 80%)`,
+        border: `2px solid ${color}`,
+        borderRadius: 8,
+        boxShadow: `0 0 24px ${color}55`,
+        animation: 'ds-combo-pulse 0.8s ease-in-out infinite',
+      }}
+    >
+      <Eyebrow>콤보</Eyebrow>
+      <div
+        className="mt-1 ds-tracking-tight ds-leading-tight"
+        style={{
+          fontSize: 'var(--text-2xl)',
+          fontWeight: 'var(--weight-black)',
+          color,
+        }}
+      >
+        ×{combo}
+      </div>
+      <div className="ds-text-xs ds-weight-semibold" style={{ color, marginTop: 4 }}>
+        점수 {mult}
       </div>
     </div>
   );

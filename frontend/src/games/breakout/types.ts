@@ -90,6 +90,14 @@ export type Brick = {
   color: string;
   /** 점수 (깼을 때 추가). 보통 maxHp * 10. */
   score: number;
+  /** 보스 벽돌 — 일반보다 크고, 좌우로 이동, 더 많은 hp. */
+  isBoss?: boolean;
+  /** 보스 너비 (일반 BRICK_W 와 별개) */
+  bossW?: number;
+  /** 보스 높이 */
+  bossH?: number;
+  /** 보스 이동 속도 (px/sec). 음수면 좌향, 양수면 우향. */
+  bossVx?: number;
 };
 
 export type Item = {
@@ -139,5 +147,5 @@ export type GameState = {
   >;
 };
 
-export const MAX_LEVEL = 3;
+export const MAX_LEVEL = 4;
 export const STARTING_LIVES = 3;

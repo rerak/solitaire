@@ -31,6 +31,20 @@ import {
   type Paddle,
 } from './types';
 
+// === Seedable RNG (일일 챌린지용) ===
+let rngState: number | null = null;
+export function setBreakoutSeed(seed: number | null): void {
+  rngState = seed === null ? null : seed >>> 0;
+}
+function brnd(): number {
+  if (rngState === null) return Math.random();
+  rngState = (rngState! + 0x6d2b79f5) >>> 0;
+  let t = rngState!;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
 export function createGame(level = 1): GameState {
   const paddle: Paddle = { x: FIELD_W / 2, w: PADDLE_BASE_W };
   const balls: Ball[] = [makeStuckBall(paddle)];
@@ -70,7 +84,7 @@ export function launchStuckBalls(state: GameState, levelSpeedScale = 1): void {
   for (const b of state.balls) {
     if (!b.stuck) continue;
     // 살짝 비스듬히 위로
-    const angle = (-Math.PI / 2) + (Math.random() - 0.5) * 0.6;
+    const angle = (-Math.PI / 2) + (brnd() - 0.5) * 0.6;
     b.vx = Math.cos(angle) * speed;
     b.vy = Math.sin(angle) * speed;
     b.stuck = false;
@@ -162,12 +176,28 @@ export function step(
     return true;
   });
 
+  // 보스 벽돌 — 좌우 이동 + 가장자리에서 반사
+  for (const br of state.bricks) {
+    if (!br.isBoss) continue;
+    const w = br.bossW ?? BRICK_W;
+    br.x += (br.bossVx ?? 0) * dt;
+    if (br.x < 12) {
+      br.x = 12;
+      br.bossVx = Math.abs(br.bossVx ?? 0);
+    } else if (br.x + w > FIELD_W - 12) {
+      br.x = FIELD_W - 12 - w;
+      br.bossVx = -Math.abs(br.bossVx ?? 0);
+    }
+  }
+
   // 레이저 이동 + 벽돌 충돌
   state.lasers = state.lasers.filter((l) => {
     l.y -= 700 * dt;
     if (l.y < 0) return false;
     for (const br of state.bricks) {
-      if (l.x >= br.x && l.x <= br.x + BRICK_W && l.y >= br.y && l.y <= br.y + BRICK_H) {
+      const w = br.isBoss ? (br.bossW ?? BRICK_W) : BRICK_W;
+      const h = br.isBoss ? (br.bossH ?? BRICK_H) : BRICK_H;
+      if (l.x >= br.x && l.x <= br.x + w && l.y >= br.y && l.y <= br.y + h) {
         damageBrick(state, br, now);
         return false; // 레이저 소멸
       }
@@ -244,8 +274,10 @@ function moveBall(state: GameState, b: Ball, dt: number): void {
   let hit: { brick: Brick; nx: number; ny: number } | null = null;
   for (const br of state.bricks) {
     if (br.hp <= 0) continue;
-    const cx = clamp(b.x, br.x, br.x + BRICK_W);
-    const cy = clamp(b.y, br.y, br.y + BRICK_H);
+    const bw = br.isBoss ? (br.bossW ?? BRICK_W) : BRICK_W;
+    const bh = br.isBoss ? (br.bossH ?? BRICK_H) : BRICK_H;
+    const cx = clamp(b.x, br.x, br.x + bw);
+    const cy = clamp(b.y, br.y, br.y + bh);
     const dx = b.x - cx;
     const dy = b.y - cy;
     if (dx * dx + dy * dy < BALL_R * BALL_R) {
@@ -290,8 +322,8 @@ function damageBrick(state: GameState, br: Brick, now: number): void {
       color: br.color,
     });
     // 아이템 드롭
-    if (Math.random() < ITEM_DROP_CHANCE) {
-      const type = ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)];
+    if (brnd() < ITEM_DROP_CHANCE) {
+      const type = ITEM_TYPES[Math.floor(brnd() * ITEM_TYPES.length)];
       state.items.push({
         type,
         x: br.x + BRICK_W / 2 - ITEM_W / 2,

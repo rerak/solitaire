@@ -19,7 +19,7 @@ function emptyBoard(): Board {
 }
 
 function randomType(): TetrominoType {
-  return ALL_TYPES[Math.floor(Math.random() * ALL_TYPES.length)];
+  return ALL_TYPES[Math.floor(rand() * ALL_TYPES.length)];
 }
 
 function spawnPiece(type: TetrominoType): Piece {
@@ -27,7 +27,13 @@ function spawnPiece(type: TetrominoType): Piece {
   return { type, x: 3, y: -1, rotation: 0 };
 }
 
-export function createGame(): GameState {
+export function createGame(seed?: number): GameState {
+  // 시드가 주어지면 결정적 RNG — 일일 챌린지 모드용
+  if (seed !== undefined) {
+    setSeed(seed);
+  } else {
+    resetSeed();
+  }
   return {
     board: emptyBoard(),
     current: spawnPiece(randomType()),
@@ -37,7 +43,27 @@ export function createGame(): GameState {
     level: 1,
     isGameOver: false,
     isPaused: false,
+    combo: 0,
+    lastClearCount: 0,
   };
+}
+
+// === Seedable RNG ===
+let rngState: number | null = null;
+function setSeed(seed: number) {
+  rngState = seed >>> 0;
+}
+function resetSeed() {
+  rngState = null;
+}
+function rand(): number {
+  if (rngState === null) return Math.random();
+  // mulberry32
+  rngState = (rngState + 0x6d2b79f5) >>> 0;
+  let t = rngState;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
 /** 어떤 위치/회전에서 piece 가 board 와 충돌하는지 확인. */
@@ -175,7 +201,14 @@ function lockAndAdvance(state: GameState): GameState {
   const [cleared, count] = clearLines(lockedBoard);
   const newLines = state.lines + count;
   const newLevel = Math.floor(newLines / 10) + 1;
-  const earned = lineScore(count, state.level);
+  // 콤보 계산 — 라인 클리어가 연속될 때마다 카운트, 없으면 0.
+  const newCombo = count > 0 ? state.combo + 1 : 0;
+  // 점수: 기본 lineScore × 콤보 보너스 (콤보 2 부터 1.5x, 3+ 부터 2x)
+  let comboMult = 1;
+  if (newCombo >= 5) comboMult = 3;
+  else if (newCombo >= 3) comboMult = 2;
+  else if (newCombo >= 2) comboMult = 1.5;
+  const earned = Math.floor(lineScore(count, state.level) * comboMult);
 
   const nextPiece = spawnPiece(state.next);
   const isGameOver = collides(cleared, nextPiece);
@@ -189,6 +222,8 @@ function lockAndAdvance(state: GameState): GameState {
     lines: newLines,
     level: newLevel,
     isGameOver,
+    combo: newCombo,
+    lastClearCount: count,
   };
 }
 

@@ -64,7 +64,16 @@ function useTick(active: boolean): void {
   }, [active]);
 }
 
+/** YYYY-MM-DD → 결정적 시드. 모든 유저가 같은 보드. */
+function todaySeed(): number {
+  const d = new Date().toISOString().slice(0, 10);
+  let h = 7;
+  for (const ch of d) h = ((h * 31) + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
+
 export function FreeCellGame({ design, onEndGame }: Props) {
+  const [isDaily, setIsDaily] = useState(false);
   const [state, setState] = useState<GameState>(() => createGame());
   const [history, setHistory] = useState<GameState[]>([]);
   const won = useMemo(() => isWon(state), [state]);
@@ -150,7 +159,16 @@ export function FreeCellGame({ design, onEndGame }: Props) {
   }
 
   function handleRestart() {
-    setState(createGame());
+    setState(createGame(isDaily ? { seed: todaySeed() } : {}));
+    setHistory([]);
+    setReported(false);
+    setReportError(null);
+  }
+
+  function toggleDaily() {
+    const next = !isDaily;
+    setIsDaily(next);
+    setState(createGame(next ? { seed: todaySeed() } : {}));
     setHistory([]);
     setReported(false);
     setReportError(null);
@@ -208,10 +226,17 @@ export function FreeCellGame({ design, onEndGame }: Props) {
     <div className="ds-page">
       <div ref={wrapperRef} className="ds-page__inner" style={{ maxWidth: wrapperMax }}>
         <PageHeader
-          eyebrow="FreeCell"
+          eyebrow={isDaily ? '📅 일일 챌린지' : 'FreeCell'}
           title="프리셀"
           actions={
             <>
+              <Button
+                variant="secondary"
+                onClick={toggleDaily}
+                title="모든 유저가 같은 보드를 푸는 일일 챌린지"
+              >
+                {isDaily ? '📅 일반 모드' : '📅 일일 챌린지'}
+              </Button>
               <Button
                 variant="secondary"
                 onClick={handleUndo}

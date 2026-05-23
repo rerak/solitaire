@@ -41,7 +41,44 @@ const LEVEL_3: LevelGrid = [
 
 const LEVELS: LevelGrid[] = [LEVEL_1, LEVEL_2, LEVEL_3];
 
+const BOSS_W = 240;
+const BOSS_H = 60;
+const BOSS_HP = 30;
+
 export function buildBricksForLevel(level: number): Brick[] {
+  // 4 스테이지 = 보스 — 좌우로 움직이는 큰 벽돌 + 가벼운 호위
+  if (level === 4) {
+    const bossX = (FIELD_W - BOSS_W) / 2;
+    const bossY = BRICK_TOP + 30;
+    const out: Brick[] = [
+      {
+        x: bossX,
+        y: bossY,
+        hp: BOSS_HP,
+        maxHp: BOSS_HP,
+        color: '#dc2626',
+        score: 500,
+        isBoss: true,
+        bossW: BOSS_W,
+        bossH: BOSS_H,
+        bossVx: 140,
+      },
+    ];
+    // 보스 좌우에 호위 — 3장씩
+    const escortStartY = bossY + BOSS_H + 24;
+    for (let i = 0; i < 6; i++) {
+      const col = i + 3;
+      out.push({
+        x: col * (BRICK_W + BRICK_GAP) + 24,
+        y: escortStartY,
+        hp: 2,
+        maxHp: 2,
+        color: COLORS_BY_HP[2] ?? '#facc15',
+        score: 20,
+      });
+    }
+    return out;
+  }
   const grid = LEVELS[(level - 1) % LEVELS.length];
   const totalGridW = COLS * BRICK_W + (COLS - 1) * BRICK_GAP;
   const startX = (FIELD_W - totalGridW) / 2;

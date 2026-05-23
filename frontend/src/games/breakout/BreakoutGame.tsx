@@ -14,6 +14,7 @@ import {
   effectsSummary,
   launchStuckBalls,
   maybeShootLaser,
+  setBreakoutSeed,
   step,
 } from './logic';
 import {
@@ -37,8 +38,17 @@ type Props = {
   onEndGame: () => void;
 };
 
+/** YYYY-MM-DD → 결정적 시드. 모든 유저가 같은 아이템 드롭을 경험. */
+function todaySeed(): number {
+  const d = new Date().toISOString().slice(0, 10);
+  let h = 7;
+  for (const ch of d) h = ((h * 31) + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
+
 export function BreakoutGame({ onEndGame }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isDaily, setIsDaily] = useState(false);
   const stateRef = useRef<GameState>(createGame(1));
   const inputRef = useRef<{ paddleX: number; launchRequested: boolean; pauseRequested: boolean }>({
     paddleX: FIELD_W / 2,
@@ -232,12 +242,24 @@ export function BreakoutGame({ onEndGame }: Props) {
   }, [phase, queryClient, auth]);
 
   const handleRestart = useCallback(() => {
+    setBreakoutSeed(isDaily ? todaySeed() : null);
     stateRef.current = createGame(1);
     startedAtRef.current = Date.now();
     reportedRef.current = false;
     setReportError(null);
     setBestInfo(null);
-  }, []);
+  }, [isDaily]);
+
+  function toggleDaily() {
+    const next = !isDaily;
+    setIsDaily(next);
+    setBreakoutSeed(next ? todaySeed() : null);
+    stateRef.current = createGame(1);
+    startedAtRef.current = Date.now();
+    reportedRef.current = false;
+    setReportError(null);
+    setBestInfo(null);
+  }
 
   const s = stateRef.current;
   const effects = useMemo(
@@ -251,10 +273,17 @@ export function BreakoutGame({ onEndGame }: Props) {
     <div className="ds-page">
       <div className="ds-page__inner" style={{ maxWidth: 980 }}>
         <PageHeader
-          eyebrow={`스테이지 ${s.level} / 3`}
+          eyebrow={isDaily ? '📅 일일 챌린지' : `스테이지 ${s.level} / 3`}
           title="벽돌깨기"
           actions={
             <>
+              <Button
+                variant="secondary"
+                onClick={toggleDaily}
+                title="모든 유저가 같은 아이템 드롭을 경험하는 일일 챌린지"
+              >
+                {isDaily ? '일반 모드' : '📅 일일'}
+              </Button>
               <Button variant="secondary" onClick={handleRestart}>
                 다시 시작
               </Button>
@@ -582,11 +611,25 @@ function drawGame(canvas: HTMLCanvasElement | null, s: GameState, now: number): 
   // 벽돌
   for (const br of s.bricks) {
     const alpha = 0.65 + 0.35 * (br.hp / br.maxHp);
+    const w = br.isBoss ? (br.bossW ?? BRICK_W) : BRICK_W;
+    const h = br.isBoss ? (br.bossH ?? BRICK_H) : BRICK_H;
     ctx.fillStyle = withAlpha(br.color, alpha);
-    ctx.fillRect(br.x, br.y, BRICK_W, BRICK_H);
+    ctx.fillRect(br.x, br.y, w, h);
     // 하이라이트
     ctx.fillStyle = 'rgba(255,255,255,0.15)';
-    ctx.fillRect(br.x, br.y, BRICK_W, 3);
+    ctx.fillRect(br.x, br.y, w, 3);
+    // 보스 HP 텍스트
+    if (br.isBoss) {
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 18px var(--font-sans, sans-serif)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`👹 ${br.hp} / ${br.maxHp}`, br.x + w / 2, br.y + h / 2);
+      // 보스 외곽 글로우
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(br.x, br.y, w, h);
+    }
   }
 
   // 아이템
