@@ -1777,6 +1777,23 @@ body {
   mix-blend-mode: screen;
 }
 
+/* 벚꽃 테마의 dawn 배경 변형 — soft-sun 을 핑크 톤으로 */
+[data-theme='theme_sakura'] .ds-hub-bg__soft-sun {
+  background: radial-gradient(
+    circle,
+    rgba(249, 168, 212, 0.55) 0%,
+    rgba(244, 114, 182, 0.25) 50%,
+    transparent 75%
+  );
+}
+[data-theme='theme_sakura'] .ds-hub-bg__cloud {
+  opacity: 0.55;
+  background:
+    radial-gradient(ellipse 60% 80% at 25% 50%, rgba(255, 220, 235, 0.85), transparent 70%),
+    radial-gradient(ellipse 50% 70% at 55% 40%, rgba(255, 230, 240, 0.9), transparent 70%),
+    radial-gradient(ellipse 50% 70% at 80% 55%, rgba(252, 215, 230, 0.8), transparent 70%);
+}
+
 [data-theme='space-dawn'] .ds-hub-bg__frame {
   mix-blend-mode: multiply;
   opacity: 0.25;

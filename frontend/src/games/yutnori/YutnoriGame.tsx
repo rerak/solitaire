@@ -9,6 +9,7 @@ import { playBgm, playSfx } from '../../shared/fx/sound';
 import { YutnoriSocket } from './socket';
 import { saveActiveYutnoriRoom, clearActiveYutnoriRoom } from './session';
 import { YutnoriBoard } from './YutnoriBoard';
+import { destinationFor } from './board';
 import {
   THROW_DISTANCE,
   THROW_LABEL,
@@ -131,14 +132,19 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
     sockRef.current?.rematch();
   }
 
-  const selectablePieceIds = useMemo(() => {
+  const { selectablePieceIds, destinationsByPiece } = useMemo(() => {
+    const emptyResult = {
+      selectablePieceIds: new Set<string>(),
+      destinationsByPiece: new Map<string, number>(),
+    };
     if (!state || !myTurn || state.phase !== 'move' || selectedThrowIdx === null)
-      return new Set<string>();
+      return emptyResult;
     const throwUsed = state.pending_throws[selectedThrowIdx];
-    if (!throwUsed) return new Set<string>();
+    if (!throwUsed) return emptyResult;
     const distance = THROW_DISTANCE[throwUsed];
     const me = state.players[playerIdx];
     const ids = new Set<string>();
+    const dest = new Map<string, number>();
 
     // 보드 위 stack 은 같이 움직이므로 위치당 대표 하나만 선택 가능하게.
     // 출발선(START=20) 의 말들은 stack 이 아니라 대기열이라 따로 처리.
@@ -148,7 +154,10 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
     // 출발선 — 한 번에 한 개만 내보낼 수 있으니 '첫 번째' 말만 선택 가능.
     // 빽도면 출발선 말은 안 됨.
     if (distance >= 0 && startPieces.length > 0) {
-      ids.add(`${startPieces[0].owner}-${startPieces[0].id}`);
+      const p = startPieces[0];
+      const key = `${p.owner}-${p.id}`;
+      ids.add(key);
+      dest.set(key, destinationFor(p.position, distance));
     }
 
     // 보드 위 — 같은 위치의 말들은 stack 이라 묶여 움직임. 위치당 첫 번째 하나만 표시.
@@ -156,9 +165,11 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
     for (const p of onBoard) {
       if (seenPositions.has(p.position)) continue;
       seenPositions.add(p.position);
-      ids.add(`${p.owner}-${p.id}`);
+      const key = `${p.owner}-${p.id}`;
+      ids.add(key);
+      dest.set(key, destinationFor(p.position, distance));
     }
-    return ids;
+    return { selectablePieceIds: ids, destinationsByPiece: dest };
   }, [state, myTurn, selectedThrowIdx, playerIdx]);
 
   function handleThrow() {
@@ -285,6 +296,8 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
             <YutnoriBoard
               state={state}
               selectablePieceIds={selectablePieceIds}
+              destinationsByPiece={destinationsByPiece}
+              myPlayerColor={playerColor(playerIdx)}
               onPieceClick={handlePieceClick}
             />
 

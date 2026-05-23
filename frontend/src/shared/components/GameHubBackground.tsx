@@ -22,6 +22,10 @@ const VARIANT_FROM_THEME: Record<string, Variant> = {
   'space-aurora': 'aurora',
   'space-plasma': 'plasma',
   'space-dawn': 'dawn',
+  // 상점 잠금해제 테마 — 배경 분위기 매핑
+  theme_sakura: 'dawn', // 밝은 파스텔 → 부드러운 태양 + 구름
+  theme_midnight: 'nebula', // 깊고 어두운 톤 → 차분한 우주
+  theme_ocean: 'aurora', // 흐르는 빛 띠 (오로라) 가 심해 흐름과 어울림
 };
 
 function useThemeId(): string {

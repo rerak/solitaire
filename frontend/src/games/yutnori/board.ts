@@ -156,3 +156,106 @@ export const SHORTCUT_LINES: [number, number][] = [
   [27, 26],
   [26, 20],
 ];
+
+// ============================================================
+// 보드 그래프 — 백엔드 backend/app/games/yutnori/board.py 와 동일.
+// 클라이언트에서도 destination 계산이 필요해서 포트.
+// ============================================================
+
+/** 가상 도착 노드 — piece.position == GOAL 이면 완주 상태. */
+export const GOAL = -1;
+export const START = 20;
+
+type NodeRule = {
+  default_next: number;
+  shortcut_next?: number;
+  is_corner_choice?: boolean;
+};
+
+const BOARD_GRAPH: Record<number, NodeRule> = {
+  20: { default_next: 1 },
+  1: { default_next: 2 },
+  2: { default_next: 3 },
+  3: { default_next: 4 },
+  4: { default_next: 5 },
+  5: { default_next: 6, shortcut_next: 21, is_corner_choice: true },
+  6: { default_next: 7 },
+  7: { default_next: 8 },
+  8: { default_next: 9 },
+  9: { default_next: 10 },
+  10: { default_next: 11, shortcut_next: 23, is_corner_choice: true },
+  11: { default_next: 12 },
+  12: { default_next: 13 },
+  13: { default_next: 14 },
+  14: { default_next: 15 },
+  15: { default_next: 16, is_corner_choice: true },
+  16: { default_next: 17 },
+  17: { default_next: 18 },
+  18: { default_next: 19 },
+  19: { default_next: GOAL },
+  21: { default_next: 22 },
+  22: { default_next: 28 },
+  23: { default_next: 24 },
+  24: { default_next: 28 },
+  28: { default_next: 27 },
+  27: { default_next: 26 },
+  26: { default_next: GOAL },
+  25: { default_next: 26 },
+};
+
+// 빽도(-1) 시 들어온 길 한 칸 뒤. 백엔드 _DIAG_PREV 그대로.
+const DIAG_PREV: Record<number, number> = {
+  21: 5,
+  22: 21,
+  23: 10,
+  24: 23,
+  28: 22,
+  27: 28,
+  26: 27,
+};
+
+function isCornerChoice(pos: number): boolean {
+  const r = BOARD_GRAPH[pos];
+  return !!(r && r.is_corner_choice && r.shortcut_next !== undefined);
+}
+
+function nextPosition(pos: number, takeShortcut = false): number {
+  if (pos === GOAL) return GOAL;
+  const r = BOARD_GRAPH[pos];
+  if (!r) return GOAL;
+  if (takeShortcut && r.shortcut_next !== undefined) return r.shortcut_next;
+  return r.default_next;
+}
+
+function prevPosition(pos: number): number {
+  const idx = OUTER_ORDER.indexOf(pos);
+  if (idx >= 0) {
+    return OUTER_ORDER[(idx - 1 + OUTER_ORDER.length) % OUTER_ORDER.length];
+  }
+  return DIAG_PREV[pos] ?? pos;
+}
+
+/**
+ * start 에서 steps 칸 진행했을 때의 최종 위치.
+ * 모서리에 정확히 도착하면 자동으로 지름길을 탄다 (백엔드 compute_path 와 일치).
+ * 빽도(steps<0) 는 들어온 길 역행.
+ */
+export function destinationFor(start: number, steps: number): number {
+  if (steps === 0) return start;
+  if (start === GOAL) return GOAL;
+  let pos = start;
+  if (steps > 0) {
+    for (let i = 0; i < steps; i++) {
+      const takeShort = i === 0 && isCornerChoice(pos);
+      pos = nextPosition(pos, takeShort);
+      if (pos === GOAL) break;
+    }
+  } else {
+    for (let i = 0; i < -steps; i++) {
+      const next = prevPosition(pos);
+      if (next === pos) break;
+      pos = next;
+    }
+  }
+  return pos;
+}

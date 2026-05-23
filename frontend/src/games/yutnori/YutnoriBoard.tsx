@@ -1,11 +1,19 @@
 import type { GameState, Piece } from './types';
 import { playerColor } from './types';
-import { NODES, NODE_BY_ID, SHORTCUT_LINES } from './board';
+import { GOAL, NODES, NODE_BY_ID, SHORTCUT_LINES } from './board';
 
 type Props = {
   state: GameState;
   /** 현재 플레이어가 선택 가능한 말 id 들 (대답상 highlightable) */
   selectablePieceIds?: Set<string>;
+  /**
+   * 윷 결과 선택 후, 각 선택 가능한 말이 이동할 목적지 노드 id.
+   * key = pieceKey, value = destination node id (GOAL=-1 이면 완주 위치).
+   * 보드에 ghost 마커로 표시한다.
+   */
+  destinationsByPiece?: Map<string, number>;
+  /** 내 팀 색 — destination 마커에 사용 */
+  myPlayerColor?: string;
   /** 사용자가 자기 말을 클릭했을 때 */
   onPieceClick?: (piece: Piece) => void;
   /** 강조 (방금 선택된 말) */
@@ -19,6 +27,8 @@ function pieceKey(p: Piece): string {
 export function YutnoriBoard({
   state,
   selectablePieceIds,
+  destinationsByPiece,
+  myPlayerColor = '#22d3ee',
   onPieceClick,
   highlightedPieceKey,
 }: Props) {
@@ -89,6 +99,92 @@ export function YutnoriBoard({
             strokeLinecap="round"
           />
         ));
+      })()}
+
+      {/* === 이동 가능한 목적지 미리보기 — 윷 결과 선택 시 표시 === */}
+      {destinationsByPiece && destinationsByPiece.size > 0 && (() => {
+        // 같은 목적지를 가진 말이 여럿이면 한 번만 그림.
+        const uniqueDests = [...new Set(destinationsByPiece.values())];
+        return uniqueDests.map((destId, i) => {
+          if (destId === GOAL) {
+            // 완주 — START(20) 노드 위쪽에 별 + "완주" 라벨
+            const startNode = NODE_BY_ID[20];
+            if (!startNode) return null;
+            return (
+              <g
+                key={`dest-goal-${i}`}
+                style={{ pointerEvents: 'none' }}
+                className="ds-yut-dest-marker"
+              >
+                <circle
+                  cx={startNode.x + 8}
+                  cy={startNode.y - 6}
+                  r={3.5}
+                  fill={myPlayerColor}
+                  opacity={0.9}
+                />
+                <text
+                  x={startNode.x + 8}
+                  y={startNode.y - 4.7}
+                  fontSize={3.5}
+                  textAnchor="middle"
+                  fill="#fff"
+                  fontWeight="bold"
+                  style={{ pointerEvents: 'none' }}
+                >
+                  ★
+                </text>
+                <text
+                  x={startNode.x + 8}
+                  y={startNode.y - 11}
+                  fontSize={2.4}
+                  textAnchor="middle"
+                  fill={myPlayerColor}
+                  fontWeight="bold"
+                  style={{ pointerEvents: 'none' }}
+                >
+                  완주
+                </text>
+              </g>
+            );
+          }
+          const node = NODE_BY_ID[destId];
+          if (!node) return null;
+          return (
+            <g
+              key={`dest-${destId}-${i}`}
+              style={{ pointerEvents: 'none' }}
+              className="ds-yut-dest-marker"
+            >
+              {/* 펄스하는 외곽 링 */}
+              <circle
+                cx={node.x}
+                cy={node.y}
+                r={5}
+                fill="none"
+                stroke={myPlayerColor}
+                strokeWidth={0.7}
+                strokeDasharray="1.5 1"
+                opacity={0.95}
+              >
+                <animate
+                  attributeName="r"
+                  values="5;7;5"
+                  dur="1.2s"
+                  repeatCount="indefinite"
+                />
+                <animate
+                  attributeName="opacity"
+                  values="0.95;0.35;0.95"
+                  dur="1.2s"
+                  repeatCount="indefinite"
+                />
+              </circle>
+              {/* 내부 반투명 색 표시 */}
+              <circle cx={node.x} cy={node.y} r={4.5} fill={myPlayerColor} opacity={0.18} />
+            </g>
+          );
+        });
       })()}
 
       {/* 노드 원 */}
