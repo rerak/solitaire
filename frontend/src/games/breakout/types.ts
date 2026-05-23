@@ -12,7 +12,7 @@ export const PADDLE_BASE_W = 110;
 export const PADDLE_H = 14;
 
 export const BALL_R = 8;
-export const BALL_BASE_SPEED = 360; // px/sec, level 1 기준
+export const BALL_BASE_SPEED = 420; // px/sec, level 1 기준 — 빠릿하게
 
 export const ITEM_W = 24;
 export const ITEM_H = 24;
