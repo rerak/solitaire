@@ -67,6 +67,15 @@ def init_db() -> None:
     else:
         command.upgrade(cfg, "head")
 
+    # 운영자 슈퍼 계정 — 매 시작마다 idempotent 하게 보강.
+    try:
+        from ..scripts.seed_super import seed_super_account
+        seed_super_account()
+    except Exception:
+        # 시드 실패가 앱 시작을 막아서는 안 됨 — 그냥 로깅하고 진행.
+        import logging
+        logging.getLogger(__name__).exception("[init_db] seed_super failed")
+
 
 # alembic 도입 이전에 모델에 추가됐던 컬럼들을 위한 일회성 안전망.
 # baseline migration 은 "현재 모델 = 현재 스키마" 라고 가정하므로, 운영 DB 가
