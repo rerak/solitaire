@@ -346,10 +346,50 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
           </aside>
         </div>
 
-        <p className="ds-caption mt-6">
+        <p className="ds-caption mt-6 ds-hidden-on-mobile">
           ← → 좌우 · ↑ 회전 · ↓ 소프트 드롭 · Space 하드 드롭 · Z 반대 회전 · P 일시정지
         </p>
+
+        {/* 모바일 전용 컨트롤 패드 — 키보드 없는 환경에서 조작 가능. */}
+        <MobileControls
+          onLeft={() => setState(tryMove(state, -1, 0))}
+          onRight={() => setState(tryMove(state, 1, 0))}
+          onSoftDrop={() => setState(softDrop(state))}
+          onRotate={() => setState(tryRotate(state, 1))}
+          onHardDrop={() => setState(hardDrop(state))}
+          onHold={() => setState(holdPiece(state))}
+          disabled={state.isGameOver || state.isPaused}
+        />
       </div>
+    </div>
+  );
+}
+
+function MobileControls({
+  onLeft,
+  onRight,
+  onSoftDrop,
+  onRotate,
+  onHardDrop,
+  onHold,
+  disabled,
+}: {
+  onLeft: () => void;
+  onRight: () => void;
+  onSoftDrop: () => void;
+  onRotate: () => void;
+  onHardDrop: () => void;
+  onHold: () => void;
+  disabled: boolean;
+}) {
+  return (
+    <div className="ds-tetris-pad" aria-label="모바일 컨트롤 패드">
+      <button type="button" onClick={onHold} disabled={disabled} className="ds-tetris-pad__btn">HOLD</button>
+      <button type="button" onClick={onRotate} disabled={disabled} className="ds-tetris-pad__btn ds-tetris-pad__btn--accent">⟳</button>
+      <button type="button" onClick={onHardDrop} disabled={disabled} className="ds-tetris-pad__btn ds-tetris-pad__btn--accent">⤓</button>
+      <button type="button" onClick={onLeft} disabled={disabled} className="ds-tetris-pad__btn">←</button>
+      <button type="button" onClick={onSoftDrop} disabled={disabled} className="ds-tetris-pad__btn">↓</button>
+      <button type="button" onClick={onRight} disabled={disabled} className="ds-tetris-pad__btn">→</button>
     </div>
   );
 }

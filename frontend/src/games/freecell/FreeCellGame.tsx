@@ -130,10 +130,14 @@ export function FreeCellGame({ design, onEndGame }: Props) {
     setState(next);
   }
 
+  // 모바일에서 HTML5 drag&drop 이 안 되므로 탭으로 선택 → 탭으로 이동 패턴도 지원.
+  const [selected, setSelected] = useState<{ cardId: string; source: FreeCellPileId } | null>(null);
+
   function handleDragStart(e: React.DragEvent, cardId: string, source: FreeCellPileId) {
     e.dataTransfer.setData('text/card-id', cardId);
     e.dataTransfer.setData('text/source', JSON.stringify(source));
     e.dataTransfer.effectAllowed = 'move';
+    setSelected(null);
   }
   function handleDragOver(e: React.DragEvent) {
     e.preventDefault();
@@ -153,6 +157,31 @@ export function FreeCellGame({ design, onEndGame }: Props) {
     const next = moveCard(state, source, cardId, dest);
     if (next) push(next);
   }
+
+  function handleCardTap(cardId: string, source: FreeCellPileId) {
+    if (selected && selected.cardId === cardId) {
+      setSelected(null);
+      return;
+    }
+    if (selected) {
+      // 이미 다른 카드를 선택 중 — 탭한 카드의 위치(source) 를 목적지로 이동 시도.
+      const next = moveCard(state, selected.source, selected.cardId, source);
+      if (next) {
+        push(next);
+        setSelected(null);
+        return;
+      }
+    }
+    setSelected({ cardId, source });
+  }
+
+  function handleDropZoneClick(dest: FreeCellPileId) {
+    if (!selected) return;
+    const next = moveCard(state, selected.source, selected.cardId, dest);
+    setSelected(null);
+    if (next) push(next);
+  }
+
   function handleDoubleClick(cardId: string, source: FreeCellPileId) {
     const target = autoFoundationTarget(state, cardId);
     if (!target) return;
@@ -323,6 +352,7 @@ export function FreeCellGame({ design, onEndGame }: Props) {
                   height={cardH}
                   onDragOver={handleDragOver}
                   onDrop={(e) => handleDrop(e, dest)}
+                  onClick={() => handleDropZoneClick(dest)}
                 >
                   {card ? (
                     <CardView
@@ -331,7 +361,9 @@ export function FreeCellGame({ design, onEndGame }: Props) {
                       cardW={cardW}
                       draggable
                       onDragStart={(e, id) => handleDragStart(e, id, dest)}
+                      onClick={(id) => handleCardTap(id, dest)}
                       onDoubleClick={(id) => handleDoubleClick(id, dest)}
+                      highlighted={selected?.cardId === card.id}
                     />
                   ) : (
                     <div className="ds-pile-slot__label">자유</div>
@@ -356,6 +388,7 @@ export function FreeCellGame({ design, onEndGame }: Props) {
                   height={cardH}
                   onDragOver={handleDragOver}
                   onDrop={(e) => handleDrop(e, dest)}
+                  onClick={() => handleDropZoneClick(dest)}
                 >
                   {top ? (
                     <CardView
@@ -364,7 +397,9 @@ export function FreeCellGame({ design, onEndGame }: Props) {
                       cardW={cardW}
                       draggable
                       onDragStart={(e, id) => handleDragStart(e, id, dest)}
+                      onClick={(id) => handleCardTap(id, dest)}
                       onDoubleClick={(id) => handleDoubleClick(id, dest)}
+                      highlighted={selected?.cardId === top.id}
                     />
                   ) : (
                     <div
@@ -402,6 +437,7 @@ export function FreeCellGame({ design, onEndGame }: Props) {
                     hideBorder={col.length > 0}
                     onDragOver={handleDragOver}
                     onDrop={(e) => handleDrop(e, dest)}
+                    onClick={col.length === 0 ? () => handleDropZoneClick(dest) : undefined}
                   >
                     {col.map((card, idx) => (
                       <CardView
@@ -412,7 +448,9 @@ export function FreeCellGame({ design, onEndGame }: Props) {
                         stackOffset={idx * upOffset}
                         draggable
                         onDragStart={(e, id) => handleDragStart(e, id, dest)}
+                        onClick={(id) => handleCardTap(id, dest)}
                         onDoubleClick={(id) => handleDoubleClick(id, dest)}
+                        highlighted={selected?.cardId === card.id}
                       />
                     ))}
                   </PileSlot>

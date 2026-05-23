@@ -18,6 +18,8 @@ type Props = {
   cardW: number;
   onDragStart?: (e: React.DragEvent, cardId: string) => void;
   onDragEnd?: () => void;
+  /** 짧은 탭/클릭 — 모바일에서 드래그가 안 되므로 선택 패턴 지원용. */
+  onClick?: (cardId: string) => void;
   onDoubleClick?: (cardId: string) => void;
   draggable?: boolean;
   stackOffset?: number;
@@ -31,6 +33,7 @@ export function CardView({
   cardW,
   onDragStart,
   onDragEnd,
+  onClick,
   onDoubleClick,
   draggable,
   stackOffset = 0,
@@ -59,6 +62,14 @@ export function CardView({
       draggable={draggable}
       onDragStart={(e) => onDragStart?.(e, card.id)}
       onDragEnd={() => onDragEnd?.()}
+      onClick={(e) => {
+        // 드래그 시작 직후의 mouseup → click 충돌 방지: dataTransfer 가 있으면 무시.
+        // 일반 탭은 통과.
+        if (onClick) {
+          e.stopPropagation();
+          onClick(card.id);
+        }
+      }}
       onDoubleClick={() => onDoubleClick?.(card.id)}
       className={className}
       data-suit={red ? 'red' : 'black'}
@@ -70,6 +81,7 @@ export function CardView({
         borderColor: border ?? 'transparent',
         borderStyle: border ? 'solid' : 'none',
         borderWidth: border ? 1 : 0,
+        touchAction: 'manipulation',
       }}
     >
       <FaceContent card={card} face={design.face} cardW={cardW} />

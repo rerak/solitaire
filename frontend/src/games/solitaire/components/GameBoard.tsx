@@ -11,6 +11,7 @@ import {
   autoFoundationTarget,
   drawFromStock,
   elapsedSeconds,
+  findCard,
   isAutoCompletable,
   isWon,
   moveCard,
@@ -319,13 +320,20 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
 
   const handleStockClick = withClearHint(() => push(drawFromStock(state)));
 
-  // 드래그 중인 카드 ID — 다른 곳에 valid drop 시각 표시
+  // 드래그 중인 카드 ID (데스크탑 드래그) + 선택된 카드 ID (모바일 탭).
+  // HTML5 drag&drop 은 모바일에서 작동 안 하므로, 모바일에서는 카드 탭으로 선택 →
+  // 가능한 drop zone 탭으로 이동하는 패턴을 함께 지원한다.
   const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+
+  // valid-target 시각 표시 + drop 시 사용할 카드 ID — 드래그 중이거나 선택 중인 것.
+  const activeCardId = draggingCardId ?? selectedCardId;
 
   function handleDragStart(e: React.DragEvent, cardId: string) {
     e.dataTransfer.setData('text/card-id', cardId);
     e.dataTransfer.effectAllowed = 'move';
     setDraggingCardId(cardId);
+    setSelectedCardId(null); // 드래그 시작하면 탭-선택은 해제
   }
 
   function handleDragEnd() {
@@ -340,17 +348,48 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   const handleDrop = withClearHint((e: React.DragEvent, target: PileId) => {
     e.preventDefault();
     setDraggingCardId(null);
-    // dataTransfer 에서 못 가져오면 (브라우저 글리치) draggingCardId 폴백
     const cardId = e.dataTransfer.getData('text/card-id') || draggingCardId || '';
     if (!cardId) return;
     const next = moveCard(state, cardId, target);
     if (next !== state) push(next);
   });
 
-  // 드래그 중인 카드가 이 pile 로 갈 수 있는지 (시각 표시용)
+  // 모바일 — drop zone (foundation/tableau) 탭. 선택된 카드가 있으면 이동.
+  const handleDropZoneClick = withClearHint((target: PileId) => {
+    if (!selectedCardId) return;
+    const next = moveCard(state, selectedCardId, target);
+    setSelectedCardId(null);
+    if (next !== state) push(next);
+  });
+
+  // 카드 탭(클릭) — 모바일/데스크탑 공통. 데스크탑에서 드래그가 우선이지만,
+  // 짧은 탭이면 선택/해제 토글로 동작.
+  const handleCardTap = withClearHint((cardId: string) => {
+    if (selectedCardId === cardId) {
+      // 같은 카드 다시 탭 — 선택 해제
+      setSelectedCardId(null);
+      return;
+    }
+    if (selectedCardId) {
+      // 다른 카드가 선택된 상태에서 새 카드 탭 → 그 카드 위치(pile) 를 target 으로.
+      const located = findCard(state, cardId);
+      if (located) {
+        const next = moveCard(state, selectedCardId, located.pile);
+        if (next !== state) {
+          push(next);
+          setSelectedCardId(null);
+          return;
+        }
+      }
+    }
+    // 이동 못 했거나 첫 탭 — 선택
+    setSelectedCardId(cardId);
+  });
+
+  // 드래그 중인 / 선택된 카드가 이 pile 로 갈 수 있는지 (시각 표시용)
   function isValidDropTarget(target: PileId): boolean {
-    if (!draggingCardId) return false;
-    const next = moveCard(state, draggingCardId, target);
+    if (!activeCardId) return false;
+    const next = moveCard(state, activeCardId, target);
     return next !== state;
   }
 
@@ -616,8 +655,12 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                   draggable
                   onDragStart={handleDragStart}
                   onDragEnd={handleDragEnd}
+                  onClick={handleCardTap}
                   onDoubleClick={handleDoubleClick}
-                  highlighted={highlightedCardId === state.waste[state.waste.length - 1].id}
+                  highlighted={
+                    highlightedCardId === state.waste[state.waste.length - 1].id ||
+                    selectedCardId === state.waste[state.waste.length - 1].id
+                  }
                 />
               )}
             </PileSlot>
@@ -646,6 +689,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                   style={{ animationDelay: won ? `${i * 80}ms` : undefined }}
                   onDragOver={handleDragOver}
                   onDrop={(e) => handleDrop(e, target)}
+                  onClick={() => handleDropZoneClick(target)}
                 >
                   <PileSlot
                     width={cardW}
@@ -660,8 +704,9 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                         draggable
                         onDragStart={handleDragStart}
                         onDragEnd={handleDragEnd}
+                        onClick={handleCardTap}
                         onDoubleClick={handleDoubleClick}
-                        highlighted={highlightedCardId === top.id}
+                        highlighted={highlightedCardId === top.id || selectedCardId === top.id}
                       />
                     ) : (
                       <div className="ds-pile-slot__label">A</div>
@@ -692,6 +737,13 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                   // 컬럼 전체를 drop 가능 영역으로 — 카드 쌓인 가장 아래쪽에 떨어뜨려도 인식
                   onDragOver={handleDragOver}
                   onDrop={(e) => handleDrop(e, target)}
+                  // 빈 컬럼에 click → 선택된 카드 이동.
+                  // 카드 있는 컬럼은 onClick 이 자식 카드에서 처리.
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget && col.length === 0) {
+                      handleDropZoneClick(target);
+                    }
+                  }}
                 >
                   <PileSlot
                     width={cardW}
@@ -720,8 +772,13 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                           draggable={card.faceUp}
                           onDragStart={handleDragStart}
                           onDragEnd={handleDragEnd}
+                          onClick={card.faceUp ? handleCardTap : undefined}
                           onDoubleClick={handleDoubleClick}
-                          highlighted={highlightedCardId === card.id || isTopHighlighted}
+                          highlighted={
+                            highlightedCardId === card.id ||
+                            isTopHighlighted ||
+                            selectedCardId === card.id
+                          }
                         />
                       );
                     })}

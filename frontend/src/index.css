@@ -3545,6 +3545,50 @@ body {
   100% { background-position: -200% 0; }
 }
 
+/* === 테트리스 모바일 컨트롤 패드 === */
+.ds-tetris-pad {
+  display: none; /* 데스크탑에서는 숨김 */
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px;
+  background: var(--color-canvas-elevated);
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+}
+.ds-tetris-pad__btn {
+  padding: 14px 0;
+  background: var(--color-canvas);
+  color: var(--color-ink-on-canvas);
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background 80ms ease;
+}
+.ds-tetris-pad__btn:active:not(:disabled) {
+  background: var(--color-primary);
+  color: #fff;
+  transform: scale(0.97);
+}
+.ds-tetris-pad__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ds-tetris-pad__btn--accent {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+@media (max-width: 900px) and (pointer: coarse), (max-width: 600px) {
+  .ds-tetris-pad { display: grid; }
+  .ds-hidden-on-mobile { display: none; }
+}
+
 /* === 모바일 추가 조정 === */
 @media (max-width: 600px) {
   /* 페이지 패딩 줄이고 헤더 폰트 다이얼 다운 */

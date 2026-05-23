@@ -127,9 +127,21 @@ export function BreakoutGame({ onEndGame }: Props) {
   function handleCanvasTouchMove(e: React.TouchEvent<HTMLCanvasElement>) {
     const c = canvasRef.current;
     if (!c || e.touches.length === 0) return;
+    // 페이지 스크롤 방지 — paddle 움직일 때 페이지가 같이 스크롤되지 않게.
+    e.preventDefault();
     const rect = c.getBoundingClientRect();
     const x = ((e.touches[0].clientX - rect.left) / rect.width) * FIELD_W;
     inputRef.current.paddleX = Math.max(0, Math.min(FIELD_W, x));
+  }
+
+  // 첫 터치 시점에도 paddle 위치 즉시 갱신 + 발사 신호.
+  function handleCanvasTouchStart(e: React.TouchEvent<HTMLCanvasElement>) {
+    const c = canvasRef.current;
+    if (!c || e.touches.length === 0) return;
+    const rect = c.getBoundingClientRect();
+    const x = ((e.touches[0].clientX - rect.left) / rect.width) * FIELD_W;
+    inputRef.current.paddleX = Math.max(0, Math.min(FIELD_W, x));
+    inputRef.current.launchRequested = true;
   }
 
   // ====== 게임 루프 ======
@@ -329,6 +341,7 @@ export function BreakoutGame({ onEndGame }: Props) {
             height={FIELD_H}
             onMouseMove={handleCanvasMouseMove}
             onClick={handleCanvasClick}
+            onTouchStart={handleCanvasTouchStart}
             onTouchMove={handleCanvasTouchMove}
             style={{
               display: 'block',
