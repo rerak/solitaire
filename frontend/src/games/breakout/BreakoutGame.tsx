@@ -6,6 +6,7 @@ import { playBgm, playSfx } from '../../shared/fx/sound';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
+import { matchesBinding } from '../../shared/keybindings';
 import { completeBreakoutGame } from './api';
 import {
   advanceLevel,
@@ -85,23 +86,21 @@ export function BreakoutGame({ onEndGame }: Props) {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.repeat) return;
-      const k = e.key.toLowerCase();
-      if (k === ' ' || k === 'enter') {
+      if (matchesBinding(e, 'breakout.launch') || e.key === 'Enter') {
         e.preventDefault();
         inputRef.current.launchRequested = true;
-      } else if (k === 'p') {
+      } else if (matchesBinding(e, 'breakout.pause')) {
         e.preventDefault();
         inputRef.current.pauseRequested = true;
-      } else if (k === 'arrowleft' || k === 'a') {
+      } else if (matchesBinding(e, 'breakout.left')) {
         keyHeldRef.current.left = true;
-      } else if (k === 'arrowright' || k === 'd') {
+      } else if (matchesBinding(e, 'breakout.right')) {
         keyHeldRef.current.right = true;
       }
     }
     function onKeyUp(e: KeyboardEvent) {
-      const k = e.key.toLowerCase();
-      if (k === 'arrowleft' || k === 'a') keyHeldRef.current.left = false;
-      if (k === 'arrowright' || k === 'd') keyHeldRef.current.right = false;
+      if (matchesBinding(e, 'breakout.left')) keyHeldRef.current.left = false;
+      if (matchesBinding(e, 'breakout.right')) keyHeldRef.current.right = false;
     }
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);

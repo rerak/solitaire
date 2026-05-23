@@ -10,6 +10,7 @@ import { CardView } from '../../shared/cards/CardView';
 import { PileSlot } from '../../shared/cards/PileSlot';
 import type { CardDesign } from '../../shared/cards/designs';
 import { suitSymbol } from '../../shared/cards/helpers';
+import { matchesBinding } from '../../shared/keybindings';
 import { completeFreeCellGame } from './api';
 import {
   autoFoundationTarget,
@@ -205,10 +206,10 @@ export function FreeCellGame({ design, onEndGame }: Props) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.isContentEditable) return;
-      if (e.key === 'r' || e.key === 'R') {
+      if (matchesBinding(e, 'freecell.undo')) {
         e.preventDefault();
         handleUndo();
-      } else if (e.key === 'h' || e.key === 'H') {
+      } else if (matchesBinding(e, 'freecell.hint')) {
         e.preventDefault();
         showHint();
       }

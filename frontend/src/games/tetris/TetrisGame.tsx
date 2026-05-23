@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { triggerFx } from '../../shared/fx/effectsBus';
 import { playBgm, playSfx } from '../../shared/fx/sound';
+import { matchesBinding } from '../../shared/keybindings';
 import { completeTetrisGame } from './api';
 import type { GameCompleteResponse } from '../../shared/api/games';
 import { Button } from '../../shared/components/Button';
@@ -109,46 +110,33 @@ export function TetrisGame({ onEndGame }: Props) {
       const s = stateRef.current;
       if (s.isGameOver) return;
       // 일시정지 토글은 항상 허용
-      if (e.key === 'p' || e.key === 'P') {
+      if (matchesBinding(e, 'tetris.pause')) {
         e.preventDefault();
         setState(togglePause(s));
         return;
       }
       if (s.isPaused) return;
-      switch (e.key) {
-        case 'ArrowLeft':
-          e.preventDefault();
-          setState(tryMove(s, -1, 0));
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          setState(tryMove(s, 1, 0));
-          break;
-        case 'ArrowDown':
-          e.preventDefault();
-          setState(softDrop(s));
-          break;
-        case 'ArrowUp':
-        case 'x':
-        case 'X':
-          e.preventDefault();
-          setState(tryRotate(s, 1));
-          break;
-        case 'z':
-        case 'Z':
-          e.preventDefault();
-          setState(tryRotate(s, -1));
-          break;
-        case ' ':
-          e.preventDefault();
-          setState(hardDrop(s));
-          break;
-        case 'q':
-        case 'Q':
-        case 'Shift':
-          e.preventDefault();
-          setState(holdPiece(s));
-          break;
+      if (matchesBinding(e, 'tetris.left')) {
+        e.preventDefault();
+        setState(tryMove(s, -1, 0));
+      } else if (matchesBinding(e, 'tetris.right')) {
+        e.preventDefault();
+        setState(tryMove(s, 1, 0));
+      } else if (matchesBinding(e, 'tetris.down')) {
+        e.preventDefault();
+        setState(softDrop(s));
+      } else if (matchesBinding(e, 'tetris.rotate-cw')) {
+        e.preventDefault();
+        setState(tryRotate(s, 1));
+      } else if (matchesBinding(e, 'tetris.rotate-ccw')) {
+        e.preventDefault();
+        setState(tryRotate(s, -1));
+      } else if (matchesBinding(e, 'tetris.hard-drop')) {
+        e.preventDefault();
+        setState(hardDrop(s));
+      } else if (matchesBinding(e, 'tetris.hold')) {
+        e.preventDefault();
+        setState(holdPiece(s));
       }
     }
     window.addEventListener('keydown', handleKey);

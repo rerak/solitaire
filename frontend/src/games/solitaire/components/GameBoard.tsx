@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../shared/auth/AuthContext';
 import { triggerFx } from '../../../shared/fx/effectsBus';
 import { playBgm, playSfx } from '../../../shared/fx/sound';
+import { matchesBinding } from '../../../shared/keybindings';
 import { HiOutlineEye, HiOutlineLightBulb, HiOutlineBolt, HiOutlineSparkles } from 'react-icons/hi2';
 import type { CardDesign } from '../../../shared/cards/designs';
 import type { GameState, PileId } from '../types';
@@ -226,10 +227,10 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
       const tag = t?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || t?.isContentEditable) return;
       if (won || autoPlaying) return;
-      if (e.key === 'h' || e.key === 'H') {
+      if (matchesBinding(e, 'solitaire.hint')) {
         e.preventDefault();
         handleHint();
-      } else if (e.key === 'r' || e.key === 'R') {
+      } else if (matchesBinding(e, 'solitaire.undo')) {
         e.preventDefault();
         handleUndoRef.current();
       }

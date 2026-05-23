@@ -15,7 +15,7 @@ import { useCharacter } from '../character/CharacterContext';
 import { isBgmEnabled, isSfxEnabled, playBgm, playSfx, setBgmEnabled, setSfxEnabled, stopBgm } from '../fx/sound';
 import { ChoiceCard } from './ChoiceCard';
 import { PageHeader } from './PageHeader';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const FACE_LABEL: Record<FaceVariant, string> = {
   classic: '클래식',
@@ -84,6 +84,14 @@ export function SettingsPage({
           tagline="메인 화면 3D 공간에서 걸어다니는 캐릭터의 외형을 골라보세요."
         >
           <CharacterEditor />
+        </Section>
+
+        <Section
+          eyebrow="키 바인딩"
+          title="게임별 단축키"
+          tagline="원하는 키로 바꿔서 더 편하게 플레이하세요. 변경 시 자동 저장."
+        >
+          <KeyBindingsEditor />
         </Section>
 
         <Section
@@ -358,6 +366,163 @@ function SliderRow({
         {display}
       </span>
     </label>
+  );
+}
+
+// =====================================================================
+// 키 바인딩 편집기 — 게임별 단축키 변경
+// =====================================================================
+
+import {
+  ACTION_CATALOG,
+  DEFAULT_BINDINGS,
+  GAME_LABELS,
+  displayKey,
+  getAllBindings,
+  resetBindings,
+  setBinding,
+  subscribeBindings,
+  type GameAction,
+} from '../keybindings';
+
+function KeyBindingsEditor() {
+  // 외부 store 가 listeners 통지 — useState + subscribe 로 리렌더 유도
+  const [bindings, setBindings] = useState(() => getAllBindings());
+  useEffect(() => {
+    const unsub = subscribeBindings(() => setBindings(getAllBindings()));
+    return unsub;
+  }, []);
+
+  // 그룹화
+  const byGame: Record<string, typeof ACTION_CATALOG> = {};
+  for (const a of ACTION_CATALOG) {
+    if (!byGame[a.game]) byGame[a.game] = [];
+    byGame[a.game].push(a);
+  }
+
+  return (
+    <div
+      className="p-5"
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: '1px solid var(--color-hairline)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 18,
+      }}
+    >
+      {(Object.entries(byGame) as [keyof typeof GAME_LABELS, typeof ACTION_CATALOG][]).map(
+        ([game, actions]) => (
+          <div key={game}>
+            <div className="ds-eyebrow" style={{ marginBottom: 8 }}>
+              {GAME_LABELS[game]}
+            </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: 6,
+              }}
+            >
+              {actions.map((a) => (
+                <KeyBindingRow key={a.key} action={a} current={bindings[a.key]} />
+              ))}
+            </div>
+          </div>
+        ),
+      )}
+      <div className="flex items-center justify-between" style={{ marginTop: 4 }}>
+        <p className="ds-caption" style={{ fontSize: 11 }}>
+          한 키를 두 액션에 동시 사용해도 됩니다 — 같은 게임 안에서만 충돌 주의.
+        </p>
+        <button
+          type="button"
+          onClick={() => resetBindings()}
+          className="ds-btn ds-btn--secondary"
+          style={{ padding: '6px 14px', fontSize: 12 }}
+        >
+          기본값으로 복원
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function KeyBindingRow({
+  action,
+  current,
+}: {
+  action: (typeof ACTION_CATALOG)[number];
+  current: string;
+}) {
+  const [editing, setEditing] = useState(false);
+
+  // 편집 모드: 다음 keydown 을 캡쳐해서 바인딩 저장
+  useEffect(() => {
+    if (!editing) return;
+    function onKey(e: KeyboardEvent) {
+      e.preventDefault();
+      e.stopPropagation();
+      // Esc 는 취소
+      if (e.key === 'Escape') {
+        setEditing(false);
+        return;
+      }
+      // 빈 키 무시
+      if (!e.key) return;
+      setBinding(action.key, e.key);
+      setEditing(false);
+    }
+    window.addEventListener('keydown', onKey, { capture: true });
+    return () => window.removeEventListener('keydown', onKey, { capture: true });
+  }, [editing, action.key]);
+
+  const isDefault = current === DEFAULT_BINDINGS[action.key as GameAction];
+
+  return (
+    <div
+      className="flex items-center justify-between"
+      style={{
+        padding: '6px 10px',
+        background: 'rgba(168, 85, 247, 0.04)',
+        border: '1px solid var(--color-hairline)',
+        borderRadius: 6,
+      }}
+    >
+      <span style={{ fontSize: 12, color: 'var(--color-body-muted)' }}>{action.label}</span>
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        style={{
+          minWidth: 64,
+          padding: '4px 10px',
+          background: editing
+            ? 'rgba(253, 224, 71, 0.18)'
+            : isDefault
+              ? 'rgba(168, 85, 247, 0.12)'
+              : 'rgba(34, 211, 238, 0.18)',
+          border: `1px solid ${
+            editing
+              ? 'rgba(253, 224, 71, 0.6)'
+              : isDefault
+                ? 'rgba(168, 85, 247, 0.4)'
+                : 'rgba(34, 211, 238, 0.5)'
+          }`,
+          borderRadius: 4,
+          fontFamily: 'var(--font-mono, monospace)',
+          fontSize: 12,
+          fontWeight: 700,
+          color: editing
+            ? '#fde047'
+            : isDefault
+              ? '#fbeeff'
+              : '#67e8f9',
+          cursor: 'pointer',
+        }}
+      >
+        {editing ? '키 누르기...' : displayKey(current)}
+      </button>
+    </div>
   );
 }
 
