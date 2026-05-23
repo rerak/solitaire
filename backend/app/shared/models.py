@@ -146,9 +146,10 @@ class UserRoomLayout(Base):
 
 
 class UserFriend(Base):
-    """단방향 친구/즐겨찾기 관계 — A 가 B 를 친구로 추가 (B 의 동의 불필요, 일방 follow 형).
+    """양방향 친구 관계 — A 와 B 가 친구이면 (A→B) 와 (B→A) 두 row 가 모두 존재.
 
-    카트라이더 룸 콘셉트라 무거운 mutual-request 보다 단순한 즐겨찾기로 충분.
+    친구 요청을 수락하면 두 row 를 함께 insert, 친구 해제 시 두 row 를 함께 delete.
+    조회 (예: '내 친구 목록') 는 user_id == 나 만 보면 됨.
     """
 
     __tablename__ = "user_friends"
@@ -156,6 +157,30 @@ class UserFriend(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
     friend_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class FriendRequest(Base):
+    """친구 요청 — A 가 B 에게 '친구 하자' 보냈고 아직 응답 대기.
+
+    상태:
+      - 'pending'   요청 보냄, 응답 대기
+      - 'accepted'  수락됨 (UserFriend 두 row 가 함께 생성됨)
+      - 'rejected'  거절됨
+      - 'cancelled' 보낸 사람이 취소
+
+    한 쌍 (from, to) 당 pending row 는 1개. 응답 후엔 history 로 남아도 무방.
+    """
+
+    __tablename__ = "friend_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    from_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    to_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="pending", server_default="pending"
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Notification(Base):

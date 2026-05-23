@@ -115,6 +115,8 @@ function iconFor(kind: string) {
       return HiOutlineHome;
     case 'friend_achievement':
     case 'friend_level_up':
+    case 'friend_request':
+    case 'friend_accepted':
       return HiOutlineUserGroup;
     case 'friend_daily_win':
       return HiOutlineTrophy;
@@ -141,6 +143,10 @@ function colorFor(kind: string): string {
       return '#a855f7';
     case 'friend_daily_win':
       return '#22d3ee';
+    case 'friend_request':
+      return '#ec4899';
+    case 'friend_accepted':
+      return '#22c55e';
     case 'streak_reward':
       return '#f97316';
     default:

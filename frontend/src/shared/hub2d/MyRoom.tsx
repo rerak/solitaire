@@ -36,7 +36,7 @@ import {
   HiOutlineStar,
 } from 'react-icons/hi2';
 import { HiStar } from 'react-icons/hi2';
-import { addFriend, checkFriend, removeFriend } from '../api/friends';
+import { checkFriend, removeFriend, sendFriendRequest } from '../api/friends';
 import {
   ALL_KINDS,
   DEFAULT_LAYOUT_ITEMS,
@@ -1043,11 +1043,16 @@ function FavoriteButton({ roomCode }: { roomCode: number }) {
     staleTime: 30_000,
   });
   const isFriend = data?.is_friend ?? false;
-  const add = useMutation({
-    mutationFn: () => addFriend(roomCode),
+  const relationship = data?.relationship ?? 'none';
+  const outgoingPending = relationship === 'outgoing_pending';
+  const incomingPending = relationship === 'incoming_pending';
+
+  const sendReq = useMutation({
+    mutationFn: () => sendFriendRequest(roomCode),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['friend-check', roomCode] });
       qc.invalidateQueries({ queryKey: ['friends'] });
+      qc.invalidateQueries({ queryKey: ['friend-requests-outgoing'] });
     },
   });
   const remove = useMutation({
@@ -1057,17 +1062,39 @@ function FavoriteButton({ roomCode }: { roomCode: number }) {
       qc.invalidateQueries({ queryKey: ['friends'] });
     },
   });
-  const pending = add.isPending || remove.isPending;
+  const pending = sendReq.isPending || remove.isPending;
+
+  let label = '친구 요청';
+  let icon = <HiOutlineStar size={16} />;
+  let onClick: () => void = () => sendReq.mutate();
+  let title = '친구 요청을 보냅니다';
+  if (isFriend) {
+    label = '친구 됨';
+    icon = <HiStar size={16} color="#fde047" />;
+    onClick = () => remove.mutate();
+    title = '친구 해제';
+  } else if (outgoingPending) {
+    label = '요청 대기 중';
+    icon = <HiOutlineStar size={16} />;
+    onClick = () => {};
+    title = '상대의 응답을 기다리는 중';
+  } else if (incomingPending) {
+    label = '요청 받음 — 친구 페이지에서 수락';
+    icon = <HiOutlineStar size={16} />;
+    onClick = () => {};
+    title = '받은 요청은 친구 페이지에서 수락하세요';
+  }
+
   return (
     <Button
       variant="secondary"
-      onClick={() => (isFriend ? remove.mutate() : add.mutate())}
-      disabled={pending}
-      title={isFriend ? '즐겨찾기 해제' : '친구 목록에 추가'}
+      onClick={onClick}
+      disabled={pending || outgoingPending || incomingPending}
+      title={title}
     >
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-        {isFriend ? <HiStar size={16} color="#fde047" /> : <HiOutlineStar size={16} />}
-        {isFriend ? '즐겨찾기 됨' : '즐겨찾기'}
+        {icon}
+        {label}
       </span>
     </Button>
   );
