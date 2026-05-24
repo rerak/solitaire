@@ -268,13 +268,25 @@ function AppContent() {
     }
     if (view === 'shop') return <ShopPage />;
     if (view === 'leaderboards') return <LeaderboardsPage />;
-    if (view === 'notifications') return <NotificationsPage />;
+    if (view === 'notifications')
+      return (
+        <NotificationsPage
+          onJoinTetrisRoom={(code, seed, yourIdx) => {
+            setView('lobby');
+            setGame({ kind: 'tetris-multi-play', roomCode: code, seed, yourIdx });
+          }}
+        />
+      );
     if (view === 'friends') {
       return (
         <FriendsPage
           onVisitRoom={(roomCode) => {
             setView('lobby');
             setGame({ kind: 'myroom', visitingRoomCode: roomCode });
+          }}
+          onJoinTetrisRoom={(code, seed, yourIdx) => {
+            setView('lobby');
+            setGame({ kind: 'tetris-multi-play', roomCode: code, seed, yourIdx });
           }}
         />
       );

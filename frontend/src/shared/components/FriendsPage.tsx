@@ -19,6 +19,7 @@ import {
   type FriendRequestPublic,
   type SearchHit,
 } from '../api/friends';
+import { inviteFriendToTetris } from '../../games/tetris/multi';
 import { PageHeader } from './PageHeader';
 import { Skeleton } from './Skeleton';
 import {
@@ -29,15 +30,18 @@ import {
   HiOutlineClock,
   HiOutlineCheck,
   HiOutlineXMark,
+  HiOutlinePuzzlePiece,
 } from 'react-icons/hi2';
 
 type Props = {
   onVisitRoom: (roomCode: number) => void;
+  /** 친구 초대 수락 후 곧바로 멀티 방으로 진입. */
+  onJoinTetrisRoom?: (code: string, seed: number, yourIdx: number) => void;
 };
 
 type Tab = 'friends' | 'incoming' | 'outgoing';
 
-export function FriendsPage({ onVisitRoom }: Props) {
+export function FriendsPage({ onVisitRoom, onJoinTetrisRoom }: Props) {
   const qc = useQueryClient();
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<Tab>('friends');
@@ -86,6 +90,13 @@ export function FriendsPage({ onVisitRoom }: Props) {
   const cancel = useMutation({
     mutationFn: (requestId: number) => cancelFriendRequest(requestId),
     onSuccess: invalidateAll,
+  });
+  const invite = useMutation({
+    mutationFn: (friendId: number) => inviteFriendToTetris(friendId),
+    onSuccess: (res) => {
+      // 호스트는 자동으로 방에 입장 (your_idx=0).
+      onJoinTetrisRoom?.(res.code, res.seed, 0);
+    },
   });
 
   const { data: searchResults = [], isFetching: searching } = useQuery({
@@ -220,6 +231,8 @@ export function FriendsPage({ onVisitRoom }: Props) {
             onVisit={onVisitRoom}
             onRemove={(id) => remove.mutate(id)}
             removing={remove.isPending}
+            onInvite={onJoinTetrisRoom ? (id) => invite.mutate(id) : undefined}
+            invitingId={invite.isPending ? (invite.variables as number | undefined) : undefined}
           />
         )}
         {tab === 'incoming' && (
@@ -285,12 +298,16 @@ function FriendsList({
   onVisit,
   onRemove,
   removing,
+  onInvite,
+  invitingId,
 }: {
   friends: Friend[];
   isLoading: boolean;
   onVisit: (id: number) => void;
   onRemove: (id: number) => void;
   removing: boolean;
+  onInvite?: (id: number) => void;
+  invitingId?: number;
 }) {
   if (isLoading) {
     return (
@@ -327,6 +344,25 @@ function FriendsList({
             >
               <HiOutlineHome size={14} /> 방문
             </button>
+            {onInvite && (
+              <button
+                type="button"
+                className="ds-btn ds-btn--primary"
+                onClick={() => onInvite(f.user_id)}
+                disabled={invitingId === f.user_id}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  background: 'linear-gradient(135deg, #7c3aed, #ec4899)',
+                  borderColor: 'transparent',
+                  color: '#fff',
+                }}
+                title="테트리스 1:1 대전에 친구를 초대합니다"
+              >
+                <HiOutlinePuzzlePiece size={14} /> {invitingId === f.user_id ? '초대 중…' : '테트리스 초대'}
+              </button>
+            )}
             <button
               type="button"
               className="ds-btn ds-btn--secondary"

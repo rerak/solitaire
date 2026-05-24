@@ -5,7 +5,8 @@
  */
 export type TetrominoType = 'I' | 'O' | 'T' | 'S' | 'Z' | 'L' | 'J';
 
-export type Cell = TetrominoType | 0;
+/** 'G' = garbage line cell (멀티 대전 공격 라인). 회색으로 렌더. */
+export type Cell = TetrominoType | 0 | 'G';
 
 export type Board = Cell[][];
 

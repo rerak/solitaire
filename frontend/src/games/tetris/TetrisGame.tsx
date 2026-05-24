@@ -9,7 +9,7 @@ import type { GameCompleteResponse } from '../../shared/api/games';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
-import { PIECES } from './pieces';
+import { GARBAGE_COLOR, PIECES } from './pieces';
 import {
   createGame,
   ghostY,
@@ -519,8 +519,16 @@ function Board({
   );
 }
 
-function TetrisCell({ cell }: { cell: TetrominoType | { ghost: true; type: TetrominoType } | 0 }) {
+function TetrisCell({ cell }: { cell: TetrominoType | { ghost: true; type: TetrominoType } | 0 | 'G' }) {
   if (cell === 0) return <div className="ds-tetris-cell" />;
+  if (cell === 'G') {
+    return (
+      <div
+        className="ds-tetris-cell ds-tetris-cell--filled"
+        style={{ background: GARBAGE_COLOR }}
+      />
+    );
+  }
   if (typeof cell === 'object' && 'ghost' in cell) {
     return (
       <div

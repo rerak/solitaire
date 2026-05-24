@@ -28,6 +28,13 @@ export function fetchTetrisRoom(code: string): Promise<RoomInfo> {
   return apiRequest<RoomInfo>(`/api/tetris-multi/rooms/${encodeURIComponent(code)}`);
 }
 
+export function inviteFriendToTetris(friendId: number): Promise<{ code: string; seed: number }> {
+  return apiRequest('/api/tetris-multi/invite', {
+    method: 'POST',
+    body: { friend_id: friendId },
+  });
+}
+
 // ============================================================
 // WebSocket
 // ============================================================
@@ -48,6 +55,9 @@ export type ServerMessage =
   | { type: 'opponent_state'; state: MyState; from_idx: number }
   | { type: 'opponent_game_over'; loser_idx: number }
   | { type: 'opponent_left'; from_idx: number }
+  | { type: 'attack_lines'; count: number; from_idx: number }
+  | { type: 'countdown'; secs: number }
+  | { type: 'start' }
   | { type: 'pong' }
   | { type: 'error'; message: string };
 
@@ -56,6 +66,9 @@ export type TetrisMultiSocketHandlers = {
   onOpponentState?: (state: MyState) => void;
   onOpponentGameOver?: () => void;
   onOpponentLeft?: () => void;
+  onAttackLines?: (count: number) => void;
+  onCountdown?: (secs: number) => void;
+  onStart?: () => void;
   onError?: (msg: string) => void;
   onClose?: () => void;
 };
@@ -97,6 +110,15 @@ export class TetrisMultiSocket {
           case 'opponent_left':
             this.handlers.onOpponentLeft?.();
             break;
+          case 'attack_lines':
+            this.handlers.onAttackLines?.(msg.count);
+            break;
+          case 'countdown':
+            this.handlers.onCountdown?.(msg.secs);
+            break;
+          case 'start':
+            this.handlers.onStart?.();
+            break;
           case 'error':
             this.handlers.onError?.(msg.message);
             break;
@@ -121,6 +143,11 @@ export class TetrisMultiSocket {
   sendGameOver(): void {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     this.ws.send(JSON.stringify({ type: 'game_over' }));
+  }
+
+  sendAttack(count: number): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    this.ws.send(JSON.stringify({ type: 'attack_lines', count }));
   }
 
   close(): void {

@@ -26,8 +26,10 @@ import logging
 from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel
 
-from ...shared.deps import CurrentUser
+from ...shared.deps import CurrentUser, DbSession
+from ...shared.models import User, UserFriend
 from ...shared.services.display_name import display_name_for
+from sqlalchemy import select
 from .room import manager
 
 log = logging.getLogger(__name__)
@@ -68,6 +70,61 @@ async def join_room(code: str, user: CurrentUser) -> JoinRoomResp:
     return JoinRoomResp(code=room.code, seed=room.seed, your_idx=idx)
 
 
+class InviteFriendReq(BaseModel):
+    friend_id: int
+
+
+class InviteFriendResp(BaseModel):
+    code: str
+    seed: int
+
+
+@router.post(
+    "/invite",
+    response_model=InviteFriendResp,
+    summary="친구를 테트리스 대전에 초대",
+)
+async def invite_friend(
+    payload: InviteFriendReq, user: CurrentUser, db: DbSession,
+) -> InviteFriendResp:
+    """방을 만들고 친구에게 알림으로 코드 전송. 친구는 알림 클릭으로 입장."""
+    # 친구 관계 확인 (양방향 mutual)
+    rel = db.execute(
+        select(UserFriend).where(
+            UserFriend.user_id == user.id,
+            UserFriend.friend_id == payload.friend_id,
+        )
+    ).scalar_one_or_none()
+    if rel is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="친구가 아닙니다. 친구 추가 후 초대해 주세요.",
+        )
+    friend = db.get(User, payload.friend_id)
+    if friend is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="친구가 없습니다.")
+
+    # 방 만들기
+    host_name = display_name_for(user.display_name, user.email, user.id)
+    room = await manager.create(user.id, host_name)
+
+    # 알림 보내기
+    from ...routers.notifications import create_notification
+    create_notification(
+        db,
+        user_id=friend.id,
+        kind="tetris_invite",
+        message=f"{host_name} 님이 테트리스 대전에 초대했어요 — 방 {room.code}",
+        data={
+            "room_code": room.code,
+            "from_user_id": user.id,
+            "from_name": host_name,
+        },
+    )
+    db.commit()
+    return InviteFriendResp(code=room.code, seed=room.seed)
+
+
 @router.get("/rooms/{code}", summary="방 공개 정보")
 async def get_room(code: str, _: CurrentUser) -> dict:
     room = manager.get(code)
@@ -90,10 +147,18 @@ async def tetris_ws(websocket: WebSocket, code: str, user_id: int = Query(...)) 
     await websocket.send_json({"type": "room", "room": room.public_view()})
     await manager.broadcast(code, {"type": "room", "room": room.public_view()}, except_user_id=user_id)
 
-    # 두 명 다 모이면 phase=playing 자동 전환
+    # 두 명 다 모이면 카운트다운 후 playing 전환.
+    # 카운트다운은 백엔드에서 broadcast — 두 클라이언트 시계가 거의 동시에.
     if room.is_full() and room.phase == "waiting":
         room.phase = "playing"
         await manager.broadcast(code, {"type": "room", "room": room.public_view()})
+        import asyncio as _asyncio
+        async def _countdown() -> None:
+            for s in (3, 2, 1):
+                await manager.broadcast(code, {"type": "countdown", "secs": s})
+                await _asyncio.sleep(1)
+            await manager.broadcast(code, {"type": "start"})
+        _asyncio.create_task(_countdown())
 
     try:
         while True:
@@ -120,6 +185,15 @@ async def tetris_ws(websocket: WebSocket, code: str, user_id: int = Query(...)) 
                         except_user_id=user_id,
                     )
                     await manager.broadcast(code, {"type": "room", "room": room.public_view()})
+            elif mtype == "attack_lines":
+                # 공격 라인 — 상대에게 그대로 relay
+                count = int(msg.get("count") or 0)
+                if count > 0:
+                    await manager.broadcast(
+                        code,
+                        {"type": "attack_lines", "count": count, "from_idx": my_idx},
+                        except_user_id=user_id,
+                    )
             elif mtype == "ping":
                 await websocket.send_json({"type": "pong"})
             else:

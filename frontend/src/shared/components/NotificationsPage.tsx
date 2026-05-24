@@ -21,9 +21,16 @@ import {
   HiOutlineUserGroup,
   HiOutlineFire,
   HiOutlineTrophy,
+  HiOutlinePuzzlePiece,
 } from 'react-icons/hi2';
+import { fetchTetrisRoom, joinTetrisRoom } from '../../games/tetris/multi';
+import { ApiError } from '../api/client';
 
-export function NotificationsPage() {
+type Props = {
+  onJoinTetrisRoom?: (code: string, seed: number, yourIdx: number) => void;
+};
+
+export function NotificationsPage({ onJoinTetrisRoom }: Props = {}) {
   const qc = useQueryClient();
   const { data: items = [], isLoading } = useQuery({
     queryKey: ['notifications'],
@@ -78,7 +85,7 @@ export function NotificationsPage() {
         )}
         <div className="ds-notifications">
           {items.map((n) => (
-            <NotificationItem key={n.id} n={n} />
+            <NotificationItem key={n.id} n={n} onJoinTetrisRoom={onJoinTetrisRoom} />
           ))}
         </div>
       </div>
@@ -86,17 +93,62 @@ export function NotificationsPage() {
   );
 }
 
-function NotificationItem({ n }: { n: Notification }) {
+function NotificationItem({
+  n,
+  onJoinTetrisRoom,
+}: {
+  n: Notification;
+  onJoinTetrisRoom?: (code: string, seed: number, yourIdx: number) => void;
+}) {
   const Icon = iconFor(n.kind);
   const color = colorFor(n.kind);
+  const isTetrisInvite = n.kind === 'tetris_invite';
+  const clickable = isTetrisInvite && !!onJoinTetrisRoom;
+
+  const handleClick = async () => {
+    if (!isTetrisInvite || !onJoinTetrisRoom) return;
+    try {
+      const data = JSON.parse(n.data || '{}') as { room_code?: string };
+      const code = data.room_code;
+      if (!code) return;
+      // 게스트로 방에 join (your_idx=1).
+      try {
+        const res = await joinTetrisRoom(code);
+        onJoinTetrisRoom(code, res.seed, res.your_idx);
+      } catch (e) {
+        // 이미 join 된 경우 (재입장) — 방 정보만 조회해서 본인 idx 찾기.
+        if (e instanceof ApiError) {
+          const room = await fetchTetrisRoom(code);
+          // 내 idx 알 길이 없으니 기본 1 (호스트는 0, 게스트는 1)
+          onJoinTetrisRoom(code, room.seed, 1);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   return (
-    <div className={`ds-notification${n.seen ? ' ds-notification--seen' : ''}`}>
+    <div
+      className={`ds-notification${n.seen ? ' ds-notification--seen' : ''}`}
+      onClick={clickable ? handleClick : undefined}
+      role={clickable ? 'button' : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      style={clickable ? { cursor: 'pointer' } : undefined}
+    >
       <div className="ds-notification__icon" style={{ color }}>
         <Icon size={18} />
       </div>
       <div className="ds-notification__body">
         <div className="ds-notification__msg">{n.message}</div>
-        <div className="ds-notification__time">{relativeTime(new Date(n.created_at))}</div>
+        <div className="ds-notification__time">
+          {relativeTime(new Date(n.created_at))}
+          {clickable && (
+            <span style={{ marginLeft: 8, color: 'var(--color-primary)', fontWeight: 600 }}>
+              · 클릭해서 입장
+            </span>
+          )}
+        </div>
       </div>
       {!n.seen && <div className="ds-notification__dot" style={{ background: color }} />}
     </div>
@@ -122,6 +174,8 @@ function iconFor(kind: string) {
       return HiOutlineTrophy;
     case 'streak_reward':
       return HiOutlineFire;
+    case 'tetris_invite':
+      return HiOutlinePuzzlePiece;
     default:
       return HiOutlineBellAlert;
   }
@@ -149,6 +203,8 @@ function colorFor(kind: string): string {
       return '#22c55e';
     case 'streak_reward':
       return '#f97316';
+    case 'tetris_invite':
+      return '#7c3aed';
     default:
       return '#f472b6';
   }

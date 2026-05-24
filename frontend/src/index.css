@@ -3738,6 +3738,13 @@ body {
   to   { opacity: 1; transform: scale(1); }
 }
 
+/* === 테트리스 멀티 카운트다운 === */
+@keyframes ds-tetris-countdown {
+  0%   { transform: scale(0.5); opacity: 0; }
+  20%  { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(1); opacity: 0.95; }
+}
+
 /* === 테트리스 레이아웃 === */
 .ds-tetris-layout {
   display: flex;

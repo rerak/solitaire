@@ -20,6 +20,8 @@ import { matchesBinding } from '../../shared/keybindings';
 import { playBgm, playSfx } from '../../shared/fx/sound';
 import { PIECES } from './pieces';
 import {
+  addGarbageLines,
+  computeAttackLines,
   createGame,
   ghostY,
   hardDrop,
@@ -83,12 +85,19 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
   const [room, setRoom] = useState<RoomInfo | null>(null);
   const [verdict, setVerdict] = useState<'won' | 'lost' | null>(null);
   const [opponentLeft, setOpponentLeft] = useState(false);
+  /** 카운트다운 — 3,2,1 표시 후 null 되면 게임 시작. */
+  const [countdown, setCountdown] = useState<number | null>(null);
+  /** 시작 전에는 입력 / 중력 모두 잠금. */
+  const [started, setStarted] = useState(false);
 
   const sockRef = useRef<TetrisMultiSocket | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
+  const startedRef = useRef(false);
   const lastSentRef = useRef<number>(0);
   const gameOverSentRef = useRef(false);
+  // 직전 라인 수 기록 → 라인 증가 분으로 공격 라인 산출.
+  const prevLinesRef = useRef<number>(0);
 
   useEffect(() => {
     playBgm('tetris');
@@ -105,12 +114,40 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
         playSfx('gameWin');
       },
       onOpponentLeft: () => setOpponentLeft(true),
+      onAttackLines: (count) => {
+        setState((s) => addGarbageLines(s, count));
+        playSfx('brickBreak');
+      },
+      onCountdown: (secs) => {
+        setCountdown(secs);
+        playSfx('click');
+      },
+      onStart: () => {
+        setCountdown(null);
+        setStarted(true);
+        startedRef.current = true;
+      },
       onError: (m) => console.warn('[tetris-multi]', m),
     });
     sock.connect();
     sockRef.current = sock;
     return () => sock.close();
   }, [roomCode, userId]);
+
+  // 라인 클리어 감지 → 공격 라인 계산해서 상대에게 전송.
+  useEffect(() => {
+    const cleared = state.lines - prevLinesRef.current;
+    prevLinesRef.current = state.lines;
+    if (cleared > 0 && started) {
+      const attack = computeAttackLines(
+        cleared,
+        state.lastWasTSpin,
+        state.backToBack && cleared > 0,
+      );
+      if (attack > 0) sockRef.current?.sendAttack(attack);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.lines]);
 
   // 보드 변화 시 상대에게 snapshot. throttle ~80ms.
   useEffect(() => {
@@ -142,15 +179,15 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
     }
   }, [state]);
 
-  // 중력 (1P 와 동일 패턴 — 시드 시작이라 같은 조각이 떨어진다)
+  // 중력 — 카운트다운 끝나기 전 (started=false) 에는 떨어지지 X.
   useEffect(() => {
-    if (state.isGameOver || state.isPaused) return;
+    if (!started || state.isGameOver || state.isPaused) return;
     const interval = tickInterval(state.level, 0);
     const id = window.setInterval(() => {
       setState((s) => stepDown(s));
     }, interval);
     return () => window.clearInterval(id);
-  }, [state.level, state.isGameOver, state.isPaused]);
+  }, [state.level, state.isGameOver, state.isPaused, started]);
 
   // 키보드
   useEffect(() => {
@@ -165,6 +202,8 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
         return;
       }
       if (s.isGameOver || s.isPaused) return;
+      // 카운트다운 중에는 입력 무시.
+      if (!startedRef.current) return;
       if (matchesBinding(e, 'tetris.left')) {
         e.preventDefault();
         setState(tryMove(s, -1, 0));
@@ -235,6 +274,35 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
         {opponentLeft && (
           <div className="ds-field-error mt-4" role="status">
             상대가 나갔어요.
+          </div>
+        )}
+
+        {countdown !== null && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'rgba(0,0,0,0.55)',
+              zIndex: 100,
+              pointerEvents: 'none',
+            }}
+          >
+            <div
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: 180,
+                fontWeight: 900,
+                color: 'var(--color-primary)',
+                textShadow: '0 0 40px currentColor, 0 0 80px currentColor',
+                animation: 'ds-tetris-countdown 1s ease-out',
+              }}
+              key={countdown}
+            >
+              {countdown}
+            </div>
           </div>
         )}
 

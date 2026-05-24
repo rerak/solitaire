@@ -309,6 +309,70 @@ function lockAndAdvance(state: GameState): GameState {
   };
 }
 
+/**
+ * 라인 클리어 결과로 상대에게 보낼 공격 라인 수 (표준 versus 룰).
+ *   single (1)         → 0
+ *   double (2)         → 1
+ *   triple (3)         → 2
+ *   tetris (4)         → 4
+ *   T-spin single      → 2
+ *   T-spin double      → 4
+ *   T-spin triple      → 6
+ *   B2B (직전도 difficult) → +1
+ */
+export function computeAttackLines(clearedCount: number, isTSpin: boolean, isB2B: boolean): number {
+  let n = 0;
+  if (isTSpin) {
+    if (clearedCount === 1) n = 2;
+    else if (clearedCount === 2) n = 4;
+    else if (clearedCount === 3) n = 6;
+  } else {
+    if (clearedCount === 2) n = 1;
+    else if (clearedCount === 3) n = 2;
+    else if (clearedCount === 4) n = 4;
+  }
+  if (n > 0 && isB2B) n += 1;
+  return n;
+}
+
+/**
+ * 상대로부터 받은 공격 라인을 보드 아래에 추가.
+ * - 한 줄에 빈 칸(hole) 하나, 나머지는 'G' (garbage) 셀.
+ * - 보드 위쪽이 잘리는데, 잘리는 행에 카드가 있으면 게임오버.
+ * - 여러 라인이라도 hole 위치는 같음 (현실 표준).
+ */
+export function addGarbageLines(
+  state: GameState,
+  count: number,
+  holeCol?: number,
+): GameState {
+  if (count <= 0 || state.isGameOver) return state;
+  const hole = holeCol !== undefined
+    ? Math.max(0, Math.min(BOARD_COLS - 1, holeCol))
+    : Math.floor(Math.random() * BOARD_COLS);
+  const board = state.board;
+  // 위 count 행 — 잘리는 영역. 거기에 카드가 있으면 게임오버.
+  for (let r = 0; r < count; r++) {
+    const row = board[r];
+    if (row && row.some((c) => c !== 0)) {
+      return { ...state, isGameOver: true };
+    }
+  }
+  const garbageRow = (): Cell[] => {
+    const row: Cell[] = Array(BOARD_COLS).fill('G' as Cell);
+    row[hole] = 0;
+    return row;
+  };
+  const next: Board = [];
+  for (let r = count; r < BOARD_ROWS; r++) next.push(board[r].slice());
+  for (let i = 0; i < count; i++) next.push(garbageRow());
+  // 현재 떨어지고 있는 piece 가 새 보드 와 충돌하면 게임오버 (보드 솟구침)
+  if (collides(next, state.current)) {
+    return { ...state, board: next, isGameOver: true };
+  }
+  return { ...state, board: next };
+}
+
 export function togglePause(state: GameState): GameState {
   if (state.isGameOver) return state;
   return { ...state, isPaused: !state.isPaused };

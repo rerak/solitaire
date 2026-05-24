@@ -217,3 +217,6 @@ export const PIECES: Record<TetrominoType, PieceDef> = {
 };
 
 export const ALL_TYPES: TetrominoType[] = ['I', 'O', 'T', 'S', 'Z', 'L', 'J'];
+
+/** Garbage line (멀티 대전 공격) 셀 색상. PIECES 와 별도로 사용. */
+export const GARBAGE_COLOR = '#6b7280';
