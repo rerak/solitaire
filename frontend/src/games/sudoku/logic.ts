@@ -141,9 +141,50 @@ function makePuzzleWithUniqueSolution(
   return grid;
 }
 
+/**
+ * 메인 스레드용 동기 생성 — fallback (worker 사용 불가 환경) 또는 small unit test.
+ * 실제 게임 진입은 createGameAsync 를 사용.
+ */
 export function createGame(difficulty: Difficulty): GameState {
   const solution = buildFullBoard();
   const puzzle = makePuzzleWithUniqueSolution(solution, HOLES[difficulty]);
+  return buildState(solution, puzzle, difficulty);
+}
+
+/**
+ * Web Worker 로 puzzle 생성 — main thread 차단 없음.
+ * 어려움 (55 홀) deal 이 메인에서 100~500ms 블로킹할 수 있어 hard 난이도에서 특히 중요.
+ */
+export function createGameAsync(difficulty: Difficulty): Promise<GameState> {
+  return new Promise((resolve, reject) => {
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL('./sudokuWorker.ts', import.meta.url), {
+        type: 'module',
+      });
+    } catch {
+      // Worker 지원 안 되는 환경 — main thread fallback
+      resolve(createGame(difficulty));
+      return;
+    }
+    worker.onmessage = (e: MessageEvent<{ solution: number[][]; puzzle: number[][] }>) => {
+      const { solution, puzzle } = e.data;
+      worker.terminate();
+      resolve(buildState(solution, puzzle, difficulty));
+    };
+    worker.onerror = (err) => {
+      worker.terminate();
+      reject(err);
+    };
+    worker.postMessage({ difficulty });
+  });
+}
+
+function buildState(
+  solution: number[][],
+  puzzle: number[][],
+  difficulty: Difficulty,
+): GameState {
   const board: Board = Array.from({ length: 9 }, (_, y) =>
     Array.from({ length: 9 }, (_, x) => {
       const v = puzzle[y][x];

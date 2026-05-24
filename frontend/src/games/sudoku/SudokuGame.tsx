@@ -17,6 +17,7 @@ import { completeSudokuGame } from './api';
 import {
   autoNotes,
   createGame,
+  createGameAsync,
   findConflicts,
   giveHint,
   isWrong,
@@ -33,7 +34,9 @@ type Props = {
 
 export function SudokuGame({ onEndGame }: Props) {
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
+  // 최초 마운트는 easy puzzle 을 동기적으로 생성 (가벼움), 이후 새 게임은 Worker.
   const [state, setState] = useState<GameState>(() => createGame('easy'));
+  const [generating, setGenerating] = useState(false);
   const [selected, setSelected] = useState<{ x: number; y: number } | null>(null);
   const [noteMode, setNoteMode] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -55,14 +58,27 @@ export function SudokuGame({ onEndGame }: Props) {
     return () => clearInterval(id);
   }, [state.isWon]);
 
-  const handleNew = useCallback((d: Difficulty) => {
+  const handleNew = useCallback(async (d: Difficulty) => {
     setDifficulty(d);
-    setState(createGame(d));
+    setGenerating(true);
     setSelected(null);
-    setElapsed(0);
-    startedAtRef.current = Date.now();
-    reportedRef.current = false;
     setReportError(null);
+    try {
+      const next = await createGameAsync(d);
+      setState(next);
+      setElapsed(0);
+      startedAtRef.current = Date.now();
+      reportedRef.current = false;
+    } catch (err) {
+      // Worker 실패 시 main thread fallback
+      console.warn('[sudoku] worker failed, falling back to main thread:', err);
+      setState(createGame(d));
+      setElapsed(0);
+      startedAtRef.current = Date.now();
+      reportedRef.current = false;
+    } finally {
+      setGenerating(false);
+    }
   }, []);
 
   // 키보드 입력
@@ -186,13 +202,37 @@ export function SudokuGame({ onEndGame }: Props) {
           <StatChip label="✏️ 모드" value={noteMode ? '메모' : '입력'} />
         </div>
 
-        {/* 보드 */}
-        <BoardView
-          state={state}
-          selected={selected}
-          onSelect={(x, y) => setSelected({ x, y })}
-          conflicts={conflicts}
-        />
+        {/* 보드 + (생성 중) 오버레이 */}
+        <div style={{ position: 'relative' }}>
+          <BoardView
+            state={state}
+            selected={selected}
+            onSelect={(x, y) => setSelected({ x, y })}
+            conflicts={conflicts}
+          />
+          {generating && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'rgba(0,0,0,0.55)',
+                backdropFilter: 'blur(2px)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 10,
+                borderRadius: 6,
+                color: '#fff',
+                fontFamily: 'var(--font-display)',
+              }}
+            >
+              <div style={{ fontSize: 32 }}>🧩</div>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>퍼즐 생성 중…</div>
+              <div style={{ fontSize: 11, opacity: 0.75 }}>유일한 해 보장 검증 중</div>
+            </div>
+          )}
+        </div>
 
         {/* 숫자 패드 — 모바일에서 한 줄로 펼쳐지도록 10칸 grid (1-9 + 지우기). */}
         <div

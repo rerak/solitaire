@@ -240,6 +240,59 @@ function isLogicallySolvable(state: GameState, startX: number, startY: number): 
   return true;
 }
 
+/**
+ * Web Worker 로 mine 배치 — 어려움 보드의 no-guess 검증이 메인을 블로킹하지 않게.
+ * 결과 mineCells 를 받아서 state 에 주입.
+ */
+export function seedMinesAsync(
+  state: GameState,
+  safeX: number,
+  safeY: number,
+): Promise<GameState> {
+  return new Promise((resolve, reject) => {
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL('./minesweeperWorker.ts', import.meta.url), {
+        type: 'module',
+      });
+    } catch {
+      // Worker 미지원 — main thread fallback
+      const next = cloneState(state);
+      seedMines(next, safeX, safeY);
+      resolve(next);
+      return;
+    }
+    worker.onmessage = (
+      e: MessageEvent<{ mineCells: number[][]; noGuess: boolean }>,
+    ) => {
+      const { mineCells, noGuess } = e.data;
+      worker.terminate();
+      const next = cloneState(state);
+      for (let y = 0; y < next.height; y++) {
+        for (let x = 0; x < next.width; x++) {
+          const v = mineCells[y][x];
+          next.board[y][x].mine = v === -1;
+          next.board[y][x].count = v;
+        }
+      }
+      next.seeded = true;
+      next.noGuess = noGuess;
+      resolve(next);
+    };
+    worker.onerror = (err) => {
+      worker.terminate();
+      reject(err);
+    };
+    worker.postMessage({
+      width: state.width,
+      height: state.height,
+      mines: state.mines,
+      safeX,
+      safeY,
+    });
+  });
+}
+
 function cloneState(s: GameState): GameState {
   const board: Board = s.board.map((row) => row.map((c) => ({ ...c })));
   return { ...s, board, exploded: s.exploded ? { ...s.exploded } : undefined };

@@ -19,6 +19,7 @@ import {
   createGame,
   openCell,
   remainingMines,
+  seedMinesAsync,
   toggleFlag,
   type Cell,
   type Difficulty,
@@ -35,6 +36,7 @@ export function MinesweeperGame({ onEndGame }: Props) {
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
   const [state, setState] = useState<GameState>(() => createGame('easy'));
   const [elapsed, setElapsed] = useState(0);
+  const [seeding, setSeeding] = useState(false);
   const startedAtRef = useRef<number | null>(null);
   const reportedRef = useRef(false);
   const [reportError, setReportError] = useState<string | null>(null);
@@ -174,16 +176,55 @@ export function MinesweeperGame({ onEndGame }: Props) {
           </p>
         )}
 
-        {/* 보드 */}
-        <BoardView
-          state={state}
-          onOpen={(x, y) => setState((s) => openCell(s, x, y))}
-          onFlag={(x, y) => {
-            setState((s) => toggleFlag(s, x, y));
-            playSfx('click');
-          }}
-          onChord={(x, y) => setState((s) => chord(s, x, y))}
-        />
+        {/* 보드 + 첫 클릭 시 시드 생성 오버레이 (어려움 보드의 no-guess 검증이 1~3 회 걸릴 수 있음) */}
+        <div style={{ position: 'relative' }}>
+          <BoardView
+            state={state}
+            onOpen={async (x, y) => {
+              if (!state.seeded) {
+                setSeeding(true);
+                try {
+                  const seededState = await seedMinesAsync(state, x, y);
+                  // seed 직후 첫 클릭도 같이 처리.
+                  setState(openCell(seededState, x, y));
+                } catch (err) {
+                  console.warn('[minesweeper] worker failed:', err);
+                  setState((s) => openCell(s, x, y));
+                } finally {
+                  setSeeding(false);
+                }
+              } else {
+                setState((s) => openCell(s, x, y));
+              }
+            }}
+            onFlag={(x, y) => {
+              setState((s) => toggleFlag(s, x, y));
+              playSfx('click');
+            }}
+            onChord={(x, y) => setState((s) => chord(s, x, y))}
+          />
+          {seeding && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'rgba(0,0,0,0.5)',
+                backdropFilter: 'blur(2px)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                color: '#fff',
+                fontFamily: 'var(--font-display)',
+              }}
+            >
+              <div style={{ fontSize: 28 }}>🧠</div>
+              <div style={{ fontSize: 13, fontWeight: 700 }}>보드 분석 중…</div>
+              <div style={{ fontSize: 11, opacity: 0.75 }}>추측 없이 풀 수 있는 deal 찾는 중</div>
+            </div>
+          )}
+        </div>
 
         <p className="ds-caption" style={{ marginTop: 10, textAlign: 'center', opacity: 0.7 }}>
           왼쪽 클릭=열기 · 오른쪽 클릭=깃발 · 숫자 더블클릭=주변 열기 (chord) · 모바일은 길게 눌러 깃발
