@@ -7,6 +7,7 @@
 
 const LS_KEY = 'rerak-sfx-enabled';
 const LS_BGM_KEY = 'rerak-bgm-enabled';
+const LS_HAPTIC_KEY = 'rerak-haptic-enabled';
 
 let audioCtx: AudioContext | null = null;
 let masterGain: GainNode | null = null;
@@ -74,16 +75,64 @@ const RECENT_MS: Partial<Record<SfxKey, number>> = {
   emote: 200,
 };
 
-export function playSfx(key: SfxKey): void {
-  if (!isSfxEnabled()) return;
-  const ctx = ensureAudio();
-  if (!ctx || !masterGain) return;
+// === 햅틱 (Vibration API) ===
+// SFX 와 같이 트리거 — 모바일에서 행동 피드백 강화.
+// 패턴: 단일 ms 또는 [진동, 정지, 진동...] 배열.
+const HAPTIC_PATTERN: Partial<Record<SfxKey, number | number[]>> = {
+  click: 8,
+  cardDrop: 12,
+  foundation: [10, 20, 18],
+  lineClear: [15, 30, 25],
+  tetrisLine: [25, 40, 25, 40, 50],
+  brickBreak: 6,
+  itemGet: [10, 20, 18],
+  yutThrow: [40, 30, 50, 30, 70],
+  yutLucky: [30, 25, 30, 25, 60],
+  portalEnter: [25, 20, 35],
+  levelUp: [40, 60, 40, 60, 80],
+  gameWin: [60, 50, 60, 50, 120],
+  gameLose: [180, 80, 80],
+  // emote 는 진동 X (소셜 효과음)
+};
 
-  // 너무 잦은 동일 SFX 는 throttle
+export function isHapticEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return false;
+  // 기본 ON (사용자가 명시적으로 끄지 않은 한). 데스크탑은 navigator.vibrate 가 no-op.
+  return localStorage.getItem(LS_HAPTIC_KEY) !== 'off';
+}
+
+export function setHapticEnabled(on: boolean): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(LS_HAPTIC_KEY, on ? 'on' : 'off');
+}
+
+function vibrate(pattern: number | number[]): void {
+  if (!isHapticEnabled()) return;
+  try {
+    navigator.vibrate(pattern);
+  } catch {
+    // ignore — 일부 환경 (iOS Safari) 은 vibrate 미지원
+  }
+}
+
+export function playSfx(key: SfxKey): void {
+  // 햅틱은 SFX 비활성 상태에서도 트리거 (별도 토글). 단 throttle 은 같이 적용.
+  const ctx = ensureAudio();
+
+  // 너무 잦은 동일 SFX 는 throttle — 햅틱도 같이 throttle (Date.now 로 — ctx 없어도 동작)
   const minGap = RECENT_MS[key] ?? 0;
-  const now = ctx.currentTime * 1000;
+  const now = Date.now();
   if (lastPlayedAt[key] && now - lastPlayedAt[key] < minGap) return;
   lastPlayedAt[key] = now;
+
+  // 햅틱 — SFX 토글과 별개로 항상 시도 (isHapticEnabled 내부에서 결정).
+  const pat = HAPTIC_PATTERN[key];
+  if (pat !== undefined) vibrate(pat);
+
+  // 이하 오디오 출력.
+  if (!isSfxEnabled()) return;
+  if (!ctx || !masterGain) return;
 
   // 일부 브라우저는 사용자 제스처 전엔 ctx 가 suspended — 한 번 resume.
   if (ctx.state === 'suspended') {

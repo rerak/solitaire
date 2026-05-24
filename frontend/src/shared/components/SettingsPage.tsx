@@ -13,7 +13,7 @@ import {
 } from '../cards/designs';
 import { useAuth } from '../auth/AuthContext';
 import { useCharacter } from '../character/CharacterContext';
-import { isBgmEnabled, isSfxEnabled, playBgm, playSfx, setBgmEnabled, setSfxEnabled, stopBgm } from '../fx/sound';
+import { isBgmEnabled, isHapticEnabled, isSfxEnabled, playBgm, playSfx, setBgmEnabled, setHapticEnabled, setSfxEnabled, stopBgm } from '../fx/sound';
 import { ChoiceCard } from './ChoiceCard';
 import { PageHeader } from './PageHeader';
 import { replayOnboarding } from './OnboardingModal';
@@ -701,6 +701,10 @@ function OnboardingReplayButton() {
 function SfxToggle() {
   const [sfx, setSfx] = useState(isSfxEnabled());
   const [bgm, setBgm] = useState(isBgmEnabled());
+  const [haptic, setHaptic] = useState(isHapticEnabled());
+  /** navigator.vibrate 미지원 환경 (대부분의 데스크탑 + iOS Safari) — 토글 숨김. */
+  const hapticSupported =
+    typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
   function toggleSfx() {
     const next = !sfx;
     setSfxEnabled(next);
@@ -713,6 +717,19 @@ function SfxToggle() {
     setBgm(next);
     if (next) playBgm('hub');
     else stopBgm();
+  }
+  function toggleHaptic() {
+    const next = !haptic;
+    setHapticEnabled(next);
+    setHaptic(next);
+    if (next) {
+      // 미리보기 진동 — '이렇게 느껴집니다' 신호
+      try {
+        navigator.vibrate?.([20, 30, 40]);
+      } catch {
+        // ignore
+      }
+    }
   }
   return (
     <div
@@ -765,6 +782,30 @@ function SfxToggle() {
           {bgm ? 'ON' : 'OFF'}
         </button>
       </div>
+      {hapticSupported && (
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="ds-eyebrow">햅틱 (진동)</div>
+            <p className="ds-caption" style={{ marginTop: 4 }}>
+              {haptic
+                ? '켜져 있음 — 라인 클리어/잡기/우승 등 큰 액션 시 진동'
+                : '꺼져 있음'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={toggleHaptic}
+            className="ds-btn ds-btn--secondary"
+            style={{
+              minWidth: 80,
+              borderColor: haptic ? 'var(--color-primary)' : undefined,
+              borderWidth: haptic ? 2 : 1,
+            }}
+          >
+            {haptic ? 'ON' : 'OFF'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
