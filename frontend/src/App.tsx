@@ -6,6 +6,7 @@ import { PageSkeleton } from './shared/components/Skeleton';
 import { GameHub } from './shared/components/GameHub';
 import { LevelUpToast } from './shared/components/LevelUpToast';
 import { AchievementToast } from './shared/components/AchievementToast';
+import { OnboardingModal } from './shared/components/OnboardingModal';
 import { EffectsLayer } from './shared/fx/EffectsLayer';
 import type { NavKey } from './shared/components/Sidebar';
 import { AuthProvider, useAuth } from './shared/auth/AuthContext';
@@ -224,6 +225,7 @@ function AppContent() {
       <EffectsLayer />
       <LevelUpToast />
       <AchievementToast />
+      <OnboardingModal />
     </>
   );
 

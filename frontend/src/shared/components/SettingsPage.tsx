@@ -16,6 +16,7 @@ import { useCharacter } from '../character/CharacterContext';
 import { isBgmEnabled, isSfxEnabled, playBgm, playSfx, setBgmEnabled, setSfxEnabled, stopBgm } from '../fx/sound';
 import { ChoiceCard } from './ChoiceCard';
 import { PageHeader } from './PageHeader';
+import { replayOnboarding } from './OnboardingModal';
 import { useEffect, useState } from 'react';
 import { lockLabel } from '../shop/itemCosts';
 
@@ -98,6 +99,14 @@ export function SettingsPage({
           tagline="카드를 두거나 벽돌을 깰 때 짧은 효과음이 함께 나옵니다."
         >
           <SfxToggle />
+        </Section>
+
+        <Section
+          eyebrow="도움말"
+          title="환영 가이드 다시 보기"
+          tagline="처음 가입 때 보았던 5단계 안내를 다시 띄웁니다."
+        >
+          <OnboardingReplayButton />
         </Section>
 
         <Section
@@ -646,6 +655,40 @@ function KeyBindingRow({
         }}
       >
         {editing ? '키 누르기...' : displayKey(current)}
+      </button>
+    </div>
+  );
+}
+
+// =====================================================================
+// 온보딩 다시 보기
+// =====================================================================
+
+function OnboardingReplayButton() {
+  return (
+    <div
+      className="p-5"
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: '1px solid var(--color-hairline)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+      }}
+    >
+      <div>
+        <div className="ds-eyebrow">5단계 가이드</div>
+        <p className="ds-caption" style={{ marginTop: 4 }}>
+          허브 사용법 · 일일 미션 · 친구 · 리더보드 안내를 다시 봅니다.
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={replayOnboarding}
+        className="ds-btn ds-btn--primary"
+      >
+        다시 보기
       </button>
     </div>
   );

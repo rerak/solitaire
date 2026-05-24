@@ -1399,6 +1399,127 @@ body {
 }
 
 /* =====================================================================
+ * Onboarding modal — 5단계 환영 가이드
+ * ===================================================================== */
+.ds-onboarding-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+  animation: ds-onboarding-fade 220ms ease;
+}
+@keyframes ds-onboarding-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.ds-onboarding-card {
+  position: relative;
+  background: var(--color-canvas-elevated);
+  border: 1px solid var(--color-hairline);
+  border-radius: 14px;
+  padding: 36px 28px 24px;
+  width: 100%;
+  max-width: 480px;
+  text-align: center;
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  animation: ds-onboarding-pop 320ms cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+@keyframes ds-onboarding-pop {
+  0% { transform: scale(0.85) translateY(20px); opacity: 0; }
+  60% { transform: scale(1.02) translateY(-4px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.ds-onboarding-card__skip {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  background: transparent;
+  border: none;
+  color: var(--color-body-muted);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.ds-onboarding-card__skip:hover {
+  color: var(--color-ink-on-canvas);
+  background: rgba(255, 255, 255, 0.04);
+}
+.ds-onboarding-card__emoji {
+  width: 96px;
+  height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 18px;
+  font-size: 56px;
+  border-radius: 50%;
+  animation: ds-onboarding-emoji 1.8s ease-in-out infinite;
+}
+@keyframes ds-onboarding-emoji {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+.ds-onboarding-card__title {
+  font-family: var(--font-display);
+  font-size: clamp(20px, 4vw, 24px);
+  font-weight: 800;
+  color: var(--color-ink-on-canvas);
+  margin-bottom: 10px;
+  line-height: 1.25;
+}
+.ds-onboarding-card__body {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-body-muted);
+  margin-bottom: 22px;
+  max-width: 380px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.ds-onboarding-card__dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+.ds-onboarding-card__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-hairline);
+  transition: background 200ms, transform 200ms;
+}
+.ds-onboarding-card__dot--active {
+  transform: scale(1.4);
+}
+.ds-onboarding-card__actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.ds-onboarding-card__actions .ds-btn {
+  min-width: 110px;
+}
+@media (max-width: 480px) {
+  .ds-onboarding-card {
+    padding: 28px 18px 18px;
+  }
+  .ds-onboarding-card__emoji {
+    width: 72px;
+    height: 72px;
+    font-size: 42px;
+  }
+}
+
+/* =====================================================================
  * Keycap — 키보드 단축키 시각화 (게임 컨트롤 안내용)
  * ===================================================================== */
 
