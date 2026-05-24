@@ -105,12 +105,13 @@ def choose_bot_move(
 ) -> tuple[int, int] | None:
     """
     봇의 이동 선택. difficulty 별 휴리스틱:
-      - easy: 무작위 — 유효한 첫 후보 선택
-      - normal: 잡기 우선 + 진척도 (기존 로직)
-      - hard: normal + 위험 회피 (잡힐 위치 회피) + 깊은 평가
+      - easy: 진짜 무작위 — 유효 후보 중 1개 균등 선택 (가끔 좋은 수도 가능하지만 사람 같이 실수도 함)
+      - normal: 잡기 우선 + 진척도 (균형형)
+      - hard: normal + 위험 회피 + 업기 + 완주 임박 우대 + 상대 진척 견제 — 까다로움
 
     Returns (piece_id, throw_idx) or None if no valid move.
     """
+    import random
     if state.phase != "move" or not state.pending_throws:
         return None
     cur = state.players[state.current_player]
@@ -120,6 +121,11 @@ def choose_bot_move(
     movable = [p for p in cur.pieces if not p.finished]
     if not movable:
         return None
+
+    # hard 용 — 모든 상대 말 중 가장 골인에 가까운 (작은) 잔여거리.
+    opp_min_dist_to_goal = _opponent_closest_to_goal(state, cur.idx)
+    # hard 용 — 내 말 평균 진척
+    my_avg_progress = _avg_progress(cur.pieces)
 
     candidates: list[tuple[int, int, int]] = []  # (score, piece_id, throw_idx)
 
@@ -147,27 +153,46 @@ def choose_bot_move(
             # 완주
             if end_pos == board.GOAL:
                 score += 1000
+                # hard: 후반에 완주는 더 가치 있음 (내 평균 진척 + 상대 임박일수록)
+                if difficulty == "hard":
+                    score += 200 * (1 if opp_min_dist_to_goal <= 8 else 0)
             # 잡기 가능 여부
+            opponents_here: list[Piece] = []
             if end_pos != board.GOAL:
                 opponents_here = [p for p in _pieces_at(state, end_pos) if p.owner != cur.idx]
                 if opponents_here:
                     score += 500 + 50 * len(opponents_here)
+                    # hard: 잡힌 상대가 멀리 가있던 말이면 추가 보너스 (큰 손실 입힘)
+                    if difficulty == "hard":
+                        for opp in opponents_here:
+                            score += min(80, opp.position * 3)
             if piece.position == board.START:
                 score += 30 + distance * 5
             else:
                 score += distance * 10
             # hard: 잡힐 위치로 이동하는 건 회피 (상대 말이 1-5 칸 떨어진 곳에 있으면 감점)
             if difficulty == "hard" and end_pos != board.GOAL:
+                risk = 0
                 for opp_piece in (p for p in _other_pieces(state, cur.idx) if not p.finished and p.position != board.START):
                     # 상대가 1-5 칸 안에 우리 도착 지점에 도달 가능한지 — 단순화: 거리 차로 추정
-                    if abs(opp_piece.position - end_pos) <= 5:
-                        score -= 80
-                        break
+                    diff = abs(opp_piece.position - end_pos)
+                    if 1 <= diff <= 5:
+                        risk += 1
+                if risk > 0:
+                    # 잡힐 위험 — 업혀있는 친구 수만큼 손실 배수
+                    friends_with_me = sum(
+                        1 for f in cur.pieces
+                        if f is not piece and not f.finished and f.position == piece.position
+                    )
+                    score -= 80 + 60 * friends_with_me + 25 * (risk - 1)
             # hard: 같은 색 말이 같은 위치에 있으면 stack 보너스 (업기)
             if difficulty == "hard" and end_pos != board.GOAL and end_pos != board.START:
                 friend_here = [p for p in _pieces_at(state, end_pos) if p.owner == cur.idx and p is not piece]
                 if friend_here:
-                    score += 60
+                    score += 60 + 20 * len(friend_here)
+            # hard: 내가 뒤처지면 (avg_progress 낮으면) 공격적으로 — 진척 가중치 +30%
+            if difficulty == "hard" and my_avg_progress < 15:
+                score = int(score * 1.15)
             score -= ti
 
             candidates.append((score, piece.id, ti))
@@ -176,13 +201,43 @@ def choose_bot_move(
         return None
 
     if difficulty == "easy":
-        # 그냥 첫 유효 후보 (무작위에 가깝게 — 점수 무시)
-        c = candidates[0]
+        # 진짜 무작위 — 균등 1개 선택
+        c = random.choice(candidates)
         return (c[1], c[2])
 
-    # normal / hard: 점수 최대
+    # normal / hard: 점수 최대 (최고 점수 동률은 무작위로 깨기)
     candidates.sort(key=lambda c: -c[0])
-    return (candidates[0][1], candidates[0][2])
+    best_score = candidates[0][0]
+    top = [c for c in candidates if c[0] == best_score]
+    c = random.choice(top)
+    return (c[1], c[2])
+
+
+def _opponent_closest_to_goal(state: GameState, my_idx: int) -> int:
+    """상대 말 중 골인까지 잔여 거리가 가장 짧은 값. 없으면 큰 값."""
+    best = 99
+    for p in state.players:
+        if p.idx == my_idx:
+            continue
+        for pc in p.pieces:
+            if pc.finished:
+                continue
+            if pc.position == board.START:
+                continue
+            d = max(0, board.GOAL - pc.position)
+            if d < best:
+                best = d
+    return best
+
+
+def _avg_progress(pieces) -> float:
+    """내 말의 평균 진척 — 완주한 말은 board.GOAL 로 카운트."""
+    if not pieces:
+        return 0.0
+    total = 0.0
+    for p in pieces:
+        total += float(board.GOAL if p.finished else max(0, p.position))
+    return total / len(pieces)
 
 
 def _other_pieces(state: GameState, my_idx: int):
