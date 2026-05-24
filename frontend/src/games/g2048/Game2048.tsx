@@ -51,6 +51,10 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
   const [state, setState] = useState<GameState>(() =>
     createGame(initialMode === 'daily' ? todaySeed() : undefined),
   );
+  /** undo 한 번 — 마지막 직전 state 보관. 사용하면 null. 새 게임 시 null. */
+  const [undoSnapshot, setUndoSnapshot] = useState<GameState | null>(null);
+  /** 이전 보드 — spawn/merge 셀 감지용. */
+  const prevBoardRef = useRef<number[][] | null>(null);
   const auth = useAuth();
   const queryClient = useQueryClient();
   const startedAtRef = useRef(Date.now());
@@ -67,6 +71,9 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
         const next = tryMove(s, dir);
         if (next !== s) {
           if (next.lastMergeMax > 0) playSfx('lineClear');
+          // 이번 이동을 undo 후보로 저장 (이동 직전 state).
+          setUndoSnapshot(s);
+          prevBoardRef.current = s.board.map((row) => row.slice());
         }
         return next;
       });
@@ -74,10 +81,19 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
     [],
   );
 
+  const handleUndo = useCallback(() => {
+    if (!undoSnapshot) return;
+    setState(undoSnapshot);
+    setUndoSnapshot(null);
+    prevBoardRef.current = null;
+  }, [undoSnapshot]);
+
   const handleReset = useCallback(() => {
     startedAtRef.current = Date.now();
     reportedRef.current = false;
     setReportError(null);
+    setUndoSnapshot(null);
+    prevBoardRef.current = null;
     setState(createGame(mode === 'daily' ? todaySeed() : undefined));
   }, [mode]);
 
@@ -112,11 +128,16 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
           e.preventDefault();
           handleMove('right');
           break;
+        case 'z':
+        case 'Z':
+          e.preventDefault();
+          handleUndo();
+          break;
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleMove]);
+  }, [handleMove, handleUndo]);
 
   // 터치 (모바일 스와이프)
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -191,6 +212,14 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
           title="2048"
           actions={
             <>
+              <Button
+                variant="secondary"
+                onClick={handleUndo}
+                disabled={!undoSnapshot || state.isGameOver}
+                title="단축키: Z"
+              >
+                ↩ 되돌리기
+              </Button>
               <Button variant="secondary" onClick={handleReset}>새 게임</Button>
               <Button variant="ghost-light" onClick={onEndGame}>← 허브</Button>
             </>
@@ -230,9 +259,21 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
           {state.board.flatMap((row, y) =>
             row.map((v, x) => {
               const c = tileColor(v);
+              const prev = prevBoardRef.current?.[y]?.[x] ?? v;
+              // spawn: 이전엔 0이고 지금 값이 있음.
+              const isSpawn = prev === 0 && v !== 0;
+              // merge: 값이 이번 lastMergeMax 와 같고, 이전과 다르거나 변화 있을 때.
+              const isMerge =
+                v !== 0 && v === state.lastMergeMax && prev !== v && !isSpawn;
+              const animClass = isSpawn
+                ? 'ds-2048-spawn'
+                : isMerge
+                  ? 'ds-2048-merge'
+                  : '';
               return (
                 <div
-                  key={`${y}-${x}`}
+                  key={`${y}-${x}-${v}`}
+                  className={animClass}
                   style={{
                     background: c.bg,
                     color: c.fg,
@@ -244,7 +285,7 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
                     fontSize: v >= 1024 ? 22 : v >= 128 ? 26 : 30,
                     fontWeight: 700,
                     aspectRatio: '1 / 1',
-                    transition: 'background 100ms',
+                    transition: 'background 120ms',
                   }}
                 >
                   {v > 0 ? v : ''}

@@ -3927,6 +3927,24 @@ body {
   100% { transform: scale(0.95) translateY(-20px); opacity: 0; }
 }
 
+/* 2048 — 새 타일 spawn / 머지 pulse */
+.ds-2048-spawn {
+  animation: ds-2048-spawn-pop 180ms ease-out;
+}
+@keyframes ds-2048-spawn-pop {
+  0%   { transform: scale(0); opacity: 0; }
+  60%  { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.ds-2048-merge {
+  animation: ds-2048-merge-pulse 200ms ease-out;
+}
+@keyframes ds-2048-merge-pulse {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.18); box-shadow: 0 0 18px rgba(253, 224, 71, 0.55); }
+  100% { transform: scale(1); }
+}
+
 /* === 윷놀이 — 보드 위 윷 던지기 오버레이 === */
 .ds-yut-throw-overlay {
   position: absolute;
