@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { triggerFx } from '../../shared/fx/effectsBus';
@@ -27,6 +27,10 @@ import {
 import type { Cell, GameState, TetrominoType } from './types';
 import { BOARD_COLS, BOARD_ROWS } from './types';
 import { TetrisTouchControls } from './TetrisTouchControls';
+// 3D preview 는 Three.js 를 끌어와 청크가 큼 — lazy 로 분리해 첫 페인트는 가볍게.
+const TetrisPiecePreview3D = lazy(() =>
+  import('./TetrisPiecePreview3D').then((m) => ({ default: m.TetrisPiecePreview3D })),
+);
 
 type Props = {
   onEndGame: () => void;
@@ -580,67 +584,28 @@ function HoldPreview({ type, used }: { type: TetrominoType | null; used: boolean
         background: 'var(--color-canvas-elevated)',
         border: '1px solid var(--color-hairline)',
         padding: 12,
-        opacity: used ? 0.45 : 1,
+        opacity: used ? 0.5 : 1,
       }}
     >
       <Eyebrow>HOLD (Q)</Eyebrow>
-      <div style={{ marginTop: 6, minHeight: 40, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        {type ? <MiniPiece type={type} /> : <span className="ds-caption" style={{ opacity: 0.5 }}>비어있음</span>}
+      <div style={{ marginTop: 8, display: 'flex', justifyContent: 'center' }}>
+        <Suspense fallback={<div style={{ width: 84, height: 84 }} />}>
+          <TetrisPiecePreview3D
+            type={type}
+            size={84}
+            /* HOLD used 상태는 정지 — 사용 불가 신호 */
+            spinSpeed={used ? 0 : 0.5}
+          />
+        </Suspense>
       </div>
     </div>
   );
 }
 
-function MiniPiece({ type }: { type: TetrominoType }) {
-  const shape = PIECES[type].shapes[0];
-  const color = PIECES[type].color;
-  const rows: number[] = [];
-  const cols: number[] = [];
-  for (let y = 0; y < 4; y++) {
-    for (let x = 0; x < 4; x++) {
-      if (shape[y][x]) { rows.push(y); cols.push(x); }
-    }
-  }
-  const minR = Math.min(...rows);
-  const maxR = Math.max(...rows);
-  const minC = Math.min(...cols);
-  const maxC = Math.max(...cols);
-  const w = maxC - minC + 1;
-  const h = maxR - minR + 1;
-  const CELL = 12;
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${w}, ${CELL}px)`, gridTemplateRows: `repeat(${h}, ${CELL}px)`, gap: 1 }}>
-      {Array.from({ length: w * h }, (_, i) => {
-        const r = Math.floor(i / w) + minR;
-        const c = (i % w) + minC;
-        return <div key={i} style={{ width: CELL, height: CELL, background: shape[r][c] ? color : 'transparent' }} />;
-      })}
-    </div>
-  );
-}
-
 function NextPreview({ type }: { type: TetrominoType }) {
+  // 셀 trim 계산은 더 이상 필요 없음 — 3D Canvas 가 자체 중앙 정렬.
   const shape = PIECES[type].shapes[0];
-  const color = PIECES[type].color;
-  // 셀이 있는 행/열만 trim
-  const rows: number[] = [];
-  const cols: number[] = [];
-  for (let y = 0; y < 4; y++) {
-    for (let x = 0; x < 4; x++) {
-      if (shape[y][x]) {
-        rows.push(y);
-        cols.push(x);
-      }
-    }
-  }
-  const minR = Math.min(...rows);
-  const maxR = Math.max(...rows);
-  const minC = Math.min(...cols);
-  const maxC = Math.max(...cols);
-
-  const w = maxC - minC + 1;
-  const h = maxR - minR + 1;
-  const CELL = 16;
+  void shape;
 
   return (
     <div
@@ -651,28 +616,10 @@ function NextPreview({ type }: { type: TetrominoType }) {
       }}
     >
       <Eyebrow>다음 조각</Eyebrow>
-      <div
-        className="mt-3 mx-auto"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(${w}, ${CELL}px)`,
-          gridTemplateRows: `repeat(${h}, ${CELL}px)`,
-          gap: 1,
-          width: w * CELL + (w - 1),
-        }}
-      >
-        {Array.from({ length: h }, (_, dy) =>
-          Array.from({ length: w }, (_, dx) => (
-            <div
-              key={`${dy}-${dx}`}
-              style={{
-                width: CELL,
-                height: CELL,
-                background: shape[minR + dy][minC + dx] ? color : 'transparent',
-              }}
-            />
-          )),
-        )}
+      <div className="mt-3" style={{ display: 'flex', justifyContent: 'center' }}>
+        <Suspense fallback={<div style={{ width: 96, height: 96 }} />}>
+          <TetrisPiecePreview3D type={type} size={96} spinSpeed={0.7} />
+        </Suspense>
       </div>
     </div>
   );
