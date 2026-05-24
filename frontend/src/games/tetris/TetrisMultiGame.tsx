@@ -12,6 +12,7 @@
  *  - 채팅/공격 라인 등 고급 기능 없음 (MVP)
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
@@ -37,6 +38,7 @@ import type { Cell, GameState, TetrominoType } from './types';
 import { BOARD_COLS, BOARD_ROWS } from './types';
 import {
   TetrisMultiSocket,
+  completeTetrisMultiGame,
   type ChatMessage,
   type MyState,
   type RoomInfo,
@@ -78,6 +80,7 @@ function useCellSize(): number {
 
 export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
   const auth = useAuth();
+  const qc = useQueryClient();
   const userId = auth.user?.id ?? -1;
   const cell = useCellSize();
 
@@ -100,6 +103,10 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
   const gameOverSentRef = useRef(false);
   // 직전 라인 수 기록 → 라인 증가 분으로 공격 라인 산출.
   const prevLinesRef = useRef<number>(0);
+  // 매치 시작 시각 — duration_seconds 계산용.
+  const matchStartedAtRef = useRef<number>(Date.now());
+  // 매치 결과 보고 중복 방지.
+  const resultReportedRef = useRef(false);
 
   useEffect(() => {
     playBgm('tetris');
@@ -134,12 +141,58 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
       },
       onChat: (msg) => setChat((prev) => [...prev, msg].slice(-50)),
       onChatHistory: (hist) => setChat(hist),
+      onRematchStart: (newSeed) => {
+        // 모든 매치 state 리셋. countdown 은 서버에서 별도 broadcast.
+        setState(createGame(newSeed));
+        setOppState(null);
+        setVerdict(null);
+        setOpponentLeft(false);
+        setStarted(false);
+        startedRef.current = false;
+        gameOverSentRef.current = false;
+        resultReportedRef.current = false;
+        prevLinesRef.current = 0;
+        matchStartedAtRef.current = Date.now();
+      },
       onError: (m) => console.warn('[tetris-multi]', m),
     });
     sock.connect();
     sockRef.current = sock;
     return () => sock.close();
   }, [roomCode, userId]);
+
+  // 매치 결과 보고 — verdict 가 정해지면 한 번만 백엔드에 기록.
+  // 양쪽 모두 자기 입장에서 호출하므로 백엔드에 2건의 게임 row 가 생긴다.
+  useEffect(() => {
+    if (!verdict || resultReportedRef.current) return;
+    resultReportedRef.current = true;
+    const duration = Math.max(
+      0,
+      Math.floor((Date.now() - matchStartedAtRef.current) / 1000),
+    );
+    completeTetrisMultiGame({
+      won: verdict === 'won',
+      score: state.score,
+      lines: state.lines,
+      level: state.level,
+      duration_seconds: duration,
+    })
+      .then((resp) => {
+        const r = resp as {
+          stats?: unknown;
+          progression?: { total_xp: number; level: number; xp_into_level: number; xp_needed: number };
+          xp_reward?: { amount: number; source: string; leveled_up: boolean; new_level: number };
+        };
+        if (r.stats) qc.setQueryData(['stats'], r.stats);
+        qc.invalidateQueries({ queryKey: ['stats'] });
+        qc.invalidateQueries({ queryKey: ['achievements'] });
+        qc.invalidateQueries({ queryKey: ['leaderboards'] });
+        if (r.progression) auth.updateProgression(r.progression);
+        if (r.xp_reward) auth.reportReward(r.xp_reward);
+      })
+      .catch((err) => console.warn('[tetris-multi] result report failed:', err));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verdict]);
 
   // 라인 클리어 감지 → 공격 라인 계산해서 상대에게 전송.
   useEffect(() => {
@@ -246,7 +299,11 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
     <div className="ds-page">
       <div className="ds-page__inner" style={{ maxWidth: 1200 }}>
         <PageHeader
-          eyebrow={`방 ${roomCode} · ${room?.phase === 'waiting' ? '상대 대기 중…' : '대전 중'}`}
+          eyebrow={
+            `방 ${roomCode}` +
+            (room?.match_count && room.match_count > 1 ? ` · 매치 ${room.match_count}` : '') +
+            ` · ${room?.phase === 'waiting' ? '상대 대기 중…' : '대전 중'}`
+          }
           title="테트리스 — 2인 대전"
           actions={<Button variant="primary" onClick={onLeave}>나가기</Button>}
         />
@@ -364,29 +421,15 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
         </div>
 
         {verdict && (
-          <div
-            className="mt-6 p-4"
-            style={{
-              background: 'var(--color-canvas-elevated)',
-              border: '1px solid var(--color-primary)',
-              borderRadius: 10,
-              textAlign: 'center',
-            }}
-          >
-            <Eyebrow>{verdict === 'won' ? '🏆 승리' : '💥 패배'}</Eyebrow>
-            <h3
-              className="mt-2"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 28,
-                fontWeight: 800,
-                color: 'var(--color-primary)',
-              }}
-            >
-              {verdict === 'won' ? `${oppName} 가 먼저 졌어요!` : '내가 먼저 졌어요'}
-            </h3>
-            <Button variant="primary" onClick={onLeave} className="mt-3">나가기</Button>
-          </div>
+          <VerdictPanel
+            verdict={verdict}
+            oppName={oppName}
+            iWantRematch={(room?.rematch_requested_idx ?? []).includes(yourIdx)}
+            theyWantRematch={(room?.rematch_requested_idx ?? []).includes(1 - yourIdx)}
+            opponentLeft={opponentLeft}
+            onRematch={() => sockRef.current?.sendRematch()}
+            onLeave={onLeave}
+          />
         )}
 
         <ChatPanel
@@ -394,6 +437,83 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
           spectatorCount={room?.spectator_count ?? 0}
           onSend={(t) => sockRef.current?.sendChat(t)}
         />
+      </div>
+    </div>
+  );
+}
+
+function VerdictPanel({
+  verdict,
+  oppName,
+  iWantRematch,
+  theyWantRematch,
+  opponentLeft,
+  onRematch,
+  onLeave,
+}: {
+  verdict: 'won' | 'lost';
+  oppName: string;
+  iWantRematch: boolean;
+  theyWantRematch: boolean;
+  opponentLeft: boolean;
+  onRematch: () => void;
+  onLeave: () => void;
+}) {
+  const rematchDisabled = opponentLeft || iWantRematch;
+  let rematchHint: string | null = null;
+  if (opponentLeft) {
+    rematchHint = '상대가 나갔어요. 재대전 불가.';
+  } else if (iWantRematch && theyWantRematch) {
+    rematchHint = '둘 다 준비 완료 — 곧 새 매치 시작!';
+  } else if (iWantRematch) {
+    rematchHint = `${oppName} 응답 대기 중…`;
+  } else if (theyWantRematch) {
+    rematchHint = `🔥 ${oppName} 가 재대전을 원합니다!`;
+  }
+
+  return (
+    <div
+      className="mt-6 p-4"
+      style={{
+        background: 'var(--color-canvas-elevated)',
+        border: '1px solid var(--color-primary)',
+        borderRadius: 10,
+        textAlign: 'center',
+      }}
+    >
+      <Eyebrow>{verdict === 'won' ? '🏆 승리' : '💥 패배'}</Eyebrow>
+      <h3
+        className="mt-2"
+        style={{
+          fontFamily: 'var(--font-display)',
+          fontSize: 28,
+          fontWeight: 800,
+          color: 'var(--color-primary)',
+        }}
+      >
+        {verdict === 'won' ? `${oppName} 가 먼저 졌어요!` : '내가 먼저 졌어요'}
+      </h3>
+      {rematchHint && (
+        <p
+          className="mt-2"
+          style={{
+            fontSize: 13,
+            color: theyWantRematch && !iWantRematch ? 'var(--color-primary)' : 'var(--color-body-muted)',
+            fontWeight: theyWantRematch && !iWantRematch ? 700 : 400,
+          }}
+        >
+          {rematchHint}
+        </p>
+      )}
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 12, flexWrap: 'wrap' }}>
+        <Button
+          variant="primary"
+          onClick={onRematch}
+          disabled={rematchDisabled}
+        >
+          {iWantRematch ? '✓ 재대전 요청함' : '🔁 다시 대전'}
+        </Button>
+        <Button variant="secondary" onClick={onLeave}>나가기</Button>
       </div>
     </div>
   );

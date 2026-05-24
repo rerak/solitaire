@@ -66,6 +66,11 @@ class AchievementStats:
     sudoku_won_by_difficulty: set[str]
     sudoku_perfect_wins: int
 
+    # --- 테트리스 멀티 (2인 대전) ---
+    tetris_multi_total_games: int
+    tetris_multi_total_wins: int
+    tetris_multi_best_streak: int
+
 
 @dataclass(frozen=True)
 class Achievement:
@@ -700,6 +705,56 @@ ACHIEVEMENTS: Final[list[Achievement]] = [
         check=lambda s: s.sudoku_total_wins >= 10,
         group="sudoku",
         sort_order=116,
+    ),
+
+    # --- 테트리스 멀티 ---
+    Achievement(
+        code="tetris_multi_first_play",
+        name="첫 1:1 대전",
+        description="테트리스 2인 대전 첫 매치 완료.",
+        check=lambda s: s.tetris_multi_total_games >= 1,
+        group="tetris-multi",
+        sort_order=120,
+    ),
+    Achievement(
+        code="tetris_multi_first_win",
+        name="첫 승리 — 1:1",
+        description="테트리스 2인 대전에서 처음으로 승리.",
+        check=lambda s: s.tetris_multi_total_wins >= 1,
+        group="tetris-multi",
+        sort_order=121,
+    ),
+    Achievement(
+        code="tetris_multi_wins_5",
+        name="5승 챔피언",
+        description="테트리스 2인 대전 누적 5승.",
+        check=lambda s: s.tetris_multi_total_wins >= 5,
+        group="tetris-multi",
+        sort_order=122,
+    ),
+    Achievement(
+        code="tetris_multi_wins_25",
+        name="25승 — 대전 마스터",
+        description="테트리스 2인 대전 누적 25승.",
+        check=lambda s: s.tetris_multi_total_wins >= 25,
+        group="tetris-multi",
+        sort_order=123,
+    ),
+    Achievement(
+        code="tetris_multi_streak_3",
+        name="3연승",
+        description="테트리스 2인 대전 3연승.",
+        check=lambda s: s.tetris_multi_best_streak >= 3,
+        group="tetris-multi",
+        sort_order=124,
+    ),
+    Achievement(
+        code="tetris_multi_streak_10",
+        name="10연승 — 무패의 손",
+        description="테트리스 2인 대전 10연승.",
+        check=lambda s: s.tetris_multi_best_streak >= 10,
+        group="tetris-multi",
+        sort_order=125,
     ),
 
     # --- 멀티게임 / 마일스톤 ---

@@ -90,7 +90,10 @@ class GameComplete(BaseModel):
     """
 
     game_type: str = Field(
-        description="solitaire | tetris | breakout | freecell | g2048 | match3 | minesweeper | sudoku"
+        description=(
+            "solitaire | tetris | tetris-multi | breakout | freecell | g2048 | "
+            "match3 | minesweeper | sudoku"
+        )
     )
     duration_seconds: int = Field(ge=0)
 
@@ -212,6 +215,16 @@ class SudokuStatsPublic(BaseModel):
     won_by_difficulty: list[str]
 
 
+class TetrisMultiStatsPublic(BaseModel):
+    total_games: int
+    total_wins: int
+    win_rate: float
+    best_score: int | None
+    best_lines: int | None
+    current_streak: int
+    best_streak: int
+
+
 class CombinedStatsPublic(BaseModel):
     solitaire: SolitaireStatsPublic
     tetris: TetrisStatsPublic
@@ -220,6 +233,7 @@ class CombinedStatsPublic(BaseModel):
     freecell: FreeCellStatsPublic
     minesweeper: MinesweeperStatsPublic | None = None
     sudoku: SudokuStatsPublic | None = None
+    tetris_multi: TetrisMultiStatsPublic | None = None
 
 
 # ----- 도전과제 -----

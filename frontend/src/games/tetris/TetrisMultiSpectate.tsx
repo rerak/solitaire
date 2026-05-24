@@ -69,6 +69,12 @@ export function TetrisMultiSpectate({ roomCode, onLeave }: Props) {
         onStart: () => setCountdown(null),
         onChat: (msg) => setChat((prev) => [...prev, msg].slice(-50)),
         onChatHistory: (hist) => setChat(hist),
+        onRematchStart: () => {
+          // 두 보드 초기화 — 새 매치 시작 카운트다운 이후 첫 state 가 도착.
+          setStateA(null);
+          setStateB(null);
+          setVerdictText(null);
+        },
         onError: (m) => setError(m),
       },
       { mode: 'spectator', name: myName },

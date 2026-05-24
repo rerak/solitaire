@@ -6,6 +6,7 @@ import {
   type MinesweeperStatsPublic,
   type SolitaireStatsPublic,
   type SudokuStatsPublic,
+  type TetrisMultiStatsPublic,
   type TetrisStatsPublic,
   type YutnoriStatsPublic,
 } from '../api/games';
@@ -55,6 +56,7 @@ export function StatsPage() {
             <SolitaireSection stats={stats.solitaire} />
             <FreeCellSection stats={stats.freecell} />
             <TetrisSection stats={stats.tetris} />
+            {stats.tetris_multi && <TetrisMultiSection stats={stats.tetris_multi} />}
             <BreakoutSection stats={stats.breakout} />
             {stats.minesweeper && <MinesweeperSection stats={stats.minesweeper} />}
             {stats.sudoku && <SudokuSection stats={stats.sudoku} />}
@@ -202,6 +204,36 @@ function BreakoutSection({ stats }: { stats: BreakoutStatsPublic }) {
           <StatTile label="한 판 최대 벽돌" value={formatNumber(stats.best_bricks)} />
           <StatTile label="최고 스테이지" value={formatNumber(stats.highest_level)} />
           <StatTile label="누적 아이템" value={String(stats.total_items)} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TetrisMultiSection({ stats }: { stats: TetrisMultiStatsPublic }) {
+  return (
+    <section className="ds-section">
+      <Eyebrow>테트리스 2인 대전</Eyebrow>
+      <h2 className="ds-display-sm mt-2 mb-4">대전 기록</h2>
+      {stats.total_games === 0 ? (
+        <div
+          className="ds-caption p-6"
+          style={{
+            background: 'var(--color-canvas-elevated)',
+            border: '1px solid var(--color-hairline)',
+          }}
+        >
+          아직 대전 경험이 없습니다. 친구를 초대해서 첫 매치를 시작하세요!
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile label="총 매치" value={String(stats.total_games)} />
+          <StatTile label="승" value={String(stats.total_wins)} />
+          <StatTile label="승률" value={`${Math.round(stats.win_rate * 100)}%`} />
+          <StatTile label="현재 연승" value={`${stats.current_streak}`} />
+          <StatTile label="최장 연승" value={`${stats.best_streak}`} />
+          <StatTile label="매치 최고 점수" value={formatNumber(stats.best_score)} />
+          <StatTile label="매치 최다 라인" value={formatNumber(stats.best_lines)} />
         </div>
       )}
     </section>

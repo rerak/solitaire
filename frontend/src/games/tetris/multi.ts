@@ -10,6 +10,8 @@ export type RoomInfo = {
   loser_idx: number | null;
   players: { idx: number; name: string; connected: boolean }[];
   spectator_count?: number;
+  rematch_requested_idx?: number[];
+  match_count?: number;
 };
 
 export type ChatMessage = {
@@ -43,6 +45,28 @@ export function inviteFriendToTetris(friendId: number): Promise<{ code: string; 
   });
 }
 
+/** 멀티 매치 결과 보고 — 양쪽 모두 자기 입장에서 호출. won = 내가 이겼나. */
+export function completeTetrisMultiGame(body: {
+  won: boolean;
+  score: number;
+  lines: number;
+  level: number;
+  duration_seconds: number;
+}) {
+  return apiRequest('/api/games/complete', {
+    method: 'POST',
+    body: {
+      game_type: 'tetris-multi',
+      won: body.won,
+      score: body.score,
+      lines: body.lines,
+      level: body.level,
+      duration_seconds: body.duration_seconds,
+      is_daily: false,
+    },
+  });
+}
+
 // ============================================================
 // WebSocket
 // ============================================================
@@ -68,6 +92,7 @@ export type ServerMessage =
   | { type: 'start' }
   | { type: 'chat'; chat: ChatMessage }
   | { type: 'chat_history'; history: ChatMessage[] }
+  | { type: 'rematch_start'; seed: number; match_count: number }
   | { type: 'pong' }
   | { type: 'error'; message: string };
 
@@ -82,6 +107,7 @@ export type TetrisMultiSocketHandlers = {
   onStart?: () => void;
   onChat?: (chat: ChatMessage) => void;
   onChatHistory?: (history: ChatMessage[]) => void;
+  onRematchStart?: (seed: number, matchCount: number) => void;
   onError?: (msg: string) => void;
   onClose?: () => void;
 };
@@ -154,6 +180,9 @@ export class TetrisMultiSocket {
           case 'chat_history':
             this.handlers.onChatHistory?.(msg.history);
             break;
+          case 'rematch_start':
+            this.handlers.onRematchStart?.(msg.seed, msg.match_count);
+            break;
           case 'error':
             this.handlers.onError?.(msg.message);
             break;
@@ -193,6 +222,12 @@ export class TetrisMultiSocket {
     const trimmed = text.trim();
     if (!trimmed) return;
     this.ws.send(JSON.stringify({ type: 'chat', text: trimmed }));
+  }
+
+  sendRematch(): void {
+    if (this.mode === 'spectator') return;
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    this.ws.send(JSON.stringify({ type: 'rematch' }));
   }
 
   close(): void {

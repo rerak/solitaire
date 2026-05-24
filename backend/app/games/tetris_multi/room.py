@@ -77,6 +77,23 @@ class TetrisRoom:
     phase: str = "waiting"
     # 게임오버한 플레이어 idx (0/1) — 가장 먼저 게임오버한 사람이 짐.
     loser_idx: int | None = None
+    # 재대전 요청 — 두 플레이어가 모두 요청하면 시드 재생성 후 재시작.
+    rematch_requests: set[int] = field(default_factory=set)
+    # 누적 매치 수 (한 방에서 여러 매치) — 통계용 데이터 X. UI 표시용.
+    match_count: int = 1
+
+    def reset_for_rematch(self) -> int:
+        """방을 새 매치 상태로 초기화. 새 seed 반환."""
+        import random
+        new_seed = random.randint(1, 2**31 - 1)
+        self.seed = new_seed
+        self.phase = "playing"  # 재대전은 곧바로 카운트다운 → playing
+        self.loser_idx = None
+        self.rematch_requests = set()
+        self.match_count += 1
+        for p in self.players:
+            p.last_state = {}
+        return new_seed
 
     def add_player(self, user_id: int, name: str) -> int:
         """플레이어 추가 후 idx (0 또는 1) 반환. 꽉 차면 -1."""
@@ -114,6 +131,8 @@ class TetrisRoom:
                 for i, p in enumerate(self.players)
             ],
             "spectator_count": len(self.spectators),
+            "rematch_requested_idx": sorted(self.rematch_requests),
+            "match_count": self.match_count,
         }
 
 

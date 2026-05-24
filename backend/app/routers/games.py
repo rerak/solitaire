@@ -19,6 +19,7 @@ from ..games.minesweeper import stats as minesweeper_stats
 from ..games.solitaire import stats as solitaire_stats
 from ..games.solitaire.difficulty import is_valid_difficulty
 from ..games.sudoku import stats as sudoku_stats
+from ..games.tetris import multi_stats as tetris_multi_stats
 from ..games.tetris import stats as tetris_stats
 from ..games.yutnori import stats as yutnori_stats
 from ..shared.data.achievements import ACHIEVEMENT_BY_CODE
@@ -37,6 +38,7 @@ from ..shared.schemas import (
     ProgressionPublic,
     SolitaireStatsPublic,
     SudokuStatsPublic,
+    TetrisMultiStatsPublic,
     TetrisStatsPublic,
     XpRewardPublic,
     YutnoriStatsPublic,
@@ -130,6 +132,18 @@ def _minesweeper_to_public(m: minesweeper_stats.MinesweeperStats) -> Minesweeper
     )
 
 
+def _tetris_multi_to_public(m: tetris_multi_stats.TetrisMultiStats) -> TetrisMultiStatsPublic:
+    return TetrisMultiStatsPublic(
+        total_games=m.total_games,
+        total_wins=m.total_wins,
+        win_rate=m.win_rate,
+        best_score=m.best_score,
+        best_lines=m.best_lines,
+        current_streak=m.current_streak,
+        best_streak=m.best_streak,
+    )
+
+
 def _sudoku_to_public(s: sudoku_stats.SudokuStats) -> SudokuStatsPublic:
     win_rate = (s.total_wins / s.total_games) if s.total_games > 0 else 0.0
     return SudokuStatsPublic(
@@ -151,6 +165,7 @@ def _combined(db, user_id: int) -> CombinedStatsPublic:
     fcl = freecell_stats.compute_freecell_stats(db, user_id)
     mns = minesweeper_stats.compute_minesweeper_stats(db, user_id)
     sdk = sudoku_stats.compute_sudoku_stats(db, user_id)
+    tmt = tetris_multi_stats.compute_tetris_multi_stats(db, user_id)
     return CombinedStatsPublic(
         solitaire=_solitaire_to_public(sol),
         tetris=_tetris_to_public(tet),
@@ -159,6 +174,7 @@ def _combined(db, user_id: int) -> CombinedStatsPublic:
         freecell=_freecell_to_public(fcl),
         minesweeper=_minesweeper_to_public(mns),
         sudoku=_sudoku_to_public(sdk),
+        tetris_multi=_tetris_multi_to_public(tmt),
     )
 
 
@@ -189,6 +205,8 @@ def complete_game(
         game = _record_minesweeper(payload, user, db)
     elif payload.game_type == "sudoku":
         game = _record_sudoku(payload, user, db)
+    elif payload.game_type == "tetris-multi":
+        game = _record_tetris_multi(payload, user, db)
     else:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -203,8 +221,9 @@ def complete_game(
     fcl = freecell_stats.compute_freecell_stats(db, user.id)
     mns = minesweeper_stats.compute_minesweeper_stats(db, user.id)
     sdk = sudoku_stats.compute_sudoku_stats(db, user.id)
+    tmt = tetris_multi_stats.compute_tetris_multi_stats(db, user.id)
     won_diffs = solitaire_stats.compute_won_difficulties(db, user.id)
-    ach_stats = to_achievement_stats(sol, tet, yut, brk, fcl, won_diffs, mns, sdk)
+    ach_stats = to_achievement_stats(sol, tet, yut, brk, fcl, won_diffs, mns, sdk, tmt)
     newly = achievement_svc.evaluate_and_unlock(db, user.id, ach_stats)
 
     # XP 적립 — 게임 종류에 따라 amount 결정
@@ -569,6 +588,33 @@ def _record_minesweeper(payload: GameComplete, user, db) -> Game:
         user_id=user.id,
         game_type="minesweeper",
         difficulty=payload.difficulty or "easy",
+        won=bool(payload.won),
+        moves=0,
+        duration_seconds=payload.duration_seconds,
+        score=payload.score,
+        lines=payload.lines,
+        tetris_level=payload.level,
+        is_daily=False,
+        daily_date=None,
+        completed_at=datetime.now(UTC),
+    )
+    db.add(game)
+    db.flush()
+    return game
+
+
+def _record_tetris_multi(payload: GameComplete, user, db) -> Game:
+    """테트리스 멀티(2인 대전) — 매 매치마다 양쪽 모두 본인 결과를 보고한다.
+    won=내가 이겼는가, score/lines/level=내 매치 최종값."""
+    if payload.won is None or payload.score is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="테트리스 멀티는 won/score 가 필요합니다.",
+        )
+    game = Game(
+        user_id=user.id,
+        game_type="tetris-multi",
+        difficulty="versus",
         won=bool(payload.won),
         moves=0,
         duration_seconds=payload.duration_seconds,

@@ -202,5 +202,11 @@ def get_leaderboards(
             _build_board(db, game_type="yutnori", agg="wins",
                          label="윷놀이 — 승리 횟수",
                          user_ids=user_ids, me_id=user.id, since=since),
+            _build_board(db, game_type="tetris-multi", agg="wins",
+                         label="테트리스 대전 — 승리 횟수",
+                         user_ids=user_ids, me_id=user.id, since=since),
+            _build_board(db, game_type="tetris-multi", agg="best_score",
+                         label="테트리스 대전 — 최고 점수",
+                         user_ids=user_ids, me_id=user.id, since=since),
         ]
     )

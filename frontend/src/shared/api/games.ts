@@ -99,6 +99,16 @@ export type SudokuStatsPublic = {
   won_by_difficulty: string[];
 };
 
+export type TetrisMultiStatsPublic = {
+  total_games: number;
+  total_wins: number;
+  win_rate: number;
+  best_score: number | null;
+  best_lines: number | null;
+  current_streak: number;
+  best_streak: number;
+};
+
 export type CombinedStatsPublic = {
   solitaire: SolitaireStatsPublic;
   tetris: TetrisStatsPublic;
@@ -107,6 +117,7 @@ export type CombinedStatsPublic = {
   freecell: FreeCellStatsPublic;
   minesweeper?: MinesweeperStatsPublic | null;
   sudoku?: SudokuStatsPublic | null;
+  tetris_multi?: TetrisMultiStatsPublic | null;
 };
 
 export type AchievementPublic = {

@@ -210,6 +210,31 @@ async def tetris_ws(websocket: WebSocket, code: str, user_id: int = Query(...)) 
                         code,
                         {"type": "chat", "chat": chat.to_dict()},
                     )
+            elif mtype == "rematch":
+                # 경기 끝난 상태에서만 의미 있음.
+                if room.phase != "finished":
+                    continue
+                room.rematch_requests.add(my_idx)
+                await manager.broadcast(
+                    code,
+                    {"type": "room", "room": room.public_view()},
+                )
+                # 양쪽 모두 요청했으면 재시작.
+                if room.is_full() and {0, 1}.issubset(room.rematch_requests):
+                    new_seed = room.reset_for_rematch()
+                    await manager.broadcast(
+                        code,
+                        {"type": "rematch_start", "seed": new_seed, "match_count": room.match_count},
+                    )
+                    await manager.broadcast(code, {"type": "room", "room": room.public_view()})
+                    # 카운트다운 다시.
+                    import asyncio as _asyncio
+                    async def _rematch_countdown() -> None:
+                        for s in (3, 2, 1):
+                            await manager.broadcast(code, {"type": "countdown", "secs": s})
+                            await _asyncio.sleep(1)
+                        await manager.broadcast(code, {"type": "start"})
+                    _asyncio.create_task(_rematch_countdown())
             elif mtype == "ping":
                 await websocket.send_json({"type": "pong"})
             else:

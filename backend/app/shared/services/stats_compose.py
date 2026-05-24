@@ -6,6 +6,7 @@ from ...games.freecell.stats import FreeCellStats
 from ...games.minesweeper.stats import MinesweeperStats
 from ...games.solitaire.stats import UserStats
 from ...games.sudoku.stats import SudokuStats
+from ...games.tetris.multi_stats import TetrisMultiStats
 from ...games.tetris.stats import TetrisStats
 from ...games.yutnori.stats import YutnoriStats
 from ..data.achievements import AchievementStats
@@ -20,6 +21,7 @@ def to_achievement_stats(
     won_difficulties: set[str],
     minesweeper: MinesweeperStats | None = None,
     sudoku: SudokuStats | None = None,
+    tetris_multi: TetrisMultiStats | None = None,
 ) -> AchievementStats:
     ms = minesweeper or MinesweeperStats(
         total_games=0, total_wins=0, best_score=None,
@@ -28,6 +30,10 @@ def to_achievement_stats(
     sk = sudoku or SudokuStats(
         total_games=0, total_wins=0, best_score=None,
         fastest_win_seconds=None, won_by_difficulty=set(), perfect_wins=0,
+    )
+    tm = tetris_multi or TetrisMultiStats(
+        total_games=0, total_wins=0, win_rate=0.0,
+        best_score=None, best_lines=None, current_streak=0, best_streak=0,
     )
     return AchievementStats(
         # solitaire
@@ -72,4 +78,8 @@ def to_achievement_stats(
         sudoku_fastest_win_seconds=sk.fastest_win_seconds,
         sudoku_won_by_difficulty=sk.won_by_difficulty,
         sudoku_perfect_wins=sk.perfect_wins,
+        # tetris multi
+        tetris_multi_total_games=tm.total_games,
+        tetris_multi_total_wins=tm.total_wins,
+        tetris_multi_best_streak=tm.best_streak,
     )
