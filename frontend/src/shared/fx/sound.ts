@@ -211,7 +211,9 @@ export type BgmTrack = 'hub' | 'solitaire' | 'tetris' | 'breakout' | 'yutnori' |
 
 export function isBgmEnabled(): boolean {
   if (typeof window === 'undefined') return false;
-  return localStorage.getItem(LS_BGM_KEY) === 'on';
+  // 사용자가 명시적으로 off 설정 안 했으면 on (BGM 의 존재를 알리기 위함).
+  // 이전엔 default off 라서 처음 사용자는 BGM 이 아예 없는 줄 알았다.
+  return localStorage.getItem(LS_BGM_KEY) !== 'off';
 }
 
 export function setBgmEnabled(on: boolean): void {
@@ -270,16 +272,20 @@ function startTrack(ctx: AudioContext, out: GainNode, track: BgmTrack): () => vo
       bpm = 92;
       break;
     case 'tetris':
-      // 약간 빠르게
+      // 클래식 Korobeiniki 모티프 (저작권 free) — 신나는 chiptune.
+      // 멜로디 + 베이스라인은 startTrack 안에서 분리해서 동시 재생.
       melody = [
         { n: 'E5', d: 0.5 }, { n: 'B4', d: 0.25 }, { n: 'C5', d: 0.25 },
         { n: 'D5', d: 0.5 }, { n: 'C5', d: 0.25 }, { n: 'B4', d: 0.25 },
         { n: 'A4', d: 0.5 }, { n: 'A4', d: 0.25 }, { n: 'C5', d: 0.25 },
         { n: 'E5', d: 0.5 }, { n: 'D5', d: 0.25 }, { n: 'C5', d: 0.25 },
-        { n: 'B4', d: 0.75 }, { n: 'C5', d: 0.25 }, { n: 'D5', d: 0.5 },
+        { n: 'B4', d: 0.75 }, { n: 'C5', d: 0.25 },
+        { n: 'D5', d: 0.5 }, { n: 'E5', d: 0.5 },
+        { n: 'C5', d: 0.5 }, { n: 'A4', d: 0.5 },
+        { n: 'A4', d: 1.0 },
       ];
       wave = 'square';
-      bpm = 130;
+      bpm = 144;
       break;
     case 'breakout':
       melody = [
@@ -318,10 +324,16 @@ function startTrack(ctx: AudioContext, out: GainNode, track: BgmTrack): () => vo
   const totalSec = melody.reduce((s, n) => s + n.d * beatSec, 0);
   let stopped = false;
 
+  // Tetris 는 신나게 — bass + kick drum 도 같이 깔아줌.
+  // 다른 트랙은 melody 만.
+  const withBassDrums = track === 'tetris';
+
   function loop() {
     if (stopped) return;
     const startTime = ctx.currentTime + 0.05;
     let t = startTime;
+
+    // 1) 메인 멜로디
     for (const note of melody) {
       const freq = NOTES[note.n];
       if (freq) {
@@ -342,7 +354,68 @@ function startTrack(ctx: AudioContext, out: GainNode, track: BgmTrack): () => vo
         t += note.d * beatSec;
       }
     }
-    // 다음 루프 예약 — 끝나기 0.5초 전에 다시 호출
+
+    // 2) Tetris 전용 — bassline (한 옥타브 아래 sawtooth) + kick drum (매 박마다)
+    if (withBassDrums) {
+      // 베이스 패턴 — 멜로디와 같은 길이로 깔린다. 단순 i-V-vi-IV 진행.
+      const bass: { n: string; d: number }[] = [
+        { n: 'A3', d: 1 }, { n: 'A3', d: 1 },
+        { n: 'E3', d: 1 }, { n: 'E3', d: 1 },
+        { n: 'F3', d: 1 }, { n: 'F3', d: 1 },
+        { n: 'G3', d: 1 }, { n: 'G3', d: 1 },
+      ];
+      let bt = startTime;
+      const bassEnd = startTime + totalSec;
+      while (bt < bassEnd) {
+        for (const note of bass) {
+          if (bt >= bassEnd) break;
+          const freq = NOTES[note.n];
+          if (freq) {
+            const dur = Math.min(note.d * beatSec, bassEnd - bt);
+            const osc = ctx.createOscillator();
+            osc.type = 'sawtooth';
+            osc.frequency.value = freq;
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0, bt);
+            g.gain.linearRampToValueAtTime(0.35, bt + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, bt + dur);
+            // 저음 필터
+            const filt = ctx.createBiquadFilter();
+            filt.type = 'lowpass';
+            filt.frequency.value = 700;
+            osc.connect(filt);
+            filt.connect(g);
+            g.connect(out);
+            osc.start(bt);
+            osc.stop(bt + dur + 0.05);
+            bt += dur;
+          } else {
+            bt += note.d * beatSec;
+          }
+        }
+      }
+
+      // Kick drum — 매 박 (4 분음표) 마다 짧은 노이즈
+      const kickCount = Math.floor(totalSec / beatSec);
+      for (let i = 0; i < kickCount; i++) {
+        const kt = startTime + i * beatSec;
+        const dur = 0.08;
+        // 짧은 sine + noise — kick 느낌
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(120, kt);
+        osc.frequency.exponentialRampToValueAtTime(40, kt + dur);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.55, kt);
+        g.gain.exponentialRampToValueAtTime(0.0001, kt + dur);
+        osc.connect(g);
+        g.connect(out);
+        osc.start(kt);
+        osc.stop(kt + dur + 0.02);
+      }
+    }
+
+    // 다음 루프 예약 — 끝나기 0.3초 전에 다시 호출
     const id = window.setTimeout(loop, (totalSec - 0.3) * 1000);
     stopFns.push(() => window.clearTimeout(id));
   }
