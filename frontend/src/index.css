@@ -415,6 +415,35 @@ body {
     color 220ms ease;
 }
 
+/* iOS Safari: 길게 누르면 'Copy' / 이미지 저장 callout 메뉴가 뜨는데
+ * 게임 셀 (보드/카드/타일) 위에서 이게 뜨면 플레이가 끊김 → 전역 차단. */
+.ds-tetris-cell,
+.ds-tetris-touch__btn,
+.ds-match3-tile,
+.ds-friend-card,
+.ds-card,
+.ds-pile-slot {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* iOS Safari: input 의 font-size 가 16px 미만이면 포커스 시 페이지 전체를 줌인함.
+ * 모바일에서 모든 텍스트 입력의 최소 폰트를 16px 로 강제해 줌인 방지. */
+@media (max-width: 768px) {
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="search"],
+  input[type="number"],
+  input[type="tel"],
+  input[type="url"],
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
 /* =====================================================================
  * Typography
  *
@@ -536,11 +565,22 @@ body {
   justify-content: center;
   gap: 8px;
   white-space: nowrap;
+  /* iOS 300ms 탭 딜레이 제거 + double-tap zoom 차단 */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition:
     transform 80ms ease,
     background-color 120ms ease,
     border-color 120ms ease,
     color 120ms ease;
+}
+@media (max-width: 768px) {
+  /* WCAG AA 권장 최소 터치 타겟 44x44 — 모바일에서만 적용 (데스크탑 헤더는 컴팩트 유지). */
+  .ds-btn {
+    min-height: 44px;
+    height: auto;
+    padding: 11px 18px;
+  }
 }
 .ds-btn:active {
   transform: scale(0.97);
