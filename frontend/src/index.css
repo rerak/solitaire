@@ -3460,7 +3460,26 @@ body {
   border-radius: 8px;
 }
 .ds-drop-zone--valid {
-  /* 의도적으로 비움 — 표시 안 함. */
+  /* 의도적으로 비움 — 드래그 중에는 표시 안 함 (사용자 요청). */
+}
+
+/* 탭으로 카드를 선택했을 때만 (모바일 패턴): 어디로 갈 수 있는지 펄스로 표시.
+ * 드래그 hint 와 별개 클래스로 분리해서 데스크탑 드래그엔 영향 없음. */
+.ds-drop-zone--tap-target {
+  position: relative;
+}
+.ds-drop-zone--tap-target::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 2px dashed color-mix(in srgb, var(--color-primary) 80%, #22c55e);
+  border-radius: 10px;
+  pointer-events: none;
+  animation: ds-drop-tap-pulse 1.2s ease-in-out infinite;
+}
+@keyframes ds-drop-tap-pulse {
+  0%, 100% { opacity: 0.5; }
+  50%      { opacity: 1; }
 }
 
 /* === 통합 알림 페이지 === */

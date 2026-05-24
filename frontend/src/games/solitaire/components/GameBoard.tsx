@@ -414,6 +414,11 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
     return next !== state;
   }
 
+  /** 탭으로 카드를 선택한 상태(모바일 패턴) — 드래그 중이 아닐 때만 true.
+   *  드래그 중에는 hint 표시 안 함 (이전 사용자 요청). 탭 선택 시에는 어디로 갈 수
+   *  있는지 모르므로 시각 표시가 필요. */
+  const isTapTargetMode = !!selectedCardId && !draggingCardId;
+
   const handleDoubleClick = withClearHint((cardId: string) => {
     const target = autoFoundationTarget(state, cardId);
     if (!target) return;
@@ -706,6 +711,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                     won ? 'ds-foundation--win' : '',
                     'ds-drop-zone',
                     validFnd ? 'ds-drop-zone--valid' : '',
+                    validFnd && isTapTargetMode ? 'ds-drop-zone--tap-target' : '',
                   ].filter(Boolean).join(' ')}
                   style={{ animationDelay: won ? `${i * 80}ms` : undefined }}
                   onDragOver={handleDragOver}
@@ -753,7 +759,9 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
               return (
                 <div
                   key={i}
-                  className={`ds-drop-zone${validDrop ? ' ds-drop-zone--valid' : ''}`}
+                  className={`ds-drop-zone${validDrop ? ' ds-drop-zone--valid' : ''}${
+                    validDrop && isTapTargetMode ? ' ds-drop-zone--tap-target' : ''
+                  }`}
                   style={{ width: cardW, height: tableauHeight, position: 'relative' }}
                   // 컬럼 전체를 drop 가능 영역으로 — 카드 쌓인 가장 아래쪽에 떨어뜨려도 인식
                   onDragOver={handleDragOver}
