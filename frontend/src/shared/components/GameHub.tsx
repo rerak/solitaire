@@ -13,7 +13,7 @@ import { TodayWidget } from './TodayWidget';
 import { playBgm } from '../fx/sound';
 
 type GameCardSpec = {
-  id: 'solitaire' | 'tetris' | 'tetris-multi' | 'yutnori' | 'breakout' | 'freecell' | 'g2048' | 'match3' | 'minesweeper' | 'sudoku';
+  id: 'solitaire' | 'tetris' | 'yutnori' | 'breakout' | 'freecell' | 'g2048' | 'match3' | 'minesweeper' | 'sudoku';
   title: string;
   onClick: () => void;
   disabled?: boolean;
@@ -22,8 +22,8 @@ type GameCardSpec = {
 
 type Props = {
   onPlaySolitaire: () => void;
+  /** 테트리스 — 솔로 + 멀티 선택 로비로 이동 */
   onPlayTetris: () => void;
-  onPlayTetrisMulti: () => void;
   onPlayYutnori: () => void;
   onPlayBreakout: () => void;
   onPlayFreeCell: () => void;
@@ -39,7 +39,6 @@ type Props = {
 export function GameHub({
   onPlaySolitaire,
   onPlayTetris,
-  onPlayTetrisMulti,
   onPlayYutnori,
   onPlayBreakout,
   onPlayFreeCell,
@@ -58,14 +57,7 @@ export function GameHub({
   const games: GameCardSpec[] = [
     { id: 'solitaire', title: '클론다이크 솔리테어', onClick: onPlaySolitaire },
     { id: 'freecell', title: 'FreeCell', onClick: onPlayFreeCell },
-    { id: 'tetris', title: '테트리스', onClick: onPlayTetris },
-    {
-      id: 'tetris-multi',
-      title: '테트리스 2인 대전',
-      onClick: onPlayTetrisMulti,
-      disabled: isGuest,
-      disabledReason: '게스트는 멀티 게임을 즐길 수 없습니다',
-    },
+    { id: 'tetris', title: '테트리스 (솔로 + 대전)', onClick: onPlayTetris },
     { id: 'g2048', title: '2048', onClick: onPlay2048 },
     { id: 'match3', title: '로얄 정원', onClick: onPlayMatch3 },
     { id: 'breakout', title: '벽돌깨기', onClick: onPlayBreakout },
@@ -92,7 +84,6 @@ export function GameHub({
         <Hub2D
           onPlaySolitaire={onPlaySolitaire}
           onPlayTetris={onPlayTetris}
-          onPlayTetrisMulti={onPlayTetrisMulti}
           onPlayYutnori={onPlayYutnori}
           onPlayBreakout={onPlayBreakout}
           onPlayFreeCell={onPlayFreeCell}
@@ -102,7 +93,6 @@ export function GameHub({
           onPlaySudoku={onPlaySudoku}
           onEnterMyRoom={onEnterMyRoom}
           yutnoriDisabled={isGuest}
-          multiDisabled={isGuest}
         />
         {/* 빠른 진입 — 3D 가 불편하거나 키보드/접근성 유저용 fallback */}
         <details className="ds-quick-pick" style={{ marginTop: 16 }}>

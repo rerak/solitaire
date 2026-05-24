@@ -57,6 +57,9 @@ const GameBoard = lazy(() =>
 const TetrisGame = lazy(() =>
   import('./games/tetris/TetrisGame').then((m) => ({ default: m.TetrisGame })),
 );
+const TetrisLobby = lazy(() =>
+  import('./games/tetris/TetrisLobby').then((m) => ({ default: m.TetrisLobby })),
+);
 const TetrisMultiLobby = lazy(() =>
   import('./games/tetris/TetrisMultiLobby').then((m) => ({ default: m.TetrisMultiLobby })),
 );
@@ -105,6 +108,7 @@ type GameView =
   | null
   | { kind: 'solitaire-lobby' }
   | { kind: 'solitaire-play'; opts: GameStartOpts }
+  | { kind: 'tetris-lobby' }
   | { kind: 'tetris'; initialMode?: 'classic' | 'sprint40' | 'marathon100' | 'daily' }
   | { kind: 'tetris-multi-lobby' }
   | { kind: 'tetris-multi-play'; roomCode: string; seed: number; yourIdx: number }
@@ -314,8 +318,7 @@ function AppContent() {
       return (
         <GameHub
           onPlaySolitaire={() => setGame({ kind: 'solitaire-lobby' })}
-          onPlayTetris={() => setGame({ kind: 'tetris' })}
-          onPlayTetrisMulti={() => setGame({ kind: 'tetris-multi-lobby' })}
+          onPlayTetris={() => setGame({ kind: 'tetris-lobby' })}
           onPlayYutnori={() => setGame({ kind: 'yutnori-lobby' })}
           onPlayBreakout={() => setGame({ kind: 'breakout' })}
           onPlayFreeCell={() => setGame({ kind: 'freecell' })}
@@ -356,8 +359,22 @@ function AppContent() {
         />
       );
     }
+    if (game.kind === 'tetris-lobby') {
+      return (
+        <TetrisLobby
+          onPlaySolo={(mode) => setGame({ kind: 'tetris', initialMode: mode })}
+          onPlayMulti={() => setGame({ kind: 'tetris-multi-lobby' })}
+          onBack={() => setGame(null)}
+        />
+      );
+    }
     if (game.kind === 'tetris') {
-      return <TetrisGame onEndGame={() => setGame(null)} initialMode={game.initialMode} />;
+      return (
+        <TetrisGame
+          onEndGame={() => setGame({ kind: 'tetris-lobby' })}
+          initialMode={game.initialMode}
+        />
+      );
     }
     if (game.kind === 'tetris-multi-lobby') {
       return (
@@ -366,7 +383,7 @@ function AppContent() {
             setGame({ kind: 'tetris-multi-play', roomCode: code, seed, yourIdx })
           }
           onSpectate={(code) => setGame({ kind: 'tetris-multi-spectate', roomCode: code })}
-          onBack={() => setGame(null)}
+          onBack={() => setGame({ kind: 'tetris-lobby' })}
         />
       );
     }
@@ -376,7 +393,7 @@ function AppContent() {
           roomCode={game.roomCode}
           seed={game.seed}
           yourIdx={game.yourIdx}
-          onLeave={() => setGame(null)}
+          onLeave={() => setGame({ kind: 'tetris-lobby' })}
         />
       );
     }
