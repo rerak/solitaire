@@ -292,14 +292,35 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
 
         {state && (
           <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
-            {/* 보드 */}
-            <YutnoriBoard
-              state={state}
-              selectablePieceIds={selectablePieceIds}
-              destinationsByPiece={destinationsByPiece}
-              myPlayerColor={playerColor(playerIdx)}
-              onPieceClick={handlePieceClick}
-            />
+            {/* 보드 (+ 보드 위 윷 던지기 오버레이) */}
+            <div style={{ position: 'relative' }}>
+              <YutnoriBoard
+                state={state}
+                selectablePieceIds={selectablePieceIds}
+                destinationsByPiece={destinationsByPiece}
+                myPlayerColor={playerColor(playerIdx)}
+                onPieceClick={handlePieceClick}
+              />
+              {throwing && !lastThrow && (
+                <div className="ds-yut-throw-overlay" aria-hidden="true">
+                  <span className="ds-yut-stick-roll">
+                    <span /><span /><span /><span />
+                  </span>
+                  <span className="ds-yut-throw-overlay__text">던지는 중…</span>
+                </div>
+              )}
+              {lastThrow && (
+                <div
+                  key={`${lastThrow.thrower}-${lastThrow.throw}-${state.pending_throws.length}`}
+                  className="ds-yut-throw-overlay ds-yut-throw-overlay--result"
+                  aria-hidden="true"
+                >
+                  <span className="ds-yut-throw-overlay__result">
+                    {THROW_LABEL[lastThrow.throw]}
+                  </span>
+                </div>
+              )}
+            </div>
 
             {/* 사이드: 플레이어 정보 + 액션 */}
             <aside className="flex flex-col gap-4">
@@ -476,25 +497,15 @@ function PhasePanel({
         <TurnCountdown deadlineEpoch={state.turn_deadline_epoch} myTurn={myTurn} />
       )}
 
-      {throwing && !lastThrow && (
-        <div className="mt-3 flex items-center gap-3">
-          <span className="ds-yut-stick-roll" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <span />
-          </span>
-          <span className="ds-caption">던지는 중…</span>
-        </div>
-      )}
-
+      {/* 던지기 모션 + 결과 텍스트는 보드 위 overlay 에서 보여줌 (이중 노출 방지).
+          여기엔 작은 결과 라벨 + thrower 이름만 유지. */}
       {lastThrow && (
         <div
           key={`${lastThrow.thrower}-${lastThrow.throw}-${state.pending_throws.length}`}
-          className="ds-display-sm mt-2 ds-yut-throw-reveal"
-          style={{ color: 'var(--color-primary)' }}
+          className="ds-caption mt-2"
+          style={{ color: 'var(--color-primary)', fontWeight: 700 }}
         >
-          {THROW_LABEL[lastThrow.throw]} ({state.players[lastThrow.thrower]?.name ?? '?'})
+          {THROW_LABEL[lastThrow.throw]} — {state.players[lastThrow.thrower]?.name ?? '?'}
         </div>
       )}
 

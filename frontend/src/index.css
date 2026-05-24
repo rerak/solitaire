@@ -3597,16 +3597,51 @@ body {
     inset 0 1.5px 0 rgba(255, 255, 255, 0.65) !important;
 }
 
-/* 폭발 — 매치된 자리에서 잠깐 보이는 fade-out + scale-up */
+/* 폭발 — 3D scale + rotate + flash. fire 사이즈 키워 시각 충격 강화. */
 .ds-match3-tile--exploding {
-  animation: ds-match3-explode 220ms ease-out forwards;
+  animation: ds-match3-explode 360ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
   z-index: 10;
   pointer-events: none;
+  transform-style: preserve-3d;
 }
 @keyframes ds-match3-explode {
-  0%   { transform: scale(1) rotateZ(0); filter: brightness(1); }
-  35%  { transform: scale(1.35) rotateZ(-10deg); filter: brightness(1.6); }
-  100% { transform: scale(0.3) rotateZ(15deg); filter: brightness(2); opacity: 0; }
+  0% {
+    transform: translateZ(0) scale(1) rotate3d(1, 1, 0, 0deg);
+    filter: brightness(1) saturate(1);
+  }
+  30% {
+    transform: translateZ(40px) scale(1.55) rotate3d(1, 1, 0, -25deg);
+    filter: brightness(1.85) saturate(1.4) drop-shadow(0 0 16px currentColor);
+  }
+  70% {
+    transform: translateZ(30px) scale(1.2) rotate3d(1, 1, 0, 18deg);
+    filter: brightness(2.3) saturate(1.6);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateZ(0) scale(0.1) rotate3d(0, 1, 0, 360deg);
+    filter: brightness(2.6) saturate(2);
+    opacity: 0;
+  }
+}
+
+/* 특수 타일이 발동되어 cleared 될 때 — 더 큰 shockwave 효과를 위해 ring 한 번. */
+.ds-match3-tile--exploding.ds-match3-tile--h-bomb::after,
+.ds-match3-tile--exploding.ds-match3-tile--v-bomb::after,
+.ds-match3-tile--exploding.ds-match3-tile--box-bomb::after,
+.ds-match3-tile--exploding.ds-match3-tile--rainbow::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 3px solid currentColor;
+  color: #fde047;
+  animation: ds-match3-shockwave 360ms ease-out forwards;
+  pointer-events: none;
+}
+@keyframes ds-match3-shockwave {
+  0%   { transform: scale(0.6); opacity: 0.95; border-width: 5px; }
+  100% { transform: scale(3.0); opacity: 0; border-width: 0; }
 }
 .ds-match3-tile:disabled {
   opacity: 0.5;
@@ -3662,6 +3697,45 @@ body {
 @keyframes ds-match3-rainbow-glow {
   0%, 100% { filter: brightness(1) saturate(1); }
   50%      { filter: brightness(1.15) saturate(1.25); }
+}
+
+/* === 윷놀이 — 보드 위 윷 던지기 오버레이 === */
+.ds-yut-throw-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  border-radius: 8px;
+  pointer-events: none;
+  z-index: 30;
+  animation: ds-yut-overlay-in 200ms ease-out;
+}
+.ds-yut-throw-overlay__text {
+  font-family: var(--font-text);
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: #ffffff;
+  font-size: 14px;
+  text-shadow: 0 0 12px rgba(0, 0, 0, 0.7);
+}
+.ds-yut-throw-overlay__result {
+  font-family: var(--font-display);
+  font-size: 64px;
+  font-weight: 800;
+  color: var(--color-primary, #a855f7);
+  text-shadow: 0 0 24px currentColor, 0 4px 12px rgba(0, 0, 0, 0.5);
+  animation: ds-yut-pop 720ms cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+.ds-yut-throw-overlay--result { background: transparent; backdrop-filter: none; }
+@keyframes ds-yut-overlay-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
 }
 
 /* === 테트리스 레이아웃 === */

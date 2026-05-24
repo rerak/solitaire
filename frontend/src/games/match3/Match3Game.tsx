@@ -44,8 +44,8 @@ const SPECIAL_LABEL: Record<Special, string> = {
 
 /** Swap 애니메이션 duration (ms). */
 const SWAP_MS = 280;
-/** 폭발 이펙트가 보이는 동안 보드 입력 잠금 (ms). */
-const FX_HOLD_MS = 200;
+/** 폭발 이펙트가 보이는 동안 보드 입력 잠금 (ms). 폭발 keyframe (360ms) 과 맞춤. */
+const FX_HOLD_MS = 380;
 
 function todaySeed(): number {
   const d = new Date();

@@ -626,16 +626,26 @@ function resolveCascade(
 
     const preservedSpawns = new Set(spawns.map((s) => s.key));
 
-    // 활성화 영역 확장 + 어떤 특수 타일이 발동되었는지 기록.
-    for (const k of allMatched) {
-      const [r, c] = parseKey(k);
-      const t = cur[r][c];
-      if (t && t.special !== 'normal' && !preservedSpawns.has(k)) {
-        specialsTriggered.push(t.special);
+    // 사용자 요청: 폭탄이 "자기 멋대로 터지는" 느낌 줄이기.
+    //   - 첫 사이클 (swap 직후 매치): 폭탄 활성화 영역 확장 — 사용자가 swap 으로
+    //     의도해서 만든 매치이므로 폭탄도 함께 터지는 게 자연스럽다.
+    //   - 두 번째 이후 cascade (자동 매치): 폭탄이 휘말려도 활성화 영역 없이 그냥
+    //     일반 카드처럼 제거. 사용자가 통제하지 않은 cascade 가 폭탄을 마음대로
+    //     발동시키는 일을 막는다.
+    const isUserCycle = iter === 0;
+    if (isUserCycle) {
+      for (const k of allMatched) {
+        const [r, c] = parseKey(k);
+        const t = cur[r][c];
+        if (t && t.special !== 'normal' && !preservedSpawns.has(k)) {
+          specialsTriggered.push(t.special);
+        }
       }
     }
 
-    const cleared = expandActivation(cur, allMatched, preservedSpawns);
+    const cleared = isUserCycle
+      ? expandActivation(cur, allMatched, preservedSpawns)
+      : new Set(allMatched);
     totalCleared += cleared.size;
     for (const k of cleared) affected.push(k);
 
