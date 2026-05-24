@@ -902,7 +902,8 @@ body {
 
 .ds-page {
   min-height: 100%;
-  padding: 24px 16px;
+  /* iOS safe-area top: 노치 영역 회피. 좌우는 가로 노치 (landscape) 회피. */
+  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   align-items: center;

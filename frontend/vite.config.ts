@@ -9,16 +9,20 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['logo.png', 'favicon.ico'],
+      includeAssets: ['logo.png', 'favicon.svg'],
       manifest: {
         name: 'Rerak Game Land',
         short_name: 'Rerak',
-        description: '솔리테어 · 테트리스 · 2048 · 벽돌깨기 · FreeCell · 윷놀이 — 친구와 데일리 챌린지로 경쟁하는 게임 모음',
+        description:
+          '솔리테어 · 테트리스(솔로+1:1대전) · 2048 · 로얄 정원(Match-3) · 벽돌깨기 · FreeCell · 윷놀이 · 지뢰찾기 · 스도쿠 — 친구 초대, 일일 챌린지, 도전과제와 리더보드까지.',
         theme_color: '#0f172a',
         background_color: '#0f172a',
         display: 'standalone',
-        orientation: 'portrait',
+        // orientation lock 제거 — 테트리스/벽돌깨기 등은 landscape 도 자연스러움
         start_url: '/',
+        scope: '/',
+        lang: 'ko',
+        categories: ['games', 'entertainment'],
         icons: [
           { src: '/logo.png', sizes: '192x192', type: 'image/png' },
           { src: '/logo.png', sizes: '512x512', type: 'image/png' },
