@@ -33,6 +33,8 @@ export type GameState = {
   /** 폭탄 칸을 잘못 열어 패배할 때, 그 칸을 표시 — UI 가 깜빡임 효과에 활용. */
   exploded?: { x: number; y: number };
   difficulty: Difficulty;
+  /** No-guess 보드인지 — solver 가 순수 논리만으로 끝까지 풀 수 있는 deal. */
+  noGuess: boolean;
 };
 
 export const PRESETS: Record<Difficulty, { width: number; height: number; mines: number; label: string }> = {
@@ -63,6 +65,7 @@ export function createGame(difficulty: Difficulty): GameState {
     isGameOver: false,
     isWon: false,
     difficulty,
+    noGuess: false,
   };
 }
 
@@ -80,8 +83,16 @@ function neighbors(state: GameState, x: number, y: number): { x: number; y: numb
   return out;
 }
 
-/** 첫 클릭 칸과 그 주변 8칸은 폭탄이 되지 않도록 배치. */
-function seedMines(state: GameState, safeX: number, safeY: number): void {
+/** 한 번의 random mine 배치 — 첫 클릭 + 그 8 이웃은 mine 제외. */
+function placeMinesRandom(state: GameState, safeX: number, safeY: number): void {
+  // 기존 mine/count 초기화 (재시도 시)
+  for (let y = 0; y < state.height; y++) {
+    for (let x = 0; x < state.width; x++) {
+      state.board[y][x].mine = false;
+      state.board[y][x].count = 0;
+    }
+  }
+
   const safe = new Set<number>();
   safe.add(safeY * state.width + safeX);
   for (const n of neighbors(state, safeX, safeY)) safe.add(n.y * state.width + n.x);
@@ -90,7 +101,6 @@ function seedMines(state: GameState, safeX: number, safeY: number): void {
   const candidates: number[] = [];
   for (let i = 0; i < total; i++) if (!safe.has(i)) candidates.push(i);
 
-  // Fisher-Yates shuffle, take first `mines`.
   for (let i = candidates.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
@@ -102,7 +112,6 @@ function seedMines(state: GameState, safeX: number, safeY: number): void {
     const y = Math.floor(idx / state.width);
     state.board[y][x].mine = true;
   }
-  // count 채우기
   for (let y = 0; y < state.height; y++) {
     for (let x = 0; x < state.width; x++) {
       if (state.board[y][x].mine) {
@@ -114,7 +123,101 @@ function seedMines(state: GameState, safeX: number, safeY: number): void {
       state.board[y][x].count = c;
     }
   }
+}
+
+/**
+ * 첫 클릭 칸과 8 이웃에 mine 이 없는 보드를 배치.
+ * 추가로 N 회까지 재시도해서 "순수 논리 deduction 만으로" 끝까지 풀 수 있는
+ * deal 을 만들면 noGuess=true. N 회 안에 못 찾으면 마지막 random 으로 fallback.
+ */
+function seedMines(state: GameState, safeX: number, safeY: number): void {
+  const MAX_ATTEMPTS = 80;
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    placeMinesRandom(state, safeX, safeY);
+    if (isLogicallySolvable(state, safeX, safeY)) {
+      state.seeded = true;
+      state.noGuess = true;
+      return;
+    }
+  }
+  // Fallback: 마지막 배치 그대로 (no-guess 실패).
   state.seeded = true;
+  state.noGuess = false;
+}
+
+/**
+ * 시작 칸에서 flood-fill open 후, 기본 두 추론 규칙을 반복 적용.
+ *   규칙 A — 만족: open cell N 의 인접 flag 수 == N 이면 인접 unrevealed 모두 안전 → open
+ *   규칙 B — 강제: open cell N 의 인접 (unrevealed + flag) 수 == N 이면 인접 unrevealed 모두 mine → flag
+ * 더 이상 진전 없을 때, 폭탄 아닌 모든 칸이 open 됐는지 확인.
+ */
+function isLogicallySolvable(state: GameState, startX: number, startY: number): boolean {
+  const w = state.width;
+  const h = state.height;
+  const opened: boolean[][] = Array.from({ length: h }, () => Array(w).fill(false));
+  const flagged: boolean[][] = Array.from({ length: h }, () => Array(w).fill(false));
+
+  // 시작 셀 flood-fill (게임 본 로직과 동일).
+  function floodOpen(x: number, y: number) {
+    const stack: { x: number; y: number }[] = [{ x, y }];
+    while (stack.length) {
+      const cur = stack.pop()!;
+      if (opened[cur.y][cur.x] || flagged[cur.y][cur.x]) continue;
+      opened[cur.y][cur.x] = true;
+      const c = state.board[cur.y][cur.x];
+      if (c.count === 0 && !c.mine) {
+        for (const n of neighbors(state, cur.x, cur.y)) {
+          if (!opened[n.y][n.x] && !flagged[n.y][n.x] && !state.board[n.y][n.x].mine) {
+            stack.push(n);
+          }
+        }
+      }
+    }
+  }
+  floodOpen(startX, startY);
+
+  // 추론 반복.
+  let progress = true;
+  while (progress) {
+    progress = false;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!opened[y][x]) continue;
+        const cell = state.board[y][x];
+        if (cell.count <= 0) continue; // mine 이거나 0 (이미 자동 확장됨)
+        let flagCount = 0;
+        let unrevealedCount = 0;
+        const unrevealed: { x: number; y: number }[] = [];
+        for (const n of neighbors(state, x, y)) {
+          if (flagged[n.y][n.x]) flagCount++;
+          else if (!opened[n.y][n.x]) {
+            unrevealedCount++;
+            unrevealed.push(n);
+          }
+        }
+        // 규칙 A — 만족: 인접 flag 수가 숫자랑 같으면 나머지 unrevealed 모두 open.
+        if (flagCount === cell.count && unrevealedCount > 0) {
+          for (const u of unrevealed) {
+            floodOpen(u.x, u.y);
+          }
+          progress = true;
+        }
+        // 규칙 B — 강제: flag + unrevealed = 숫자 → 모두 mine.
+        else if (flagCount + unrevealedCount === cell.count && unrevealedCount > 0) {
+          for (const u of unrevealed) flagged[u.y][u.x] = true;
+          progress = true;
+        }
+      }
+    }
+  }
+
+  // 모든 non-mine 칸이 open 됐는지.
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!state.board[y][x].mine && !opened[y][x]) return false;
+    }
+  }
+  return true;
 }
 
 function cloneState(s: GameState): GameState {

@@ -158,6 +158,22 @@ export function MinesweeperGame({ onEndGame }: Props) {
           <StatChip label="🚩 깃발" value={`${state.flagsUsed}/${state.mines}`} />
         </div>
 
+        {state.seeded && (
+          <p
+            style={{
+              fontSize: 11,
+              color: state.noGuess ? '#22c55e' : 'var(--color-body-muted)',
+              textAlign: 'center',
+              marginBottom: 6,
+              fontWeight: state.noGuess ? 700 : 400,
+            }}
+          >
+            {state.noGuess
+              ? '🧠 추측 없이 풀 수 있는 보드'
+              : '⚠ 일부 단계에서 추측이 필요할 수 있어요'}
+          </p>
+        )}
+
         {/* 보드 */}
         <BoardView
           state={state}
