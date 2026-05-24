@@ -1,0 +1,236 @@
+/**
+ * 스도쿠 로직 — 9×9 보드.
+ *
+ * 생성 전략:
+ *  1. 빈 보드에서 backtracking + 행 셔플로 가득찬 정답판을 만든다.
+ *  2. 정답판에서 난이도에 따라 N 개의 셀을 제거 (대칭 제거 없음 — 단순화).
+ *
+ * 검증:
+ *  - 같은 행/열/3×3 박스 안에 같은 숫자가 있으면 invalid.
+ *
+ * 풀이 판정:
+ *  - 모든 칸이 1..9 로 채워져 있고, invalid 셀이 없으면 win.
+ */
+
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
+export type Cell = {
+  value: number; // 0 = empty
+  given: boolean; // 초기값이면 수정 불가
+  notes: Set<number>; // 후보 메모
+};
+
+export type Board = Cell[][];
+
+export type GameState = {
+  board: Board;
+  solution: number[][]; // 정답 보드
+  difficulty: Difficulty;
+  isWon: boolean;
+  /** 검증 모드 — 잘못 채운 셀을 빨갛게 표시. */
+  showErrors: boolean;
+  mistakes: number;
+};
+
+const HOLES: Record<Difficulty, number> = {
+  easy: 32,
+  normal: 45,
+  hard: 55,
+};
+
+function shuffled<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** 빈 9x9 보드에 백트래킹으로 가득찬 정답판 생성. */
+function buildFullBoard(): number[][] {
+  const board: number[][] = Array.from({ length: 9 }, () => Array(9).fill(0));
+  function tryFill(idx: number): boolean {
+    if (idx === 81) return true;
+    const y = Math.floor(idx / 9);
+    const x = idx % 9;
+    if (board[y][x] !== 0) return tryFill(idx + 1);
+    for (const v of shuffled([1, 2, 3, 4, 5, 6, 7, 8, 9])) {
+      if (isAllowed(board, x, y, v)) {
+        board[y][x] = v;
+        if (tryFill(idx + 1)) return true;
+        board[y][x] = 0;
+      }
+    }
+    return false;
+  }
+  tryFill(0);
+  return board;
+}
+
+function isAllowed(board: number[][], x: number, y: number, v: number): boolean {
+  for (let i = 0; i < 9; i++) {
+    if (board[y][i] === v) return false;
+    if (board[i][x] === v) return false;
+  }
+  const bx = Math.floor(x / 3) * 3;
+  const by = Math.floor(y / 3) * 3;
+  for (let yy = by; yy < by + 3; yy++)
+    for (let xx = bx; xx < bx + 3; xx++) if (board[yy][xx] === v) return false;
+  return true;
+}
+
+export function createGame(difficulty: Difficulty): GameState {
+  const solution = buildFullBoard();
+  const board: Board = Array.from({ length: 9 }, (_, y) =>
+    Array.from({ length: 9 }, (_, x) => ({
+      value: solution[y][x],
+      given: true,
+      notes: new Set<number>(),
+    })),
+  );
+  // 빈칸 만들기
+  const holes = HOLES[difficulty];
+  const positions = shuffled(Array.from({ length: 81 }, (_, i) => i)).slice(0, holes);
+  for (const p of positions) {
+    const x = p % 9;
+    const y = Math.floor(p / 9);
+    board[y][x] = { value: 0, given: false, notes: new Set() };
+  }
+  return { board, solution, difficulty, isWon: false, showErrors: false, mistakes: 0 };
+}
+
+function cloneState(s: GameState): GameState {
+  const board: Board = s.board.map((row) =>
+    row.map((c) => ({ value: c.value, given: c.given, notes: new Set(c.notes) })),
+  );
+  return { ...s, board, solution: s.solution };
+}
+
+/** 셀 값 설정 (given 셀은 무시). 잘못된 값이면 mistakes 증가. */
+export function setCell(state: GameState, x: number, y: number, value: number): GameState {
+  if (state.isWon) return state;
+  if (state.board[y][x].given) return state;
+  if (value < 0 || value > 9) return state;
+  const next = cloneState(state);
+  const cell = next.board[y][x];
+  // 같은 값 다시 누르면 지움.
+  if (cell.value === value) {
+    cell.value = 0;
+  } else {
+    cell.value = value;
+    cell.notes = new Set();
+    if (value !== 0 && state.solution[y][x] !== value) {
+      next.mistakes += 1;
+    }
+  }
+  next.isWon = checkWin(next);
+  return next;
+}
+
+export function toggleNote(state: GameState, x: number, y: number, n: number): GameState {
+  if (state.isWon) return state;
+  if (state.board[y][x].given) return state;
+  const next = cloneState(state);
+  const cell = next.board[y][x];
+  cell.value = 0;
+  if (cell.notes.has(n)) cell.notes.delete(n);
+  else cell.notes.add(n);
+  return next;
+}
+
+export function toggleShowErrors(state: GameState): GameState {
+  return { ...state, showErrors: !state.showErrors };
+}
+
+/** 해당 칸의 값이 정답과 다른지. value === 0 이면 false. */
+export function isWrong(state: GameState, x: number, y: number): boolean {
+  const v = state.board[y][x].value;
+  if (v === 0) return false;
+  return state.solution[y][x] !== v;
+}
+
+/** 보드에 invalid 한 셀이 있는지 (같은 행/열/박스에 같은 숫자). */
+export function findConflicts(state: GameState): boolean[][] {
+  const conf: boolean[][] = Array.from({ length: 9 }, () => Array(9).fill(false));
+  // 행/열/박스 별로 같은 숫자 발견 시 표시.
+  for (let y = 0; y < 9; y++) {
+    const map = new Map<number, number[]>();
+    for (let x = 0; x < 9; x++) {
+      const v = state.board[y][x].value;
+      if (v === 0) continue;
+      if (!map.has(v)) map.set(v, []);
+      map.get(v)!.push(x);
+    }
+    for (const xs of map.values()) {
+      if (xs.length > 1) for (const x of xs) conf[y][x] = true;
+    }
+  }
+  for (let x = 0; x < 9; x++) {
+    const map = new Map<number, number[]>();
+    for (let y = 0; y < 9; y++) {
+      const v = state.board[y][x].value;
+      if (v === 0) continue;
+      if (!map.has(v)) map.set(v, []);
+      map.get(v)!.push(y);
+    }
+    for (const ys of map.values()) {
+      if (ys.length > 1) for (const y of ys) conf[y][x] = true;
+    }
+  }
+  for (let by = 0; by < 9; by += 3) {
+    for (let bx = 0; bx < 9; bx += 3) {
+      const map = new Map<number, { x: number; y: number }[]>();
+      for (let yy = by; yy < by + 3; yy++) {
+        for (let xx = bx; xx < bx + 3; xx++) {
+          const v = state.board[yy][xx].value;
+          if (v === 0) continue;
+          if (!map.has(v)) map.set(v, []);
+          map.get(v)!.push({ x: xx, y: yy });
+        }
+      }
+      for (const cells of map.values()) {
+        if (cells.length > 1) for (const c of cells) conf[c.y][c.x] = true;
+      }
+    }
+  }
+  return conf;
+}
+
+function checkWin(state: GameState): boolean {
+  for (let y = 0; y < 9; y++) {
+    for (let x = 0; x < 9; x++) {
+      if (state.board[y][x].value !== state.solution[y][x]) return false;
+    }
+  }
+  return true;
+}
+
+/** 후보 메모 자동 채우기 — 빈 칸에 가능한 숫자 후보를 모두 표시. */
+export function autoNotes(state: GameState): GameState {
+  const next = cloneState(state);
+  // 현재 보드를 숫자 그리드로 변환.
+  const grid: number[][] = next.board.map((row) => row.map((c) => c.value));
+  for (let y = 0; y < 9; y++) {
+    for (let x = 0; x < 9; x++) {
+      const c = next.board[y][x];
+      if (c.given || c.value !== 0) continue;
+      c.notes = new Set();
+      for (let v = 1; v <= 9; v++) {
+        if (isAllowed(grid, x, y, v)) c.notes.add(v);
+      }
+    }
+  }
+  return next;
+}
+
+/** 한 칸 힌트 — 빈 칸 중 하나의 정답을 채워줌. */
+export function giveHint(state: GameState): GameState {
+  if (state.isWon) return state;
+  const empties: { x: number; y: number }[] = [];
+  for (let y = 0; y < 9; y++)
+    for (let x = 0; x < 9; x++) if (state.board[y][x].value === 0) empties.push({ x, y });
+  if (empties.length === 0) return state;
+  const pick = empties[Math.floor(Math.random() * empties.length)];
+  return setCell(state, pick.x, pick.y, state.solution[pick.y][pick.x]);
+}

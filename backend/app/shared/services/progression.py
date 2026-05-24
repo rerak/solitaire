@@ -119,6 +119,15 @@ def xp_for_game(
         if won:
             base += 50
         return base, "breakout-run"
+    if game_type == "minesweeper":
+        # 승리 시 50, 패배 시 5
+        return (60, "minesweeper-win") if won else (5, "minesweeper-loss")
+    if game_type == "sudoku":
+        # 승리 시 점수 비례 + 보너스. 패배는 거의 없음 (시간만 흐름).
+        if won:
+            base = min(120, (score or 0) // 40)
+            return max(40, base), "sudoku-win"
+        return 5, "sudoku-loss"
     return 0, "unknown"
 
 

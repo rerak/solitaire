@@ -152,6 +152,10 @@ def complete_game(
         game = _record_2048(payload, user, db)
     elif payload.game_type == "match3":
         game = _record_match3(payload, user, db)
+    elif payload.game_type == "minesweeper":
+        game = _record_minesweeper(payload, user, db)
+    elif payload.game_type == "sudoku":
+        game = _record_sudoku(payload, user, db)
     else:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -510,6 +514,57 @@ def _record_breakout(payload: GameComplete, user, db) -> Game:
         lines=payload.lines,  # 깬 벽돌 수
         tetris_level=payload.level,  # 도달 스테이지 (필드 이름이 tetris_level 이지만 공용)
         breakout_items_collected=payload.items_collected or 0,
+        is_daily=False,
+        daily_date=None,
+        completed_at=datetime.now(UTC),
+    )
+    db.add(game)
+    db.flush()
+    return game
+
+
+def _record_minesweeper(payload: GameComplete, user, db) -> Game:
+    """지뢰찾기 — score (보정), lines=칸수, won 만 필수. difficulty 권장."""
+    if payload.won is None or payload.score is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="지뢰찾기 게임은 won 과 score 가 필요합니다.",
+        )
+    game = Game(
+        user_id=user.id,
+        game_type="minesweeper",
+        difficulty=payload.difficulty or "easy",
+        won=bool(payload.won),
+        moves=0,
+        duration_seconds=payload.duration_seconds,
+        score=payload.score,
+        lines=payload.lines,
+        tetris_level=payload.level,
+        is_daily=False,
+        daily_date=None,
+        completed_at=datetime.now(UTC),
+    )
+    db.add(game)
+    db.flush()
+    return game
+
+
+def _record_sudoku(payload: GameComplete, user, db) -> Game:
+    """스도쿠 — score (보정), lines=실수 수, won 필수."""
+    if payload.won is None or payload.score is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="스도쿠 게임은 won 과 score 가 필요합니다.",
+        )
+    game = Game(
+        user_id=user.id,
+        game_type="sudoku",
+        difficulty=payload.difficulty or "easy",
+        won=bool(payload.won),
+        moves=0,
+        duration_seconds=payload.duration_seconds,
+        score=payload.score,
+        lines=payload.lines,
         is_daily=False,
         daily_date=None,
         completed_at=datetime.now(UTC),

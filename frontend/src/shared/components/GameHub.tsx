@@ -13,7 +13,7 @@ import { TodayWidget } from './TodayWidget';
 import { playBgm } from '../fx/sound';
 
 type GameCardSpec = {
-  id: 'solitaire' | 'tetris' | 'tetris-multi' | 'yutnori' | 'breakout' | 'freecell' | 'g2048' | 'match3';
+  id: 'solitaire' | 'tetris' | 'tetris-multi' | 'yutnori' | 'breakout' | 'freecell' | 'g2048' | 'match3' | 'minesweeper' | 'sudoku';
   title: string;
   onClick: () => void;
   disabled?: boolean;
@@ -29,6 +29,8 @@ type Props = {
   onPlayFreeCell: () => void;
   onPlay2048: () => void;
   onPlayMatch3: () => void;
+  onPlayMinesweeper: () => void;
+  onPlaySudoku: () => void;
   onEnterMyRoom: () => void;
   onGoDaily: () => void;
   onGoNotifications: () => void;
@@ -43,6 +45,8 @@ export function GameHub({
   onPlayFreeCell,
   onPlay2048,
   onPlayMatch3,
+  onPlayMinesweeper,
+  onPlaySudoku,
   onEnterMyRoom,
   onGoDaily,
   onGoNotifications,
@@ -65,6 +69,8 @@ export function GameHub({
     { id: 'g2048', title: '2048', onClick: onPlay2048 },
     { id: 'match3', title: '로얄 정원', onClick: onPlayMatch3 },
     { id: 'breakout', title: '벽돌깨기', onClick: onPlayBreakout },
+    { id: 'minesweeper', title: '지뢰찾기', onClick: onPlayMinesweeper },
+    { id: 'sudoku', title: '스도쿠', onClick: onPlaySudoku },
     {
       id: 'yutnori',
       title: '윷놀이',
