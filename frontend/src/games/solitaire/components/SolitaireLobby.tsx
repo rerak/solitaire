@@ -61,6 +61,8 @@ export function SolitaireLobby({ onStartGame, onBackToHub }: Props) {
       isDaily: true,
       seed: daily.seed,
       dailyDate: daily.date,
+      // 데일리는 모든 플레이어가 같은 조건으로 — 항상 draw 1 로 고정.
+      drawCount: 1,
     });
   }
 
@@ -185,7 +187,7 @@ function DailyStrip({
             ? daily?.won
               ? `오늘 우승 · ${daily.duration_seconds ?? 0}초 · ${daily.moves ?? 0}수`
               : '오늘 도전 완료 — 내일 다시'
-            : '모두 같은 덱 · 하루 한 번'}
+            : '모두 같은 덱 · 한 장씩 뽑기 · 하루 한 번'}
         </span>
         {error && <span className="ds-field-error">{error}</span>}
       </span>

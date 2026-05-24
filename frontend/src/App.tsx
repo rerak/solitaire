@@ -238,7 +238,8 @@ function AppContent() {
                 isDaily: true,
                 seed,
                 dailyDate: dateStr,
-                drawCount: 3,
+                // 솔리테어 데일리는 모든 플레이어에게 동일한 조건 — 항상 draw 1.
+                drawCount: 1,
               },
             });
           }}
