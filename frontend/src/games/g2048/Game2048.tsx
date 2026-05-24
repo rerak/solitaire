@@ -8,6 +8,7 @@ import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
 import { complete2048Game } from './api';
 import { BOARD_SIZE, createGame, continueAfterWin, maxTile, tryMove, type Direction, type GameState } from './logic';
+import { loadLastReplay, saveReplay, type Replay2048 } from './replay';
 
 type Props = {
   onEndGame: () => void;
@@ -46,20 +47,37 @@ function todayDateString(): string {
   return `${y}-${m}-${day}`;
 }
 
+/** 새 시드 생성 — classic 모드용. daily 는 todaySeed() 사용. */
+function freshSeed(): number {
+  return Math.floor(Math.random() * 2 ** 31);
+}
+
 export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
   const [mode] = useState<'classic' | 'daily'>(initialMode);
-  const [state, setState] = useState<GameState>(() =>
-    createGame(initialMode === 'daily' ? todaySeed() : undefined),
+  /** 현재 게임의 시드 — 리플레이 저장용. */
+  const [seed, setSeed] = useState<number>(() =>
+    initialMode === 'daily' ? todaySeed() : freshSeed(),
   );
+  const [state, setState] = useState<GameState>(() => createGame(seed));
   /** undo 한 번 — 마지막 직전 state 보관. 사용하면 null. 새 게임 시 null. */
   const [undoSnapshot, setUndoSnapshot] = useState<GameState | null>(null);
   /** 이전 보드 — spawn/merge 셀 감지용. */
   const prevBoardRef = useRef<number[][] | null>(null);
+  /** 이번 게임의 이동 기록 — 리플레이용. */
+  const moveLogRef = useRef<Direction[]>([]);
+  /** 리플레이 재생 중 (false 면 일반 플레이). */
+  const [replayingFrom, setReplayingFrom] = useState<Replay2048 | null>(null);
+  const [hasSavedReplay, setHasSavedReplay] = useState(false);
   const auth = useAuth();
   const queryClient = useQueryClient();
   const startedAtRef = useRef(Date.now());
   const reportedRef = useRef(false);
   const [reportError, setReportError] = useState<string | null>(null);
+
+  // 마지막 저장된 리플레이 존재 여부 체크.
+  useEffect(() => {
+    void loadLastReplay().then((r) => setHasSavedReplay(r !== null));
+  }, []);
 
   useEffect(() => {
     playBgm('g2048');
@@ -67,6 +85,8 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
 
   const handleMove = useCallback(
     (dir: Direction) => {
+      // 리플레이 재생 중엔 사용자 입력 무시.
+      if (replayingFrom) return;
       setState((s) => {
         const next = tryMove(s, dir);
         if (next !== s) {
@@ -74,11 +94,13 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
           // 이번 이동을 undo 후보로 저장 (이동 직전 state).
           setUndoSnapshot(s);
           prevBoardRef.current = s.board.map((row) => row.slice());
+          // 리플레이 로그에 추가.
+          moveLogRef.current.push(dir);
         }
         return next;
       });
     },
-    [],
+    [replayingFrom],
   );
 
   const handleUndo = useCallback(() => {
@@ -86,6 +108,8 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
     setState(undoSnapshot);
     setUndoSnapshot(null);
     prevBoardRef.current = null;
+    // 마지막 이동도 로그에서 제거 — 시드 + 로그가 곧 상태와 일치해야 정확한 리플레이.
+    moveLogRef.current.pop();
   }, [undoSnapshot]);
 
   const handleReset = useCallback(() => {
@@ -94,8 +118,39 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
     setReportError(null);
     setUndoSnapshot(null);
     prevBoardRef.current = null;
-    setState(createGame(mode === 'daily' ? todaySeed() : undefined));
+    moveLogRef.current = [];
+    const nextSeed = mode === 'daily' ? todaySeed() : freshSeed();
+    setSeed(nextSeed);
+    setState(createGame(nextSeed));
+    setReplayingFrom(null);
   }, [mode]);
+
+  /** 마지막 리플레이 불러와서 재생 — 이동 사이 220ms 간격, 보드는 시드부터 다시 시작. */
+  const handlePlayReplay = useCallback(async () => {
+    const r = await loadLastReplay();
+    if (!r) return;
+    setReplayingFrom(r);
+    setUndoSnapshot(null);
+    prevBoardRef.current = null;
+    moveLogRef.current = []; // 리플레이 중엔 새 로그 안 만듦 (handleMove 가 일찍 return)
+    setSeed(r.seed);
+    setState(createGame(r.seed));
+    // 다음 tick 부터 이동 재생.
+    let s = createGame(r.seed);
+    for (let i = 0; i < r.moves.length; i++) {
+      await new Promise((res) => setTimeout(res, 220));
+      // 사용자가 리플레이를 중간에 중단(재생 도중 새 게임 등) 했으면 멈춤.
+      // moveLogRef.current 에 새 항목이 생긴 경우 = 사용자 입력. setReplayingFrom(null) 도 가능.
+      // 단순화: 매번 ref 검사.
+      if (moveLogRef.current.length > 0) break;
+      const next = tryMove(s, r.moves[i]);
+      if (next === s) break;
+      s = next;
+      prevBoardRef.current = s.board.map((row) => row.slice());
+      setState(s);
+    }
+    setReplayingFrom(null);
+  }, []);
 
   // 키보드
   useEffect(() => {
@@ -182,6 +237,20 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
     reportedRef.current = true;
     playSfx(state.hasReached2048 ? 'gameWin' : 'gameLose');
     const elapsed = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+
+    // 리플레이 저장 — 일반 플레이 중 종료된 경우만 (리플레이 재생 중엔 저장 X)
+    if (!replayingFrom && moveLogRef.current.length > 0) {
+      void saveReplay({
+        mode,
+        seed,
+        moves: [...moveLogRef.current],
+        score: state.score,
+        maxTile: maxTile(state),
+        startedAt: startedAtRef.current,
+        endedAt: Date.now(),
+      }).then(() => setHasSavedReplay(true));
+    }
+
     complete2048Game({
       score: state.score,
       highest_tile: maxTile(state),
@@ -215,16 +284,52 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
               <Button
                 variant="secondary"
                 onClick={handleUndo}
-                disabled={!undoSnapshot || state.isGameOver}
+                disabled={!undoSnapshot || state.isGameOver || !!replayingFrom}
                 title="단축키: Z"
               >
                 ↩ 되돌리기
               </Button>
               <Button variant="secondary" onClick={handleReset}>새 게임</Button>
+              {hasSavedReplay && !replayingFrom && (
+                <Button
+                  variant="ghost-light"
+                  onClick={handlePlayReplay}
+                  title="가장 최근 게임 자동 재생"
+                >
+                  🎬 다시 보기
+                </Button>
+              )}
               <Button variant="ghost-light" onClick={onEndGame}>← 허브</Button>
             </>
           }
         />
+
+        {replayingFrom && (
+          <div
+            className="mt-4"
+            style={{
+              padding: '10px 14px',
+              background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.18), rgba(34, 211, 238, 0.12))',
+              border: '1.5px solid var(--color-primary)',
+              borderRadius: 8,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              fontSize: 13,
+            }}
+          >
+            <span>🎬 리플레이 재생 중 — 최종 {replayingFrom.score.toLocaleString('en-US')}점 / 최고 {replayingFrom.maxTile}</span>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="ds-btn ds-btn--ghost-light"
+              style={{ padding: '6px 12px', fontSize: 11 }}
+            >
+              중단
+            </button>
+          </div>
+        )}
 
         <div
           className="mt-6"
@@ -336,6 +441,15 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
             <Button variant="secondary" onClick={handleReset} className="mt-3 ml-2">
               다시 도전
             </Button>
+            {!replayingFrom && hasSavedReplay && (
+              <Button
+                variant="ghost-light"
+                onClick={handlePlayReplay}
+                className="mt-3 ml-2"
+              >
+                🎬 이 판 다시 보기
+              </Button>
+            )}
             {reportError && (
               <p className="ds-field-error mt-2">{reportError}</p>
             )}
