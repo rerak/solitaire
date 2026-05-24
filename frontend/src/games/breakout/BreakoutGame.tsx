@@ -124,6 +124,9 @@ export function BreakoutGame({ onEndGame }: Props) {
     inputRef.current.launchRequested = true;
   }
 
+  // 터치 드래그 추적 — 드래그가 충분히 컸으면 떼는 순간 발사하지 않음 (단순 위치 조정).
+  const touchDragRef = useRef<{ startX: number; movedPx: number } | null>(null);
+
   function handleCanvasTouchMove(e: React.TouchEvent<HTMLCanvasElement>) {
     const c = canvasRef.current;
     if (!c || e.touches.length === 0) return;
@@ -132,16 +135,27 @@ export function BreakoutGame({ onEndGame }: Props) {
     const rect = c.getBoundingClientRect();
     const x = ((e.touches[0].clientX - rect.left) / rect.width) * FIELD_W;
     inputRef.current.paddleX = Math.max(0, Math.min(FIELD_W, x));
+    const drag = touchDragRef.current;
+    if (drag) drag.movedPx += Math.abs(x - drag.startX);
   }
 
-  // 첫 터치 시점에도 paddle 위치 즉시 갱신 + 발사 신호.
   function handleCanvasTouchStart(e: React.TouchEvent<HTMLCanvasElement>) {
     const c = canvasRef.current;
     if (!c || e.touches.length === 0) return;
     const rect = c.getBoundingClientRect();
     const x = ((e.touches[0].clientX - rect.left) / rect.width) * FIELD_W;
     inputRef.current.paddleX = Math.max(0, Math.min(FIELD_W, x));
-    inputRef.current.launchRequested = true;
+    touchDragRef.current = { startX: x, movedPx: 0 };
+  }
+
+  // 떼는 순간: 드래그 미만(탭) 이면 발사. 드래그가 컸으면 단순 위치 조정.
+  function handleCanvasTouchEnd() {
+    const drag = touchDragRef.current;
+    touchDragRef.current = null;
+    if (!drag) return;
+    if (drag.movedPx < 14) {
+      inputRef.current.launchRequested = true;
+    }
   }
 
   // ====== 게임 루프 ======
@@ -344,6 +358,8 @@ export function BreakoutGame({ onEndGame }: Props) {
             onClick={handleCanvasClick}
             onTouchStart={handleCanvasTouchStart}
             onTouchMove={handleCanvasTouchMove}
+            onTouchEnd={handleCanvasTouchEnd}
+            onTouchCancel={handleCanvasTouchEnd}
             style={{
               display: 'block',
               width: '100%',
