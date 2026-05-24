@@ -15,6 +15,8 @@ const ICON: Record<DailyMission['game_type'], string> = {
   g2048: '⊞',
   match3: '🍓',
   breakout: '⬢',
+  minesweeper: '💣',
+  sudoku: '🔢',
   yutnori: '⚂',
 };
 

@@ -193,12 +193,33 @@ class FreeCellStatsPublic(BaseModel):
     best_moves: int | None
 
 
+class MinesweeperStatsPublic(BaseModel):
+    total_games: int
+    total_wins: int
+    win_rate: float
+    best_score: int | None
+    fastest_win_seconds: int | None
+    won_by_difficulty: list[str]
+
+
+class SudokuStatsPublic(BaseModel):
+    total_games: int
+    total_wins: int
+    win_rate: float
+    best_score: int | None
+    fastest_win_seconds: int | None
+    perfect_wins: int
+    won_by_difficulty: list[str]
+
+
 class CombinedStatsPublic(BaseModel):
     solitaire: SolitaireStatsPublic
     tetris: TetrisStatsPublic
     yutnori: YutnoriStatsPublic
     breakout: BreakoutStatsPublic
     freecell: FreeCellStatsPublic
+    minesweeper: MinesweeperStatsPublic | None = None
+    sudoku: SudokuStatsPublic | None = None
 
 
 # ----- 도전과제 -----

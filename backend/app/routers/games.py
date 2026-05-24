@@ -15,8 +15,10 @@ from sqlalchemy import desc, select
 
 from ..games.breakout import stats as breakout_stats
 from ..games.freecell import stats as freecell_stats
+from ..games.minesweeper import stats as minesweeper_stats
 from ..games.solitaire import stats as solitaire_stats
 from ..games.solitaire.difficulty import is_valid_difficulty
+from ..games.sudoku import stats as sudoku_stats
 from ..games.tetris import stats as tetris_stats
 from ..games.yutnori import stats as yutnori_stats
 from ..shared.data.achievements import ACHIEVEMENT_BY_CODE
@@ -31,8 +33,10 @@ from ..shared.schemas import (
     GameComplete,
     GameCompleteResponse,
     GamePublic,
+    MinesweeperStatsPublic,
     ProgressionPublic,
     SolitaireStatsPublic,
+    SudokuStatsPublic,
     TetrisStatsPublic,
     XpRewardPublic,
     YutnoriStatsPublic,
@@ -114,18 +118,47 @@ def _freecell_to_public(f: freecell_stats.FreeCellStats) -> FreeCellStatsPublic:
     )
 
 
+def _minesweeper_to_public(m: minesweeper_stats.MinesweeperStats) -> MinesweeperStatsPublic:
+    win_rate = (m.total_wins / m.total_games) if m.total_games > 0 else 0.0
+    return MinesweeperStatsPublic(
+        total_games=m.total_games,
+        total_wins=m.total_wins,
+        win_rate=win_rate,
+        best_score=m.best_score,
+        fastest_win_seconds=m.fastest_win_seconds,
+        won_by_difficulty=sorted(m.won_by_difficulty),
+    )
+
+
+def _sudoku_to_public(s: sudoku_stats.SudokuStats) -> SudokuStatsPublic:
+    win_rate = (s.total_wins / s.total_games) if s.total_games > 0 else 0.0
+    return SudokuStatsPublic(
+        total_games=s.total_games,
+        total_wins=s.total_wins,
+        win_rate=win_rate,
+        best_score=s.best_score,
+        fastest_win_seconds=s.fastest_win_seconds,
+        perfect_wins=s.perfect_wins,
+        won_by_difficulty=sorted(s.won_by_difficulty),
+    )
+
+
 def _combined(db, user_id: int) -> CombinedStatsPublic:
     sol = solitaire_stats.compute_user_stats(db, user_id)
     tet = tetris_stats.compute_tetris_stats(db, user_id)
     yut = yutnori_stats.compute_yutnori_stats(db, user_id)
     brk = breakout_stats.compute_breakout_stats(db, user_id)
     fcl = freecell_stats.compute_freecell_stats(db, user_id)
+    mns = minesweeper_stats.compute_minesweeper_stats(db, user_id)
+    sdk = sudoku_stats.compute_sudoku_stats(db, user_id)
     return CombinedStatsPublic(
         solitaire=_solitaire_to_public(sol),
         tetris=_tetris_to_public(tet),
         yutnori=_yutnori_to_public(yut),
         breakout=_breakout_to_public(brk),
         freecell=_freecell_to_public(fcl),
+        minesweeper=_minesweeper_to_public(mns),
+        sudoku=_sudoku_to_public(sdk),
     )
 
 
@@ -168,8 +201,10 @@ def complete_game(
     yut = yutnori_stats.compute_yutnori_stats(db, user.id)
     brk = breakout_stats.compute_breakout_stats(db, user.id)
     fcl = freecell_stats.compute_freecell_stats(db, user.id)
+    mns = minesweeper_stats.compute_minesweeper_stats(db, user.id)
+    sdk = sudoku_stats.compute_sudoku_stats(db, user.id)
     won_diffs = solitaire_stats.compute_won_difficulties(db, user.id)
-    ach_stats = to_achievement_stats(sol, tet, yut, brk, fcl, won_diffs)
+    ach_stats = to_achievement_stats(sol, tet, yut, brk, fcl, won_diffs, mns, sdk)
     newly = achievement_svc.evaluate_and_unlock(db, user.id, ach_stats)
 
     # XP 적립 — 게임 종류에 따라 amount 결정

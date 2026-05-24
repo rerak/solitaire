@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from ...games.breakout.stats import BreakoutStats
 from ...games.freecell.stats import FreeCellStats
+from ...games.minesweeper.stats import MinesweeperStats
 from ...games.solitaire.stats import UserStats
+from ...games.sudoku.stats import SudokuStats
 from ...games.tetris.stats import TetrisStats
 from ...games.yutnori.stats import YutnoriStats
 from ..data.achievements import AchievementStats
@@ -16,7 +18,17 @@ def to_achievement_stats(
     breakout: BreakoutStats,
     freecell: FreeCellStats,
     won_difficulties: set[str],
+    minesweeper: MinesweeperStats | None = None,
+    sudoku: SudokuStats | None = None,
 ) -> AchievementStats:
+    ms = minesweeper or MinesweeperStats(
+        total_games=0, total_wins=0, best_score=None,
+        fastest_win_seconds=None, won_by_difficulty=set(),
+    )
+    sk = sudoku or SudokuStats(
+        total_games=0, total_wins=0, best_score=None,
+        fastest_win_seconds=None, won_by_difficulty=set(), perfect_wins=0,
+    )
     return AchievementStats(
         # solitaire
         total_games=solitaire.total_games,
@@ -47,4 +59,17 @@ def to_achievement_stats(
         freecell_total_wins=freecell.total_wins,
         freecell_fastest_win_seconds=freecell.fastest_win_seconds,
         freecell_best_moves=freecell.best_moves,
+        # minesweeper
+        minesweeper_total_games=ms.total_games,
+        minesweeper_total_wins=ms.total_wins,
+        minesweeper_best_score=ms.best_score,
+        minesweeper_fastest_win_seconds=ms.fastest_win_seconds,
+        minesweeper_won_by_difficulty=ms.won_by_difficulty,
+        # sudoku
+        sudoku_total_games=sk.total_games,
+        sudoku_total_wins=sk.total_wins,
+        sudoku_best_score=sk.best_score,
+        sudoku_fastest_win_seconds=sk.fastest_win_seconds,
+        sudoku_won_by_difficulty=sk.won_by_difficulty,
+        sudoku_perfect_wins=sk.perfect_wins,
     )

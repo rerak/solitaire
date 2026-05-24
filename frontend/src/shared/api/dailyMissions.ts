@@ -8,7 +8,9 @@ export type DailyMission = {
     | 'breakout'
     | 'yutnori'
     | 'g2048'
-    | 'match3';
+    | 'match3'
+    | 'minesweeper'
+    | 'sudoku';
   label: string;
   threshold: number;
   current: number;

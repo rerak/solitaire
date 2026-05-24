@@ -51,6 +51,21 @@ class AchievementStats:
     freecell_fastest_win_seconds: int | None
     freecell_best_moves: int | None
 
+    # --- 마인스위퍼 ---
+    minesweeper_total_games: int
+    minesweeper_total_wins: int
+    minesweeper_best_score: int | None
+    minesweeper_fastest_win_seconds: int | None
+    minesweeper_won_by_difficulty: set[str]
+
+    # --- 스도쿠 ---
+    sudoku_total_games: int
+    sudoku_total_wins: int
+    sudoku_best_score: int | None
+    sudoku_fastest_win_seconds: int | None
+    sudoku_won_by_difficulty: set[str]
+    sudoku_perfect_wins: int
+
 
 @dataclass(frozen=True)
 class Achievement:
@@ -568,6 +583,123 @@ ACHIEVEMENTS: Final[list[Achievement]] = [
         check=lambda s: s.freecell_best_moves is not None and s.freecell_best_moves <= 60,
         group="freecell",
         sort_order=86,
+    ),
+
+    # --- 마인스위퍼 ---
+    Achievement(
+        code="minesweeper_first_play",
+        name="첫 지뢰",
+        description="지뢰찾기 첫 게임 완료.",
+        check=lambda s: s.minesweeper_total_games >= 1,
+        group="minesweeper",
+        sort_order=100,
+    ),
+    Achievement(
+        code="minesweeper_first_win",
+        name="살아남은 자",
+        description="지뢰찾기에서 처음으로 승리.",
+        check=lambda s: s.minesweeper_total_wins >= 1,
+        group="minesweeper",
+        sort_order=101,
+    ),
+    Achievement(
+        code="minesweeper_easy_win",
+        name="초보 채굴자",
+        description="쉬움 난이도에서 승리.",
+        check=lambda s: "easy" in s.minesweeper_won_by_difficulty,
+        group="minesweeper",
+        sort_order=102,
+    ),
+    Achievement(
+        code="minesweeper_normal_win",
+        name="숙련 채굴자",
+        description="보통 난이도에서 승리.",
+        check=lambda s: "normal" in s.minesweeper_won_by_difficulty,
+        group="minesweeper",
+        sort_order=103,
+    ),
+    Achievement(
+        code="minesweeper_hard_win",
+        name="지뢰 마스터",
+        description="어려움 난이도에서 승리.",
+        check=lambda s: "hard" in s.minesweeper_won_by_difficulty,
+        group="minesweeper",
+        sort_order=104,
+    ),
+    Achievement(
+        code="minesweeper_speed_60",
+        name="번개 같은 발걸음",
+        description="지뢰찾기를 60초 이내로 클리어.",
+        check=lambda s: s.minesweeper_fastest_win_seconds is not None
+        and s.minesweeper_fastest_win_seconds <= 60,
+        group="minesweeper",
+        sort_order=105,
+    ),
+    Achievement(
+        code="minesweeper_wins_10",
+        name="10번 생존",
+        description="지뢰찾기 누적 10승.",
+        check=lambda s: s.minesweeper_total_wins >= 10,
+        group="minesweeper",
+        sort_order=106,
+    ),
+
+    # --- 스도쿠 ---
+    Achievement(
+        code="sudoku_first_play",
+        name="첫 풀이",
+        description="스도쿠 첫 게임 완료.",
+        check=lambda s: s.sudoku_total_games >= 1,
+        group="sudoku",
+        sort_order=110,
+    ),
+    Achievement(
+        code="sudoku_first_win",
+        name="첫 완성",
+        description="스도쿠를 처음으로 완성.",
+        check=lambda s: s.sudoku_total_wins >= 1,
+        group="sudoku",
+        sort_order=111,
+    ),
+    Achievement(
+        code="sudoku_easy_win",
+        name="초급 풀이가",
+        description="쉬움 난이도에서 완성.",
+        check=lambda s: "easy" in s.sudoku_won_by_difficulty,
+        group="sudoku",
+        sort_order=112,
+    ),
+    Achievement(
+        code="sudoku_normal_win",
+        name="중급 풀이가",
+        description="보통 난이도에서 완성.",
+        check=lambda s: "normal" in s.sudoku_won_by_difficulty,
+        group="sudoku",
+        sort_order=113,
+    ),
+    Achievement(
+        code="sudoku_hard_win",
+        name="스도쿠 마스터",
+        description="어려움 난이도에서 완성.",
+        check=lambda s: "hard" in s.sudoku_won_by_difficulty,
+        group="sudoku",
+        sort_order=114,
+    ),
+    Achievement(
+        code="sudoku_perfect",
+        name="무결점",
+        description="스도쿠를 실수 0회로 완성.",
+        check=lambda s: s.sudoku_perfect_wins >= 1,
+        group="sudoku",
+        sort_order=115,
+    ),
+    Achievement(
+        code="sudoku_wins_10",
+        name="10판 완성",
+        description="스도쿠 누적 10번 완성.",
+        check=lambda s: s.sudoku_total_wins >= 10,
+        group="sudoku",
+        sort_order=116,
     ),
 
     # --- 멀티게임 / 마일스톤 ---

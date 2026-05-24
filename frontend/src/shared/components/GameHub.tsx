@@ -98,6 +98,8 @@ export function GameHub({
           onPlayFreeCell={onPlayFreeCell}
           onPlay2048={onPlay2048}
           onPlayMatch3={onPlayMatch3}
+          onPlayMinesweeper={onPlayMinesweeper}
+          onPlaySudoku={onPlaySudoku}
           onEnterMyRoom={onEnterMyRoom}
           yutnoriDisabled={isGuest}
           multiDisabled={isGuest}

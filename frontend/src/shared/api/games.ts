@@ -80,12 +80,33 @@ export type FreeCellStatsPublic = {
   best_moves: number | null;
 };
 
+export type MinesweeperStatsPublic = {
+  total_games: number;
+  total_wins: number;
+  win_rate: number;
+  best_score: number | null;
+  fastest_win_seconds: number | null;
+  won_by_difficulty: string[];
+};
+
+export type SudokuStatsPublic = {
+  total_games: number;
+  total_wins: number;
+  win_rate: number;
+  best_score: number | null;
+  fastest_win_seconds: number | null;
+  perfect_wins: number;
+  won_by_difficulty: string[];
+};
+
 export type CombinedStatsPublic = {
   solitaire: SolitaireStatsPublic;
   tetris: TetrisStatsPublic;
   yutnori: YutnoriStatsPublic;
   breakout: BreakoutStatsPublic;
   freecell: FreeCellStatsPublic;
+  minesweeper?: MinesweeperStatsPublic | null;
+  sudoku?: SudokuStatsPublic | null;
 };
 
 export type AchievementPublic = {

@@ -124,6 +124,7 @@ export function SudokuGame({ onEndGame }: Props) {
         qc.setQueryData(['stats'], resp.stats);
         qc.invalidateQueries({ queryKey: ['stats'] });
         qc.invalidateQueries({ queryKey: ['achievements'] });
+        qc.invalidateQueries({ queryKey: ['daily-missions'] });
         if (resp.progression) auth.updateProgression(resp.progression);
         if (resp.xp_reward) auth.reportReward(resp.xp_reward);
       })

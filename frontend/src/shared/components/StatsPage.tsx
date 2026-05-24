@@ -3,7 +3,9 @@ import {
   fetchStats,
   type BreakoutStatsPublic,
   type FreeCellStatsPublic,
+  type MinesweeperStatsPublic,
   type SolitaireStatsPublic,
+  type SudokuStatsPublic,
   type TetrisStatsPublic,
   type YutnoriStatsPublic,
 } from '../api/games';
@@ -54,6 +56,8 @@ export function StatsPage() {
             <FreeCellSection stats={stats.freecell} />
             <TetrisSection stats={stats.tetris} />
             <BreakoutSection stats={stats.breakout} />
+            {stats.minesweeper && <MinesweeperSection stats={stats.minesweeper} />}
+            {stats.sudoku && <SudokuSection stats={stats.sudoku} />}
             <YutnoriSection stats={stats.yutnori} />
           </>
         )}
@@ -204,6 +208,71 @@ function BreakoutSection({ stats }: { stats: BreakoutStatsPublic }) {
   );
 }
 
+function MinesweeperSection({ stats }: { stats: MinesweeperStatsPublic }) {
+  return (
+    <section className="ds-section">
+      <Eyebrow>지뢰찾기</Eyebrow>
+      <h2 className="ds-display-sm mt-2 mb-4">지뢰찾기 기록</h2>
+      {stats.total_games === 0 ? (
+        <div
+          className="ds-caption p-6"
+          style={{
+            background: 'var(--color-canvas-elevated)',
+            border: '1px solid var(--color-hairline)',
+          }}
+        >
+          아직 플레이한 게임이 없습니다. 한 판 끝내면 기록이 여기에 쌓입니다.
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile label="총 게임" value={String(stats.total_games)} />
+          <StatTile label="생존 횟수" value={String(stats.total_wins)} />
+          <StatTile label="생존률" value={`${Math.round(stats.win_rate * 100)}%`} />
+          <StatTile label="최단 시간" value={formatDuration(stats.fastest_win_seconds)} />
+          <StatTile label="최고 점수" value={formatNumber(stats.best_score)} />
+          <StatTile
+            label="클리어 난이도"
+            value={stats.won_by_difficulty.length > 0 ? stats.won_by_difficulty.join(' · ') : '—'}
+          />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SudokuSection({ stats }: { stats: SudokuStatsPublic }) {
+  return (
+    <section className="ds-section">
+      <Eyebrow>스도쿠</Eyebrow>
+      <h2 className="ds-display-sm mt-2 mb-4">스도쿠 기록</h2>
+      {stats.total_games === 0 ? (
+        <div
+          className="ds-caption p-6"
+          style={{
+            background: 'var(--color-canvas-elevated)',
+            border: '1px solid var(--color-hairline)',
+          }}
+        >
+          아직 플레이한 게임이 없습니다. 한 판 끝내면 기록이 여기에 쌓입니다.
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile label="총 게임" value={String(stats.total_games)} />
+          <StatTile label="완성 횟수" value={String(stats.total_wins)} />
+          <StatTile label="완성률" value={`${Math.round(stats.win_rate * 100)}%`} />
+          <StatTile label="최단 시간" value={formatDuration(stats.fastest_win_seconds)} />
+          <StatTile label="최고 점수" value={formatNumber(stats.best_score)} />
+          <StatTile label="무결점 완성" value={`${stats.perfect_wins}회`} />
+          <StatTile
+            label="클리어 난이도"
+            value={stats.won_by_difficulty.length > 0 ? stats.won_by_difficulty.join(' · ') : '—'}
+          />
+        </div>
+      )}
+    </section>
+  );
+}
+
 function YutnoriSection({ stats }: { stats: YutnoriStatsPublic }) {
   return (
     <section className="ds-section">
@@ -279,6 +348,8 @@ type CombinedStats = {
   tetris: TetrisStatsPublic;
   breakout: BreakoutStatsPublic;
   yutnori: YutnoriStatsPublic;
+  minesweeper?: MinesweeperStatsPublic | null;
+  sudoku?: SudokuStatsPublic | null;
 };
 
 const GAME_COLORS: Record<string, string> = {
@@ -287,6 +358,8 @@ const GAME_COLORS: Record<string, string> = {
   tetris: '#fde047',
   breakout: '#f97316',
   yutnori: '#22c55e',
+  minesweeper: '#94a3b8',
+  sudoku: '#60a5fa',
 };
 const GAME_LABELS: Record<string, string> = {
   solitaire: '솔리테어',
@@ -294,6 +367,8 @@ const GAME_LABELS: Record<string, string> = {
   tetris: '테트리스',
   breakout: '벽돌깨기',
   yutnori: '윷놀이',
+  minesweeper: '지뢰찾기',
+  sudoku: '스도쿠',
 };
 
 function OverviewCharts({ stats }: { stats: CombinedStats }) {
@@ -302,6 +377,8 @@ function OverviewCharts({ stats }: { stats: CombinedStats }) {
     { key: 'freecell', value: stats.freecell.total_games },
     { key: 'tetris', value: stats.tetris.total_games },
     { key: 'breakout', value: stats.breakout.total_games },
+    { key: 'minesweeper', value: stats.minesweeper?.total_games ?? 0 },
+    { key: 'sudoku', value: stats.sudoku?.total_games ?? 0 },
     { key: 'yutnori', value: stats.yutnori.total_games },
   ];
   const total = counts.reduce((s, c) => s + c.value, 0);
@@ -310,6 +387,8 @@ function OverviewCharts({ stats }: { stats: CombinedStats }) {
   const winRates = [
     { key: 'solitaire', rate: stats.solitaire.win_rate, plays: stats.solitaire.total_games },
     { key: 'freecell', rate: stats.freecell.win_rate, plays: stats.freecell.total_games },
+    { key: 'minesweeper', rate: stats.minesweeper?.win_rate ?? 0, plays: stats.minesweeper?.total_games ?? 0 },
+    { key: 'sudoku', rate: stats.sudoku?.win_rate ?? 0, plays: stats.sudoku?.total_games ?? 0 },
     { key: 'yutnori', rate: stats.yutnori.win_rate, plays: stats.yutnori.total_games },
   ];
 
