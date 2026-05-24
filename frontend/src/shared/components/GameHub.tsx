@@ -13,7 +13,7 @@ import { TodayWidget } from './TodayWidget';
 import { playBgm } from '../fx/sound';
 
 type GameCardSpec = {
-  id: 'solitaire' | 'tetris' | 'yutnori' | 'breakout' | 'freecell' | 'g2048' | 'match3';
+  id: 'solitaire' | 'tetris' | 'tetris-multi' | 'yutnori' | 'breakout' | 'freecell' | 'g2048' | 'match3';
   title: string;
   onClick: () => void;
   disabled?: boolean;
@@ -23,6 +23,7 @@ type GameCardSpec = {
 type Props = {
   onPlaySolitaire: () => void;
   onPlayTetris: () => void;
+  onPlayTetrisMulti: () => void;
   onPlayYutnori: () => void;
   onPlayBreakout: () => void;
   onPlayFreeCell: () => void;
@@ -36,6 +37,7 @@ type Props = {
 export function GameHub({
   onPlaySolitaire,
   onPlayTetris,
+  onPlayTetrisMulti,
   onPlayYutnori,
   onPlayBreakout,
   onPlayFreeCell,
@@ -53,6 +55,13 @@ export function GameHub({
     { id: 'solitaire', title: '클론다이크 솔리테어', onClick: onPlaySolitaire },
     { id: 'freecell', title: 'FreeCell', onClick: onPlayFreeCell },
     { id: 'tetris', title: '테트리스', onClick: onPlayTetris },
+    {
+      id: 'tetris-multi',
+      title: '테트리스 2인 대전',
+      onClick: onPlayTetrisMulti,
+      disabled: isGuest,
+      disabledReason: '게스트는 멀티 게임을 즐길 수 없습니다',
+    },
     { id: 'g2048', title: '2048', onClick: onPlay2048 },
     { id: 'match3', title: '로얄 정원', onClick: onPlayMatch3 },
     { id: 'breakout', title: '벽돌깨기', onClick: onPlayBreakout },

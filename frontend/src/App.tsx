@@ -55,6 +55,12 @@ const GameBoard = lazy(() =>
 const TetrisGame = lazy(() =>
   import('./games/tetris/TetrisGame').then((m) => ({ default: m.TetrisGame })),
 );
+const TetrisMultiLobby = lazy(() =>
+  import('./games/tetris/TetrisMultiLobby').then((m) => ({ default: m.TetrisMultiLobby })),
+);
+const TetrisMultiGame = lazy(() =>
+  import('./games/tetris/TetrisMultiGame').then((m) => ({ default: m.TetrisMultiGame })),
+);
 const BreakoutGame = lazy(() =>
   import('./games/breakout/BreakoutGame').then((m) => ({ default: m.BreakoutGame })),
 );
@@ -89,6 +95,8 @@ type GameView =
   | { kind: 'solitaire-lobby' }
   | { kind: 'solitaire-play'; opts: GameStartOpts }
   | { kind: 'tetris'; initialMode?: 'classic' | 'sprint40' | 'marathon100' | 'daily' }
+  | { kind: 'tetris-multi-lobby' }
+  | { kind: 'tetris-multi-play'; roomCode: string; seed: number; yourIdx: number }
   | { kind: 'breakout' }
   | { kind: 'freecell' }
   | { kind: 'g2048'; initialMode?: 'classic' | 'daily' }
@@ -279,6 +287,7 @@ function AppContent() {
         <GameHub
           onPlaySolitaire={() => setGame({ kind: 'solitaire-lobby' })}
           onPlayTetris={() => setGame({ kind: 'tetris' })}
+          onPlayTetrisMulti={() => setGame({ kind: 'tetris-multi-lobby' })}
           onPlayYutnori={() => setGame({ kind: 'yutnori-lobby' })}
           onPlayBreakout={() => setGame({ kind: 'breakout' })}
           onPlayFreeCell={() => setGame({ kind: 'freecell' })}
@@ -319,6 +328,26 @@ function AppContent() {
     }
     if (game.kind === 'tetris') {
       return <TetrisGame onEndGame={() => setGame(null)} initialMode={game.initialMode} />;
+    }
+    if (game.kind === 'tetris-multi-lobby') {
+      return (
+        <TetrisMultiLobby
+          onJoined={(code, seed, yourIdx) =>
+            setGame({ kind: 'tetris-multi-play', roomCode: code, seed, yourIdx })
+          }
+          onBack={() => setGame(null)}
+        />
+      );
+    }
+    if (game.kind === 'tetris-multi-play') {
+      return (
+        <TetrisMultiGame
+          roomCode={game.roomCode}
+          seed={game.seed}
+          yourIdx={game.yourIdx}
+          onLeave={() => setGame(null)}
+        />
+      );
     }
     if (game.kind === 'breakout') {
       return <BreakoutGame onEndGame={() => setGame(null)} />;

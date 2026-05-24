@@ -1,0 +1,471 @@
+/**
+ * 테트리스 2인 멀티 — 분할 화면.
+ *
+ * 왼쪽: 내 게임 (정상 컨트롤). 오른쪽: 상대 보드 미리보기 (read-only mini).
+ * 같은 시드로 시작하므로 조각 순서는 동일 — 누가 더 잘 두느냐의 경쟁.
+ * 첫 게임오버가 짐. WebSocket 으로 매 변화마다 보드 snapshot 동기화.
+ *
+ * 단순화:
+ *  - 점수/라인/레벨 표시
+ *  - 컨트롤은 1P 와 동일 (키보드 + 모바일 스와이프/패드)
+ *  - 게임오버 시 즉시 결과 표시 + 친구에게도 알림
+ *  - 채팅/공격 라인 등 고급 기능 없음 (MVP)
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '../../shared/auth/AuthContext';
+import { Button } from '../../shared/components/Button';
+import { Eyebrow } from '../../shared/components/Badge';
+import { PageHeader } from '../../shared/components/PageHeader';
+import { matchesBinding } from '../../shared/keybindings';
+import { playBgm, playSfx } from '../../shared/fx/sound';
+import { PIECES } from './pieces';
+import {
+  createGame,
+  ghostY,
+  hardDrop,
+  holdPiece,
+  softDrop,
+  stepDown,
+  tickInterval,
+  togglePause,
+  tryMove,
+  tryRotate,
+} from './logic';
+import type { Cell, GameState, TetrominoType } from './types';
+import { BOARD_COLS, BOARD_ROWS } from './types';
+import {
+  TetrisMultiSocket,
+  type MyState,
+  type RoomInfo,
+} from './multi';
+
+type Props = {
+  roomCode: string;
+  seed: number;
+  yourIdx: number;
+  onLeave: () => void;
+};
+
+const CELL_DESKTOP = 26;
+const CELL_MOBILE_MAX = 22;
+const CELL_MIN = 14;
+const MINI_CELL = 10; // 상대 보드는 작게
+
+function useCellSize(): number {
+  const [size, setSize] = useState(CELL_DESKTOP);
+  useEffect(() => {
+    const compute = () => {
+      const w = window.innerWidth;
+      // 두 보드 + gap 80px. 한 보드 = 10 셀.
+      // (w - 80) / 2 = one board width; one board = 10*cell.
+      if (w >= 1100) {
+        setSize(CELL_DESKTOP);
+        return;
+      }
+      const usable = Math.max(0, w - 80);
+      const cell = Math.floor(usable / 2 / 10);
+      setSize(Math.max(CELL_MIN, Math.min(CELL_MOBILE_MAX, cell)));
+    };
+    compute();
+    window.addEventListener('resize', compute);
+    return () => window.removeEventListener('resize', compute);
+  }, []);
+  return size;
+}
+
+export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
+  const auth = useAuth();
+  const userId = auth.user?.id ?? -1;
+  const cell = useCellSize();
+
+  const [state, setState] = useState<GameState>(() => createGame(seed));
+  const [oppState, setOppState] = useState<MyState | null>(null);
+  const [room, setRoom] = useState<RoomInfo | null>(null);
+  const [verdict, setVerdict] = useState<'won' | 'lost' | null>(null);
+  const [opponentLeft, setOpponentLeft] = useState(false);
+
+  const sockRef = useRef<TetrisMultiSocket | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const lastSentRef = useRef<number>(0);
+  const gameOverSentRef = useRef(false);
+
+  useEffect(() => {
+    playBgm('tetris');
+  }, []);
+
+  // WebSocket 연결
+  useEffect(() => {
+    if (userId < 0) return;
+    const sock = new TetrisMultiSocket(roomCode, userId, {
+      onRoom: (r) => setRoom(r),
+      onOpponentState: (s) => setOppState(s),
+      onOpponentGameOver: () => {
+        setVerdict('won');
+        playSfx('gameWin');
+      },
+      onOpponentLeft: () => setOpponentLeft(true),
+      onError: (m) => console.warn('[tetris-multi]', m),
+    });
+    sock.connect();
+    sockRef.current = sock;
+    return () => sock.close();
+  }, [roomCode, userId]);
+
+  // 보드 변화 시 상대에게 snapshot. throttle ~80ms.
+  useEffect(() => {
+    const now = Date.now();
+    if (now - lastSentRef.current < 80 && !state.isGameOver) return;
+    lastSentRef.current = now;
+    const snap: MyState = {
+      board: state.board as unknown as number[][],
+      score: state.score,
+      lines: state.lines,
+      level: state.level,
+      isGameOver: state.isGameOver,
+      next: state.next,
+      hold: state.hold,
+      current: {
+        type: state.current.type,
+        x: state.current.x,
+        y: state.current.y,
+        rotation: state.current.rotation,
+      },
+    };
+    sockRef.current?.sendState(snap);
+    if (state.isGameOver && !gameOverSentRef.current) {
+      gameOverSentRef.current = true;
+      sockRef.current?.sendGameOver();
+      // 상대가 먼저 졌으면 verdict 가 이미 'won'. 내가 먼저 지면 'lost'.
+      setVerdict((v) => v ?? 'lost');
+      playSfx('gameLose');
+    }
+  }, [state]);
+
+  // 중력 (1P 와 동일 패턴 — 시드 시작이라 같은 조각이 떨어진다)
+  useEffect(() => {
+    if (state.isGameOver || state.isPaused) return;
+    const interval = tickInterval(state.level, 0);
+    const id = window.setInterval(() => {
+      setState((s) => stepDown(s));
+    }, interval);
+    return () => window.clearInterval(id);
+  }, [state.level, state.isGameOver, state.isPaused]);
+
+  // 키보드
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.isContentEditable) return;
+      const s = stateRef.current;
+      if (matchesBinding(e, 'tetris.pause')) {
+        e.preventDefault();
+        setState(togglePause(s));
+        return;
+      }
+      if (s.isGameOver || s.isPaused) return;
+      if (matchesBinding(e, 'tetris.left')) {
+        e.preventDefault();
+        setState(tryMove(s, -1, 0));
+      } else if (matchesBinding(e, 'tetris.right')) {
+        e.preventDefault();
+        setState(tryMove(s, 1, 0));
+      } else if (matchesBinding(e, 'tetris.down')) {
+        e.preventDefault();
+        setState(softDrop(s));
+      } else if (matchesBinding(e, 'tetris.rotate-cw')) {
+        e.preventDefault();
+        setState(tryRotate(s, 1));
+      } else if (matchesBinding(e, 'tetris.rotate-ccw')) {
+        e.preventDefault();
+        setState(tryRotate(s, -1));
+      } else if (matchesBinding(e, 'tetris.hard-drop')) {
+        e.preventDefault();
+        setState(hardDrop(s));
+      } else if (matchesBinding(e, 'tetris.hold')) {
+        e.preventDefault();
+        setState(holdPiece(s));
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const display = useMemo(() => composeDisplay(state), [state]);
+
+  const oppName = room?.players[1 - yourIdx]?.name ?? '상대';
+
+  return (
+    <div className="ds-page">
+      <div className="ds-page__inner" style={{ maxWidth: 1200 }}>
+        <PageHeader
+          eyebrow={`방 ${roomCode} · ${room?.phase === 'waiting' ? '상대 대기 중…' : '대전 중'}`}
+          title="테트리스 — 2인 대전"
+          actions={<Button variant="primary" onClick={onLeave}>나가기</Button>}
+        />
+
+        {room?.phase === 'waiting' && (
+          <div
+            className="mt-4 p-4"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              border: '1px dashed var(--color-primary)',
+              borderRadius: 10,
+              textAlign: 'center',
+            }}
+          >
+            <Eyebrow>방 코드</Eyebrow>
+            <div
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 800,
+                fontSize: 42,
+                letterSpacing: 6,
+                color: 'var(--color-primary)',
+                marginTop: 4,
+              }}
+            >
+              {roomCode}
+            </div>
+            <p className="ds-caption mt-2">친구에게 이 코드를 알려주세요. 친구가 참여하면 자동 시작.</p>
+          </div>
+        )}
+
+        {opponentLeft && (
+          <div className="ds-field-error mt-4" role="status">
+            상대가 나갔어요.
+          </div>
+        )}
+
+        <div
+          className="mt-4"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr auto 1fr',
+            gap: 16,
+            alignItems: 'start',
+          }}
+        >
+          {/* 내 보드 */}
+          <PlayerColumn
+            title={`나 — ${auth.user?.display_name ?? auth.user?.email?.split('@')[0] ?? '플레이어'}`}
+            isYou
+            score={state.score}
+            lines={state.lines}
+            level={state.level}
+            display={display}
+            cellSize={cell}
+            paused={state.isPaused}
+            gameOver={state.isGameOver}
+          />
+
+          <div
+            style={{
+              borderLeft: '1px dashed var(--color-hairline)',
+              alignSelf: 'stretch',
+              opacity: 0.5,
+            }}
+          />
+
+          {/* 상대 보드 (mini) */}
+          {oppState ? (
+            <PlayerColumn
+              title={oppName}
+              isYou={false}
+              score={oppState.score}
+              lines={oppState.lines}
+              level={oppState.level}
+              display={oppState.board as unknown as Cell[][]}
+              cellSize={Math.min(cell, MINI_CELL + 4)}
+              paused={false}
+              gameOver={oppState.isGameOver}
+            />
+          ) : (
+            <div className="ds-caption" style={{ alignSelf: 'center', textAlign: 'center' }}>
+              상대 대기 중…
+            </div>
+          )}
+        </div>
+
+        {verdict && (
+          <div
+            className="mt-6 p-4"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              border: '1px solid var(--color-primary)',
+              borderRadius: 10,
+              textAlign: 'center',
+            }}
+          >
+            <Eyebrow>{verdict === 'won' ? '🏆 승리' : '💥 패배'}</Eyebrow>
+            <h3
+              className="mt-2"
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: 28,
+                fontWeight: 800,
+                color: 'var(--color-primary)',
+              }}
+            >
+              {verdict === 'won' ? `${oppName} 가 먼저 졌어요!` : '내가 먼저 졌어요'}
+            </h3>
+            <Button variant="primary" onClick={onLeave} className="mt-3">나가기</Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PlayerColumn({
+  title,
+  isYou,
+  score,
+  lines,
+  level,
+  display,
+  cellSize,
+  paused,
+  gameOver,
+}: {
+  title: string;
+  isYou: boolean;
+  score: number;
+  lines: number;
+  level: number;
+  display: Cell[][];
+  cellSize: number;
+  paused: boolean;
+  gameOver: boolean;
+}) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 8,
+      }}
+    >
+      <div
+        className="ds-eyebrow"
+        style={{
+          color: isYou ? 'var(--color-primary)' : 'var(--color-body-muted)',
+          fontWeight: 700,
+        }}
+      >
+        {title}
+      </div>
+      <div style={{ display: 'flex', gap: 12, fontSize: 12, color: 'var(--color-body-muted)' }}>
+        <span>점수 <b style={{ color: 'var(--color-ink-on-canvas)' }}>{score.toLocaleString('en-US')}</b></span>
+        <span>라인 <b style={{ color: 'var(--color-ink-on-canvas)' }}>{lines}</b></span>
+        <span>Lv <b style={{ color: 'var(--color-ink-on-canvas)' }}>{level}</b></span>
+      </div>
+      <div
+        style={{
+          position: 'relative',
+          padding: 4,
+          background: '#0a0a0c',
+          border: '1px solid var(--color-hairline)',
+          borderRadius: 6,
+        }}
+      >
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: `repeat(${BOARD_COLS}, ${cellSize}px)`,
+            gridTemplateRows: `repeat(${BOARD_ROWS}, ${cellSize}px)`,
+            gap: 1,
+          }}
+        >
+          {display.flatMap((row, ry) =>
+            row.map((c, cx) => <MiniCell key={`${ry}-${cx}`} cell={c} size={cellSize} />),
+          )}
+        </div>
+        {(paused || gameOver) && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'rgba(0,0,0,0.6)',
+              color: '#fff',
+              fontWeight: 700,
+              fontSize: 18,
+              borderRadius: 6,
+            }}
+          >
+            {gameOver ? 'GAME OVER' : 'PAUSED'}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MiniCell({ cell, size }: { cell: Cell; size: number }) {
+  if (cell === 0 || cell == null) {
+    return <div style={{ width: size, height: size, background: 'rgba(255,255,255,0.025)' }} />;
+  }
+  let color = '#888';
+  if (typeof cell === 'object' && cell !== null && 'ghost' in (cell as object)) {
+    const ghostType = (cell as { ghost: true; type: TetrominoType }).type;
+    return (
+      <div
+        style={{
+          width: size,
+          height: size,
+          border: `1px dashed ${PIECES[ghostType].color}`,
+          background: 'transparent',
+        }}
+      />
+    );
+  }
+  if (typeof cell === 'string' && cell in PIECES) {
+    color = PIECES[cell as TetrominoType].color;
+  }
+  return (
+    <div
+      style={{
+        width: size,
+        height: size,
+        background: color,
+        boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.25)',
+      }}
+    />
+  );
+}
+
+function composeDisplay(state: GameState): Cell[][] {
+  const out: Cell[][] = state.board.map((row) => row.slice());
+  if (!state.isGameOver && !state.isPaused) {
+    const gy = ghostY(state);
+    const shape = PIECES[state.current.type].shapes[state.current.rotation];
+    for (let dy = 0; dy < 4; dy++) {
+      for (let dx = 0; dx < 4; dx++) {
+        if (!shape[dy][dx]) continue;
+        const y = gy + dy;
+        const x = state.current.x + dx;
+        if (y >= 0 && y < BOARD_ROWS && x >= 0 && x < BOARD_COLS) {
+          if (out[y][x] === 0) {
+            out[y][x] = { ghost: true, type: state.current.type } as unknown as Cell;
+          }
+        }
+      }
+    }
+    for (let dy = 0; dy < 4; dy++) {
+      for (let dx = 0; dx < 4; dx++) {
+        if (!shape[dy][dx]) continue;
+        const y = state.current.y + dy;
+        const x = state.current.x + dx;
+        if (y >= 0 && y < BOARD_ROWS && x >= 0 && x < BOARD_COLS) {
+          out[y][x] = state.current.type as Cell;
+        }
+      }
+    }
+  }
+  return out;
+}
