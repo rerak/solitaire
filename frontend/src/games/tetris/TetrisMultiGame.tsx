@@ -62,12 +62,20 @@ function useCellSize(): number {
   useEffect(() => {
     const compute = () => {
       const w = window.innerWidth;
-      // 두 보드 + gap 80px. 한 보드 = 10 셀.
-      // (w - 80) / 2 = one board width; one board = 10*cell.
       if (w >= 1100) {
+        // 데스크탑 — 두 보드 가로
         setSize(CELL_DESKTOP);
         return;
       }
+      if (w <= 640) {
+        // 모바일 — 두 보드 세로 스택 (CSS 가 grid-template-columns 1fr 로 전환).
+        // 한 보드가 전체 폭을 쓸 수 있으므로 single board 기준으로 cell 계산.
+        const usable = Math.max(0, w - 48);
+        const cell = Math.floor(usable / 10);
+        setSize(Math.max(CELL_MIN, Math.min(CELL_DESKTOP, cell)));
+        return;
+      }
+      // 태블릿 — 가로 두 보드 유지하되 작아짐.
       const usable = Math.max(0, w - 80);
       const cell = Math.floor(usable / 2 / 10);
       setSize(Math.max(CELL_MIN, Math.min(CELL_MOBILE_MAX, cell)));
@@ -360,7 +368,8 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
             <div
               style={{
                 fontFamily: 'var(--font-display)',
-                fontSize: 180,
+                /* 모바일/landscape 에서도 화면 안에 들어오도록. */
+                fontSize: 'clamp(80px, 22vmin, 180px)',
                 fontWeight: 900,
                 color: 'var(--color-primary)',
                 textShadow: '0 0 40px currentColor, 0 0 80px currentColor',
@@ -373,14 +382,9 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
           </div>
         )}
 
+        {/* 모바일 (≤640px) 에선 두 보드를 세로로 쌓음 — 가로로 두면 셀이 12px 까지 작아져 게임 불가 */}
         <div
-          className="mt-4"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr auto 1fr',
-            gap: 16,
-            alignItems: 'start',
-          }}
+          className="mt-4 ds-tetris-multi-layout"
         >
           {/* 내 보드 */}
           <PlayerColumn

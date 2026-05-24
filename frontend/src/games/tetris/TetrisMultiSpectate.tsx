@@ -125,7 +125,7 @@ export function TetrisMultiSpectate({ roomCode, onLeave }: Props) {
             <div
               style={{
                 fontFamily: 'var(--font-display)',
-                fontSize: 180,
+                fontSize: 'clamp(80px, 22vmin, 180px)',
                 fontWeight: 900,
                 color: 'var(--color-primary)',
                 textShadow: '0 0 40px currentColor, 0 0 80px currentColor',

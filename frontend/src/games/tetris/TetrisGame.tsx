@@ -298,7 +298,15 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
           }
         />
 
-        <div className="flex flex-wrap gap-2 mb-4">
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 8,
+            marginBottom: 16,
+            alignItems: 'center',
+          }}
+        >
           {(['classic', 'sprint40', 'marathon100', 'daily'] as TetrisMode[]).map((m) => (
             <button
               key={m}
@@ -315,7 +323,14 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
             </button>
           ))}
           {mode !== 'classic' && (
-            <span className="ds-caption" style={{ alignSelf: 'center', marginLeft: 8 }}>
+            <span
+              className="ds-caption"
+              style={{
+                flexBasis: '100%',
+                marginTop: 4,
+                fontSize: 12,
+              }}
+            >
               목표: {MODE_TARGET[mode]}줄 · 진행: {state.lines}/{MODE_TARGET[mode]}
             </span>
           )}

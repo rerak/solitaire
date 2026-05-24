@@ -305,12 +305,20 @@ export function Hub2D(props: Hub2DProps) {
               }}
               onClick={() => handlePortalClick(p)}
             >
+              {/* 보이지 않는 큰 hit 타겟 — 모바일에서 SVG 가 작게 스케일되어도
+                  손가락으로 정확히 누르기 쉽도록. */}
+              <circle
+                r={PORTAL_TILE_R + 24}
+                fill="rgba(0,0,0,0)"
+                pointerEvents="all"
+              />
               {/* 외곽 글로우 (근접 또는 호버 시 강조) — 호버는 CSS 클래스로 */}
               <circle
                 r={PORTAL_TILE_R + 8}
                 fill={p.color}
                 opacity={isNearby ? 0.25 : 0.08}
                 className="ds-hub2d__portal-glow"
+                pointerEvents="none"
               />
               <circle
                 r={PORTAL_TILE_R}

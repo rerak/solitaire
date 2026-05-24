@@ -241,12 +241,49 @@ export function stopBgm(): void {
   bgmCurrentTrack = null;
 }
 
+/** iOS/Safari: AudioContext 가 'suspended' 면 BGM 이 안 들림 (사용자 제스처 필요).
+ *  playBgm 호출 시 보류해 두었다가 첫 사용자 입력(tap/click/key)에서 자동 시작. */
+let pendingBgm: BgmTrack | null = null;
+let pendingUnlockBound = false;
+function bindUserGestureUnlock(): void {
+  if (pendingUnlockBound || typeof window === 'undefined') return;
+  pendingUnlockBound = true;
+  const unlock = () => {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    if (pendingBgm && ctx.state === 'running') {
+      const t = pendingBgm;
+      pendingBgm = null;
+      // 다음 tick — resume 이 완전히 끝난 후.
+      window.setTimeout(() => playBgm(t), 0);
+    }
+    // 한 번 unlock 되면 더 이상 청취 안 함.
+    window.removeEventListener('pointerdown', unlock);
+    window.removeEventListener('keydown', unlock);
+    window.removeEventListener('touchstart', unlock);
+  };
+  window.addEventListener('pointerdown', unlock, { once: false });
+  window.addEventListener('keydown', unlock, { once: false });
+  window.addEventListener('touchstart', unlock, { once: false });
+}
+
 export function playBgm(track: BgmTrack): void {
   if (!isBgmEnabled()) return;
   if (bgmCurrentTrack === track) return; // 이미 같은 트랙 재생 중
   const ctx = ensureAudio();
   if (!ctx || !bgmGain) return;
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  if (ctx.state === 'suspended') {
+    // 사용자 제스처 전 — resume 시도 후, 여전히 suspended 면 보류.
+    ctx.resume().catch(() => {});
+    if (ctx.state === 'suspended') {
+      pendingBgm = track;
+      bindUserGestureUnlock();
+      return;
+    }
+  }
   stopBgm();
   bgmCurrentTrack = track;
   bgmStopFn = startTrack(ctx, bgmGain, track);

@@ -282,7 +282,14 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontFamily: 'var(--font-display)',
-                    fontSize: v >= 1024 ? 22 : v >= 128 ? 26 : 30,
+                    /* 모바일에서 4x4 셀이 60px 까지 작아지면 30px 폰트가 잘림.
+                       자릿수별 clamp 로 컨테이너 폭에 맞춰 자동 축소. */
+                    fontSize:
+                      v >= 1024
+                        ? 'clamp(14px, 5vw, 22px)'
+                        : v >= 128
+                          ? 'clamp(15px, 5.5vw, 26px)'
+                          : 'clamp(16px, 6vw, 30px)',
                     fontWeight: 700,
                     aspectRatio: '1 / 1',
                     transition: 'background 120ms',
