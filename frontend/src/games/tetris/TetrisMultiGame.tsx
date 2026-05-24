@@ -36,6 +36,7 @@ import {
 } from './logic';
 import type { Cell, GameState, TetrominoType } from './types';
 import { BOARD_COLS, BOARD_ROWS } from './types';
+import { TetrisTouchControls } from './TetrisTouchControls';
 import {
   TetrisMultiSocket,
   completeTetrisMultiGame,
@@ -421,6 +422,17 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
             </div>
           )}
         </div>
+
+        <TetrisTouchControls
+          disabled={!started || state.isGameOver || state.isPaused}
+          onLeft={() => setState((s) => tryMove(s, -1, 0))}
+          onRight={() => setState((s) => tryMove(s, 1, 0))}
+          onSoftDrop={() => setState((s) => softDrop(s))}
+          onHardDrop={() => setState((s) => hardDrop(s))}
+          onRotateCW={() => setState((s) => tryRotate(s, 1))}
+          onRotateCCW={() => setState((s) => tryRotate(s, -1))}
+          onHold={() => setState((s) => holdPiece(s))}
+        />
 
         {verdict && (
           <VerdictPanel

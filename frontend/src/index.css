@@ -3927,6 +3927,82 @@ body {
   100% { transform: scale(0.95) translateY(-20px); opacity: 0; }
 }
 
+/* =====================================================================
+ * 테트리스 — 모바일 터치 컨트롤
+ * ===================================================================== */
+.ds-tetris-touch {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px;
+  background: var(--color-canvas-elevated);
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  /* iOS safe-area bottom 회피 */
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.ds-tetris-touch__dpad {
+  display: flex;
+  gap: 8px;
+}
+.ds-tetris-touch__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+}
+.ds-tetris-touch__btn {
+  min-width: 54px;
+  min-height: 54px;
+  padding: 8px 14px;
+  background: var(--color-canvas);
+  border: 1.5px solid var(--color-hairline);
+  border-radius: 10px;
+  color: var(--color-ink-on-canvas);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 22px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 60ms, background 100ms;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ds-tetris-touch__btn:active:not(:disabled) {
+  transform: scale(0.94);
+  background: color-mix(in srgb, var(--color-primary) 18%, var(--color-canvas));
+  border-color: var(--color-primary);
+}
+.ds-tetris-touch__btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.ds-tetris-touch__btn--big {
+  min-width: 62px;
+  min-height: 62px;
+  font-size: 26px;
+}
+.ds-tetris-touch__btn--ghost {
+  background: transparent;
+  font-size: 14px;
+  letter-spacing: 1px;
+  font-weight: 700;
+}
+.ds-tetris-touch__btn--accent {
+  background: linear-gradient(135deg, var(--color-primary), color-mix(in srgb, var(--color-primary) 60%, #f59e0b));
+  border-color: transparent;
+  color: #fff;
+  font-size: 15px;
+  letter-spacing: 1.2px;
+  font-weight: 800;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+
 /* 2048 — 새 타일 spawn / 머지 pulse */
 .ds-2048-spawn {
   animation: ds-2048-spawn-pop 180ms ease-out;

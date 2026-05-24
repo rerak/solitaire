@@ -26,6 +26,7 @@ import {
 } from './logic';
 import type { Cell, GameState, TetrominoType } from './types';
 import { BOARD_COLS, BOARD_ROWS } from './types';
+import { TetrisTouchControls } from './TetrisTouchControls';
 
 type Props = {
   onEndGame: () => void;
@@ -408,6 +409,17 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
             <NextPreview type={state.next} />
           </aside>
         </div>
+
+        <TetrisTouchControls
+          disabled={state.isGameOver || state.isPaused}
+          onLeft={() => setState((s) => tryMove(s, -1, 0))}
+          onRight={() => setState((s) => tryMove(s, 1, 0))}
+          onSoftDrop={() => setState((s) => softDrop(s))}
+          onHardDrop={() => setState((s) => hardDrop(s))}
+          onRotateCW={() => setState((s) => tryRotate(s, 1))}
+          onRotateCCW={() => setState((s) => tryRotate(s, -1))}
+          onHold={() => setState((s) => holdPiece(s))}
+        />
 
         <p className="ds-caption mt-6 ds-hidden-on-mobile">
           ← → 좌우 · ↑ 회전 · ↓ 소프트 드롭 · Space 하드 드롭 · Z 반대 회전 · P 일시정지
