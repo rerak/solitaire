@@ -4003,6 +4003,22 @@ body {
 .ds-match3-tile--rainbow {
   animation: ds-match3-rainbow-spin 3s linear infinite, ds-match3-rainbow-glow 1.8s ease-in-out infinite;
   box-shadow: 0 0 14px rgba(255, 255, 255, 0.5);
+  /* GPU 합성으로 강제 — 모바일에서 매 프레임 페인트 비용 절감 */
+  will-change: transform, filter;
+  transform: translateZ(0);
+}
+/* 모바일/저전력 모드: 무지개 회전 일시정지. 색만 정적으로 표시.
+ * (prefers-reduced-motion 사용자도 동일하게 회전 안 함) */
+@media (prefers-reduced-motion: reduce) {
+  .ds-match3-tile--rainbow {
+    animation: none;
+  }
+}
+/* 탭 비활성/문서 숨김 시 모든 무지개 애니메이션 정지 — JS 가 hidden 시 클래스 부여 */
+.ds-anim-paused .ds-match3-tile--rainbow,
+.ds-anim-paused .ds-match3-tile--box-bomb,
+.ds-anim-paused .ds-achievement-toast__icon {
+  animation-play-state: paused;
 }
 @keyframes ds-match3-rainbow-spin {
   0%   { background-position: 0% 50%; }
@@ -4019,6 +4035,15 @@ body {
   20%  { transform: scale(1.2) rotate(4deg);  opacity: 1; }
   60%  { transform: scale(1) rotate(0);       opacity: 1; }
   100% { transform: scale(0.95) translateY(-20px); opacity: 0; }
+}
+
+/* =====================================================================
+ * 윷놀이 — 모바일에선 액션 패널을 보드 위로 (던지기 버튼 즉시 접근)
+ * ===================================================================== */
+@media (max-width: 1023px) {
+  .ds-yut-layout__aside {
+    order: -1;
+  }
 }
 
 /* =====================================================================

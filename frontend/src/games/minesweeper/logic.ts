@@ -43,6 +43,24 @@ export const PRESETS: Record<Difficulty, { width: number; height: number; mines:
   hard:   { width: 24, height: 16, mines: 99, label: '어려움 (24×16, 99)' },
 };
 
+/** 모바일 (≤640px) 한정 어려움 그리드 — 24×16 은 폰에서 셀이 너무 작음 (13px 이하).
+ *  16×14 로 줄이고 mine 비율은 비슷하게 유지 (≈26% → 58개). */
+export const MOBILE_HARD_PRESET = {
+  width: 16,
+  height: 14,
+  mines: 58,
+  label: '어려움 (모바일 16×14, 58)',
+};
+
+/** 데스크탑/모바일 환경에 따라 적절한 difficulty preset 을 골라준다. */
+export function presetFor(
+  difficulty: Difficulty,
+  isMobile: boolean,
+): { width: number; height: number; mines: number; label: string } {
+  if (difficulty === 'hard' && isMobile) return MOBILE_HARD_PRESET;
+  return PRESETS[difficulty];
+}
+
 function emptyBoard(w: number, h: number): Board {
   const board: Board = [];
   for (let y = 0; y < h; y++) {
@@ -54,7 +72,9 @@ function emptyBoard(w: number, h: number): Board {
 }
 
 export function createGame(difficulty: Difficulty): GameState {
-  const p = PRESETS[difficulty];
+  // 모바일 화면에서는 어려움 그리드를 줄여서 셀 가독성 확보.
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 640;
+  const p = presetFor(difficulty, isMobile);
   return {
     width: p.width,
     height: p.height,

@@ -291,9 +291,10 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
         )}
 
         {state && (
-          <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
-            {/* 보드 (+ 보드 위 윷 던지기 오버레이) */}
-            <div style={{ position: 'relative' }}>
+          <div className="grid gap-6 lg:grid-cols-[1fr_280px] ds-yut-layout">
+            {/* 보드 (+ 보드 위 윷 던지기 오버레이).
+                모바일에선 CSS order 로 aside (액션 패널) 가 위로 옮겨가 던지기 버튼을 즉시 닿게 함. */}
+            <div style={{ position: 'relative' }} className="ds-yut-layout__board">
               <YutnoriBoard
                 state={state}
                 selectablePieceIds={selectablePieceIds}
@@ -322,8 +323,8 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
               )}
             </div>
 
-            {/* 사이드: 플레이어 정보 + 액션 */}
-            <aside className="flex flex-col gap-4">
+            {/* 사이드: 플레이어 정보 + 액션 (모바일에선 보드 위로 올라감 — 던지기 버튼 즉시 접근) */}
+            <aside className="flex flex-col gap-4 ds-yut-layout__aside">
               {state.players.map((p) => (
                 <PlayerCard
                   key={p.idx}

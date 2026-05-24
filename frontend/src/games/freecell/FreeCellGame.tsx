@@ -33,8 +33,9 @@ type Props = {
 };
 
 const CARD_W_MAX = 100;
-// FreeCell 은 8 컬럼이라 솔리테어보다 더 좁아야 함. min 을 28 까지 허용.
-const CARD_W_MIN = 28;
+// FreeCell 은 8 컬럼 — 솔리테어보다 좁아야 함. 360px 모바일에서 카드 코너 라벨이
+// 보이려면 최소 32px 필요. 320px 초소형 폰은 가로 스크롤 허용 (overflow-x: auto wrap).
+const CARD_W_MIN = 32;
 const GAP_RATIO = 0.18;
 const TABLEAU_OFFSET_RATIO = 0.28;
 const TABLEAU_OFFSET_MIN = 24;
@@ -402,7 +403,15 @@ export function FreeCellGame({ design, onEndGame }: Props) {
           </div>
         )}
 
-        <div className="relative" style={{ width: boardWidth }}>
+        {/* 보드 폭이 viewport 보다 크면 가로 스크롤 허용 — 320px 초소형 폰 fallback. */}
+        <div
+          style={{
+            width: '100%',
+            overflowX: boardWidth > 360 ? 'auto' : 'visible',
+            WebkitOverflowScrolling: 'touch',
+          }}
+        >
+        <div className="relative" style={{ width: boardWidth, margin: '0 auto' }}>
           {/* Top: free cells 4 + foundations 4 */}
           <div className="flex mb-6" style={{ gap: colGap }}>
             {[0, 1, 2, 3].map((i) => {
@@ -573,6 +582,7 @@ export function FreeCellGame({ design, onEndGame }: Props) {
               </div>
             </div>
           )}
+        </div>
         </div>
 
         <p className="ds-caption mt-4">

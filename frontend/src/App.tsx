@@ -158,6 +158,20 @@ function AppContent() {
     localStorage.setItem(LS_THEME, themeId);
   }, [themeId]);
 
+  // 탭이 백그라운드로 가면 무거운 CSS 애니메이션 (무지개 회전, 도전과제 토스트 펄스 등) 일시정지.
+  // 모바일에서 BGM/게임 외 백그라운드 페인트 비용 절감.
+  useEffect(() => {
+    function onVisibility() {
+      if (document.hidden) {
+        document.body.classList.add('ds-anim-paused');
+      } else {
+        document.body.classList.remove('ds-anim-paused');
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
   useEffect(() => {
     localStorage.setItem(LS_DESIGN, cardDesignId);
   }, [cardDesignId]);

@@ -355,7 +355,7 @@ function RoomCanvas({
     return { x: loc.x, y: loc.y };
   }
 
-  function onFurnitureMouseDown(e: React.MouseEvent, item: FurnitureItem) {
+  function onFurniturePointerDown(e: React.PointerEvent, item: FurnitureItem) {
     if (!editMode || !isOwnerRoom) {
       // 편집 모드 아닐 때: 가구 액션 (컴퓨터 클릭 = 허브로)
       if (item.kind === 'computer-desk') {
@@ -368,6 +368,8 @@ function RoomCanvas({
     e.stopPropagation();
     const svg = svgRef.current;
     if (!svg) return;
+    // pointer capture 로 손가락이 가구 밖으로 나가도 드래그 유지.
+    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     const pt = svgPoint(e, svg);
     setSelectedItemId(item.id);
     draggingRef.current = {
@@ -377,12 +379,15 @@ function RoomCanvas({
     };
   }
 
-  // 마우스 이동 / 떼기 — window 레벨로 잡아서 빠른 드래그도 따라가도록
+  // pointer 이동 / 떼기 — window 레벨로 잡아서 빠른 드래그도 따라가도록.
+  // PointerEvents 는 mouse + touch + pen 통합.
   useEffect(() => {
     if (!editMode) return;
-    function onMove(e: MouseEvent) {
+    function onMove(e: PointerEvent) {
       const drag = draggingRef.current;
       if (!drag || !svgRef.current) return;
+      // 터치 드래그 중 페이지 스크롤 방지
+      if (e.cancelable) e.preventDefault();
       const pt = svgPoint(e, svgRef.current);
       updateLayout((cur) =>
         cur.map((it) =>
@@ -399,11 +404,13 @@ function RoomCanvas({
     function onUp() {
       draggingRef.current = null;
     }
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     return () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editMode]);
@@ -602,8 +609,10 @@ function RoomCanvas({
               key={item.id}
               style={{
                 cursor: editMode ? (isSelected ? 'grabbing' : 'grab') : 'pointer',
+                /* 편집 모드에서 터치 시 페이지 스크롤 안 되게 */
+                touchAction: editMode ? 'none' : 'manipulation',
               }}
-              onMouseDown={(e) => onFurnitureMouseDown(e, item)}
+              onPointerDown={(e) => onFurniturePointerDown(e, item)}
             >
               {renderFurniture(item)}
               {isSelected && (

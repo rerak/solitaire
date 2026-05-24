@@ -497,6 +497,23 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
           title={`${diffInfo.name} 게임`}
           actions={
             <>
+              {/* 핵심 액션 먼저 — 모바일 가로 스크롤 헤더에서 좌측 우선 노출 */}
+              <Button
+                variant="secondary"
+                onClick={handleUndo}
+                disabled={!history.length || won || autoPlaying}
+                title="단축키: R"
+              >
+                되돌리기 (R)
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={handleHint}
+                disabled={won || autoPlaying}
+                title="단축키: H"
+              >
+                힌트 (H)
+              </Button>
               {(canAutoComplete || autoPlaying) && (
                 <Button
                   variant="primary"
@@ -513,14 +530,13 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                   )}
                 </Button>
               )}
-              <Button
-                variant="secondary"
-                onClick={handleHint}
-                disabled={won || autoPlaying}
-                title="단축키: H"
-              >
-                힌트 (H)
+              <Button variant="secondary" onClick={handleNewGame}>
+                다시 시작
               </Button>
+              <Button variant="primary" onClick={onEndGame}>
+                그만두기
+              </Button>
+              {/* 토큰 기반 보조 액션 — 자주 안 쓰니 뒤에 (스크롤 끝쪽) */}
               <Button
                 variant="secondary"
                 onClick={usePeek}
@@ -550,20 +566,6 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                   <HiOutlineBolt size={14} /> 자동완성 ({tokens.autoFnd})
                 </span>
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={handleUndo}
-                disabled={!history.length || won || autoPlaying}
-                title="단축키: R"
-              >
-                되돌리기 (R)
-              </Button>
-              <Button variant="secondary" onClick={handleNewGame}>
-                다시 시작
-              </Button>
-              <Button variant="primary" onClick={onEndGame}>
-                그만두기
               </Button>
             </>
           }
