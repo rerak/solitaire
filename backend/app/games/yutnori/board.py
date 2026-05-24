@@ -73,7 +73,8 @@ _BOARD: dict[int, NodeInfo] = {
     12: NodeInfo(default_next=13),
     13: NodeInfo(default_next=14),
     14: NodeInfo(default_next=15),
-    15: NodeInfo(default_next=16, is_corner_choice=True),  # 지름길 없음 (외곽만)
+    # 15 (왼쪽 아래 모서리) — 표준 윷놀이엔 이 모서리에 지름길이 없음. 외곽으로만 진행.
+    15: NodeInfo(default_next=16),
     16: NodeInfo(default_next=17),
     17: NodeInfo(default_next=18),
     18: NodeInfo(default_next=19),

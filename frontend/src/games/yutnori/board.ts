@@ -188,7 +188,8 @@ const BOARD_GRAPH: Record<number, NodeRule> = {
   12: { default_next: 13 },
   13: { default_next: 14 },
   14: { default_next: 15 },
-  15: { default_next: 16, is_corner_choice: true },
+  // 15 (왼쪽 아래 모서리) — 표준 윷놀이엔 이 모서리에 지름길이 없음. 외곽으로만 진행.
+  15: { default_next: 16 },
   16: { default_next: 17 },
   17: { default_next: 18 },
   18: { default_next: 19 },

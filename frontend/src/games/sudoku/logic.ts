@@ -80,23 +80,80 @@ function isAllowed(board: number[][], x: number, y: number, v: number): boolean 
   return true;
 }
 
+/**
+ * 부분 보드에 가능한 해(solution) 개수를 limit 까지 카운트.
+ *   - 0 → 해가 없음 (유효하지 않은 puzzle)
+ *   - 1 → 유일한 해 (= 정상 sudoku)
+ *   - 2 → 다중 해 (= 유효하지 않은 sudoku)
+ * limit=2 로 호출하면 2 개 이상 발견 시 즉시 종료해 빠르게 판단.
+ *
+ * grid 는 0=빈칸. 함수는 grid 를 일시적으로 수정하지만 반환 시 원상복구.
+ */
+function countSolutions(grid: number[][], limit: number = 2): number {
+  let count = 0;
+  function backtrack(idx: number): boolean {
+    if (count >= limit) return true;
+    if (idx === 81) {
+      count += 1;
+      return count >= limit;
+    }
+    const y = Math.floor(idx / 9);
+    const x = idx % 9;
+    if (grid[y][x] !== 0) return backtrack(idx + 1);
+    for (let v = 1; v <= 9; v++) {
+      if (isAllowed(grid, x, y, v)) {
+        grid[y][x] = v;
+        const done = backtrack(idx + 1);
+        grid[y][x] = 0;
+        if (done) return true;
+      }
+    }
+    return false;
+  }
+  backtrack(0);
+  return count;
+}
+
+/**
+ * 정답 보드에서 셀을 하나씩 제거하되, 매 제거 후에도 puzzle 의 해가 유일하게
+ * 유지되는지 확인. 유일성을 깨는 제거는 되돌리고 다음 후보로 진행.
+ * targetHoles 개를 채우거나 더 이상 제거 불가하면 종료.
+ */
+function makePuzzleWithUniqueSolution(
+  solution: number[][],
+  targetHoles: number,
+): number[][] {
+  const grid = solution.map((row) => row.slice());
+  const positions = shuffled(Array.from({ length: 81 }, (_, i) => i));
+  let removed = 0;
+  for (const pos of positions) {
+    if (removed >= targetHoles) break;
+    const y = Math.floor(pos / 9);
+    const x = pos % 9;
+    const saved = grid[y][x];
+    grid[y][x] = 0;
+    if (countSolutions(grid, 2) !== 1) {
+      grid[y][x] = saved; // 다중 해 — 되돌림
+    } else {
+      removed += 1;
+    }
+  }
+  return grid;
+}
+
 export function createGame(difficulty: Difficulty): GameState {
   const solution = buildFullBoard();
+  const puzzle = makePuzzleWithUniqueSolution(solution, HOLES[difficulty]);
   const board: Board = Array.from({ length: 9 }, (_, y) =>
-    Array.from({ length: 9 }, (_, x) => ({
-      value: solution[y][x],
-      given: true,
-      notes: new Set<number>(),
-    })),
+    Array.from({ length: 9 }, (_, x) => {
+      const v = puzzle[y][x];
+      return {
+        value: v,
+        given: v !== 0,
+        notes: new Set<number>(),
+      };
+    }),
   );
-  // 빈칸 만들기
-  const holes = HOLES[difficulty];
-  const positions = shuffled(Array.from({ length: 81 }, (_, i) => i)).slice(0, holes);
-  for (const p of positions) {
-    const x = p % 9;
-    const y = Math.floor(p / 9);
-    board[y][x] = { value: 0, given: false, notes: new Set() };
-  }
   return { board, solution, difficulty, isWon: false, showErrors: false, mistakes: 0 };
 }
 
