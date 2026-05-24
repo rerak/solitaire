@@ -30,7 +30,8 @@ type Props = {
 };
 
 const CARD_W_MAX = 100;
-const CARD_W_MIN = 38;
+// FreeCell 은 8 컬럼이라 솔리테어보다 더 좁아야 함. min 을 28 까지 허용.
+const CARD_W_MIN = 28;
 const GAP_RATIO = 0.18;
 const TABLEAU_OFFSET_RATIO = 0.28;
 const TABLEAU_OFFSET_MIN = 24;

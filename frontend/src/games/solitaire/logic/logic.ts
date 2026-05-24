@@ -54,20 +54,63 @@ export type NewGameOpts = {
   drawCount?: 1 | 3;
 };
 
-export function newGame(opts: NewGameOpts): GameState {
-  const info = getDifficulty(opts.difficulty);
-  const rand = opts.seed !== undefined ? mulberry32(opts.seed) : Math.random;
-  const deck = shuffle(makeDeck(), rand);
-
-  const tableau: Card[][] = [[], [], [], [], [], [], []];
-  let idx = 0;
-  for (let col = 0; col < 7; col++) {
-    for (let row = 0; row <= col; row++) {
-      const card = { ...deck[idx++], faceUp: row === col };
-      tableau[col].push(card);
+/**
+ * 한 deal 의 face-up 카드 + 첫 스톡 한 사이클로 "충분히 풀릴 가능성이 있는" 보드인지
+ * 빠르게 휴리스틱 평가. 완전한 solvability 는 NP-hard 이므로 다음 신호만 본다:
+ *   - 7 개의 face-up tableau 카드 중 서로 stack 될 수 있는 페어 수
+ *   - Ace 가 face-up 으로 노출되어 있는지 (있으면 즉시 진행 가능)
+ *
+ * 점수가 너무 낮으면 unsolvable 가능성이 높다고 보고 보드 재셔플.
+ * Daily 챌린지처럼 seed 가 고정된 경우엔 검증을 하지 않는다 (모든 플레이어
+ * 동일한 보드 필요).
+ */
+function _faceUpPlayabilityScore(tableau: Card[][]): number {
+  const tops: Card[] = tableau
+    .map((col) => col[col.length - 1])
+    .filter(Boolean) as Card[];
+  let score = 0;
+  // Ace 가 face-up 으로 노출되어 있으면 즉시 foundation 진행 가능 — 큰 가산.
+  for (const t of tops) if (t.rank === 1) score += 4;
+  // tableau top 끼리 서로 stack 될 수 있는 페어 수 (반대 색 + 1 차이).
+  for (let i = 0; i < tops.length; i++) {
+    for (let j = 0; j < tops.length; j++) {
+      if (i === j) continue;
+      const a = tops[i];
+      const b = tops[j];
+      if (isRed(a.suit) !== isRed(b.suit) && a.rank === b.rank - 1) score += 1;
     }
   }
-  const stock = deck.slice(idx).map((c) => ({ ...c, faceUp: false }));
+  // K 가 노출된 컬럼이 있으면 빈 컬럼 활용 path 가 열림.
+  for (const t of tops) if (t.rank === 13) score += 1;
+  return score;
+}
+
+const _MIN_PLAYABILITY = 3;
+const _MAX_RESHUFFLES = 8;
+
+export function newGame(opts: NewGameOpts): GameState {
+  const info = getDifficulty(opts.difficulty);
+  // Seed 가 있으면 (daily / 공유) 정확히 그 시드를 사용. 그 외엔 reshuffle 가능.
+  const fixedSeed = opts.seed !== undefined;
+  let baseSeed = opts.seed ?? Math.floor(Math.random() * 0x7fffffff);
+  let tableau: Card[][] = [[], [], [], [], [], [], []];
+  let stock: Card[] = [];
+
+  for (let attempt = 0; attempt < _MAX_RESHUFFLES; attempt++) {
+    const rand = mulberry32(baseSeed + attempt);
+    const deck = shuffle(makeDeck(), rand);
+    tableau = [[], [], [], [], [], [], []];
+    let idx = 0;
+    for (let col = 0; col < 7; col++) {
+      for (let row = 0; row <= col; row++) {
+        const card = { ...deck[idx++], faceUp: row === col };
+        tableau[col].push(card);
+      }
+    }
+    stock = deck.slice(idx).map((c) => ({ ...c, faceUp: false }));
+    if (fixedSeed) break; // daily / shared seed — 첫 결과만 사용
+    if (_faceUpPlayabilityScore(tableau) >= _MIN_PLAYABILITY) break;
+  }
 
   return {
     stock,
