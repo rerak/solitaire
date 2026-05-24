@@ -20,7 +20,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, or_, select
 
 from ..shared.deps import CurrentUser, DbSession
 from ..shared.models import FriendRequest, User, UserFriend
@@ -435,6 +435,3 @@ def check_friend(target_id: int, user: CurrentUser, db: DbSession) -> dict:
         "is_friend": _are_friends(db, user.id, target_id),
         "relationship": _relationship_for(db, user.id, target_id),
     }
-
-
-_ = and_  # 사용하지 않음 — import 보존

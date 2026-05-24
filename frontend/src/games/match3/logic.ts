@@ -59,7 +59,7 @@ export type GameState = {
 
 // === Seedable RNG ===
 let rngState: number | null = null;
-export function setSeed(seed: number | null): void {
+function setSeed(seed: number | null): void {
   rngState = seed === null ? null : seed >>> 0;
 }
 function rand(): number {
@@ -137,7 +137,7 @@ function cloneBoard(board: Board): Board {
   return board.map((row) => row.slice());
 }
 
-export function areAdjacent(r1: number, c1: number, r2: number, c2: number): boolean {
+function areAdjacent(r1: number, c1: number, r2: number, c2: number): boolean {
   return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
 }
 
@@ -743,36 +743,3 @@ export function tryApplySwap(
   };
 }
 
-// ============================================================
-// 헬퍼 — 이 보드에 매치가 있는지 (테스트용)
-// ============================================================
-export function hasAnyMove(board: Board): boolean {
-  for (let r = 0; r < BOARD_SIZE; r++) {
-    for (let c = 0; c < BOARD_SIZE; c++) {
-      for (const [dr, dc] of [
-        [0, 1],
-        [1, 0],
-      ] as const) {
-        const r2 = r + dr;
-        const c2 = c + dc;
-        if (r2 >= BOARD_SIZE || c2 >= BOARD_SIZE) continue;
-        const test = cloneBoard(board);
-        const a = test[r][c];
-        const b = test[r2][c2];
-        if (!a || !b) continue;
-        test[r][c] = b;
-        test[r2][c2] = a;
-        if (buildGroups(test).length > 0) return true;
-        // rainbow / bomb-bomb 콤보도 가능
-        if (
-          (a.special !== 'normal' && b.special !== 'normal') ||
-          a.special === 'rainbow' ||
-          b.special === 'rainbow'
-        ) {
-          return true;
-        }
-      }
-    }
-  }
-  return false;
-}

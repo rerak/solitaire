@@ -33,7 +33,6 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel, Field
 
-from ...shared.deps import CurrentUser, DbSession
 from ...shared.models import Game
 from .logic import (
     choose_bot_move,
@@ -415,6 +414,3 @@ async def _record_yutnori_results(room) -> None:
         db.close()
 
 
-# 사용하지 않는 의존성 흔적 — IDE 정리용
-_ = CurrentUser
-_ = DbSession

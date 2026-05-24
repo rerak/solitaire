@@ -16,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Query
-from sqlalchemy import desc, func, select
+from sqlalchemy import func, select
 
 from ..shared.deps import CurrentUser, DbSession
 from ..shared.models import Game, User, UserFriend
@@ -150,9 +150,6 @@ def _build_board(
         my_value=my_value,
         total_players=int(total_players or 0),
     )
-
-
-_ = desc  # 사용하지 않지만 export 보존
 
 
 @router.get("", response_model=LeaderboardsResponse, summary="리더보드")

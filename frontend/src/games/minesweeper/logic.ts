@@ -311,11 +311,3 @@ function checkWin(state: GameState): boolean {
 export function remainingMines(state: GameState): number {
   return state.mines - state.flagsUsed;
 }
-
-export function openCellCount(state: GameState): number {
-  let n = 0;
-  for (let y = 0; y < state.height; y++) {
-    for (let x = 0; x < state.width; x++) if (state.board[y][x].open) n++;
-  }
-  return n;
-}

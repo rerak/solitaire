@@ -51,31 +51,8 @@ export function supermoveLimit(state: GameState, destEmptyColumn: boolean): numb
 }
 
 /** 카드 c2 위에 c1 을 올릴 수 있는지 (tableau 규칙). */
-export function canStack(top: Card, onto: Card): boolean {
+function canStack(top: Card, onto: Card): boolean {
   return isRed(top.suit) !== isRed(onto.suit) && top.rank === onto.rank - 1;
-}
-
-/** tableau 컬럼의 끝에서 시작해 연속해 이어지는 (alternating color, descending) 카드 묶음 길이.
- *  카드 한 장은 길이 1, 두 장 묶음은 2, ... */
-function runLength(col: Card[]): number {
-  let len = 1;
-  for (let i = col.length - 1; i > 0; i--) {
-    if (canStack(col[i], col[i - 1])) len++;
-    else break;
-  }
-  return len;
-}
-
-/** 주어진 source pile 의 cardId 위치부터 끝까지 한 묶음으로 옮길 수 있는 카드 수. */
-export function movableRunFrom(state: GameState, source: FreeCellPileId, cardId: string): number {
-  if (source.kind !== 'tableau') return 1; // free/foundation 은 항상 1장
-  const col = state.tableau[source.index];
-  const idx = col.findIndex((c) => c.id === cardId);
-  if (idx < 0) return 0;
-  const run = col.length - idx;
-  // 끝쪽 run 길이가 run 이상이어야 한 묶음 이동 가능
-  const validRun = runLength(col);
-  return Math.min(run, validRun);
 }
 
 /** source 의 cardId 부터 dest 로 묶음 이동을 시도. 성공이면 새 state 반환. 불가면 null. */

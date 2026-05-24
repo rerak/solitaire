@@ -22,9 +22,8 @@ from ..games.sudoku import stats as sudoku_stats
 from ..games.tetris import multi_stats as tetris_multi_stats
 from ..games.tetris import stats as tetris_stats
 from ..games.yutnori import stats as yutnori_stats
-from ..shared.data.achievements import ACHIEVEMENT_BY_CODE
 from ..shared.deps import CurrentUser, DbSession
-from ..shared.models import AchievementUnlock, Game
+from ..shared.models import Game
 from ..shared.schemas import (
     AchievementPublic,
     BreakoutStatsPublic,
@@ -671,8 +670,3 @@ def recent_games(user: CurrentUser, db: DbSession) -> list[GamePublic]:
         )
     )
     return [GamePublic.model_validate(g) for g in rows]
-
-
-# 도전과제 카탈로그 로드 흔적
-_ = ACHIEVEMENT_BY_CODE
-_ = AchievementUnlock
