@@ -247,8 +247,9 @@ export function step(
   // 죽은 벽돌 제거
   state.bricks = state.bricks.filter((b) => b.hp > 0);
 
-  // 클리어 판정
-  if (state.bricks.length === 0) {
+  // 클리어 판정 — 무적 벽돌은 클리어 조건에서 제외 (영원히 깨지지 않으므로).
+  const breakableLeft = state.bricks.some((b) => b.kind !== 'indestructible');
+  if (!breakableLeft) {
     if (state.level >= MAX_LEVEL) {
       state.phase = 'won';
     } else {
@@ -350,31 +351,53 @@ function paddleCatches(it: Item, paddle: Paddle): boolean {
 }
 
 function damageBrick(state: GameState, br: Brick, now: number): void {
+  // 무적 벽돌은 공이 튕기지만 hp 소모 없음 (collision 위치에서 호출되긴 함).
+  if (br.kind === 'indestructible') return;
   br.hp -= 1;
   if (br.hp <= 0) {
-    state.bricksBroken += 1;
-    state.combo += 1;
-    const comboBonus = Math.max(0, state.combo - 1) * 5;
-    state.score += br.score + comboBonus;
-    // 시각 효과: 깨진 벽돌 위치 + 색깔
-    state.fxQueue.push({
-      kind: 'brick',
-      x: br.x + BRICK_W / 2,
-      y: br.y + BRICK_H / 2,
-      color: br.color,
-    });
-    // 아이템 드롭
-    if (brnd() < ITEM_DROP_CHANCE) {
-      const type = ITEM_TYPES[Math.floor(brnd() * ITEM_TYPES.length)];
-      state.items.push({
-        type,
-        x: br.x + BRICK_W / 2 - ITEM_W / 2,
-        y: br.y + BRICK_H / 2,
-      });
+    onBrickDestroyed(state, br, now);
+    // 폭발 벽돌이면 주변 3x3 cell 영역 (BRICK_W+gap 기준) 의 벽돌 모두에 1 데미지.
+    if (br.kind === 'explosive') {
+      const cx = br.x + BRICK_W / 2;
+      const cy = br.y + BRICK_H / 2;
+      const radius = Math.max(BRICK_W, BRICK_H) * 1.4;
+      for (const neighbor of state.bricks) {
+        if (neighbor === br) continue;
+        if (neighbor.hp <= 0) continue;
+        if (neighbor.kind === 'indestructible') continue;
+        const nx = neighbor.x + BRICK_W / 2;
+        const ny = neighbor.y + BRICK_H / 2;
+        if (Math.hypot(nx - cx, ny - cy) <= radius) {
+          neighbor.hp -= 1;
+          if (neighbor.hp <= 0) onBrickDestroyed(state, neighbor, now);
+        }
+      }
     }
   }
-  // ignore now param — 자리표시
+}
+
+function onBrickDestroyed(state: GameState, br: Brick, now: number): void {
   void now;
+  state.bricksBroken += 1;
+  state.combo += 1;
+  const comboBonus = Math.max(0, state.combo - 1) * 5;
+  state.score += br.score + comboBonus;
+  // 시각 효과: 깨진 벽돌 위치 + 색깔
+  state.fxQueue.push({
+    kind: 'brick',
+    x: br.x + BRICK_W / 2,
+    y: br.y + BRICK_H / 2,
+    color: br.color,
+  });
+  // 아이템 드롭 (폭발로 chain destroyed 된 벽돌도 동일 룰)
+  if (brnd() < ITEM_DROP_CHANCE) {
+    const type = ITEM_TYPES[Math.floor(brnd() * ITEM_TYPES.length)];
+    state.items.push({
+      type,
+      x: br.x + BRICK_W / 2 - ITEM_W / 2,
+      y: br.y + BRICK_H / 2,
+    });
+  }
 }
 
 export function applyItem(state: GameState, type: ItemType, now: number): void {

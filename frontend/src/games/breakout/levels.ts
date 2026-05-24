@@ -1,5 +1,7 @@
 /**
- * 스테이지 레이아웃. 각 셀은 0=빈칸, 숫자=벽돌 hp.
+ * 스테이지 레이아웃. 각 셀은 0=빈칸, 양수=벽돌 hp, 음수 코드=특수 종류:
+ *   -1 = indestructible (무적, 공이 튕기지만 안 깨짐)
+ *   -2 = explosive (폭발, hp 1 + 파괴 시 주변 3x3 데미지)
  * 가로 12칸 × 세로는 가변. 위에서 BRICK_TOP 부터 채움.
  */
 import { BRICK_GAP, BRICK_H, BRICK_TOP, BRICK_W, FIELD_W, type Brick } from './types';
@@ -12,6 +14,9 @@ const COLORS_BY_HP: Record<number, string> = {
   3: '#f97316',
   4: '#ef4444',
 };
+
+const INDESTRUCTIBLE_COLOR = '#52525b';
+const EXPLOSIVE_COLOR = '#dc2626';
 
 type LevelGrid = number[][];
 
@@ -58,7 +63,8 @@ const PATTERNS_TIER_1: LevelGrid[] = [
   ],
 ];
 
-// === 난이도 2 패턴 풀 — 2-3 hp ===
+// === 난이도 2 패턴 풀 — 2-3 hp + 무적/폭발 추가 ===
+// -1 = indestructible (회색 무적), -2 = explosive (빨강 폭발, 깨지면 주변 데미지)
 const PATTERNS_TIER_2: LevelGrid[] = [
   // 피라미드
   [
@@ -95,6 +101,22 @@ const PATTERNS_TIER_2: LevelGrid[] = [
     [0, 1, 2, 1, 1, 0, 0, 1, 1, 2, 1, 0],
     [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
   ],
+  // 무적 미로 — 회색 벽돌이 빈틈을 막아 각도 활용 강제
+  [
+    [2, 2, -1, 2, 2, 2, 2, 2, 2, -1, 2, 2],
+    [1, 1, -1, 1, 1, 2, 2, 1, 1, -1, 1, 1],
+    [-1, -1, -1, 0, 0, 1, 1, 0, 0, -1, -1, -1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [0, 2, 0, 2, 0, 2, 2, 0, 2, 0, 2, 0],
+  ],
+  // 폭발 트리거 — 클러스터가 연쇄로 무너지는 만족감
+  [
+    [0, 1, 1, 1, 1, -2, -2, 1, 1, 1, 1, 0],
+    [1, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2, 1],
+    [1, 2, -2, 2, 1, 1, 1, 1, 2, -2, 2, 1],
+    [1, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2, 1],
+    [0, 1, 1, 1, 1, -2, -2, 1, 1, 1, 1, 0],
+  ],
 ];
 
 // === 난이도 3 패턴 풀 — 3 hp 다수 + 4 hp 등장 ===
@@ -126,6 +148,15 @@ const PATTERNS_TIER_3: LevelGrid[] = [
     [0, 0, 4, 3, 2, 1, 1, 2, 3, 4, 0, 0],
     [0, 4, 0, 0, 3, 2, 2, 3, 0, 0, 4, 0],
     [4, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 4],
+  ],
+  // 무적 벽 + 폭발 — 폭탄으로 무적 벽 뒤 접근
+  [
+    [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+    [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+    [4, 4, -2, 2, 2, -2, -2, 2, 2, -2, 4, 4],
+    [3, 3, 2, 2, 1, 1, 1, 1, 2, 2, 3, 3],
+    [2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2],
+    [0, 0, -2, 0, 0, 0, 0, 0, 0, -2, 0, 0],
   ],
 ];
 
@@ -180,11 +211,41 @@ export function buildBricksForLevel(level: number): Brick[] {
   const startX = (FIELD_W - totalGridW) / 2;
   const out: Brick[] = [];
   grid.forEach((row, ry) => {
-    row.forEach((hp, cx) => {
-      if (hp <= 0) return;
+    row.forEach((code, cx) => {
+      if (code === 0) return;
+      const x = startX + cx * (BRICK_W + BRICK_GAP);
+      const y = BRICK_TOP + ry * (BRICK_H + BRICK_GAP);
+      if (code === -1) {
+        // indestructible — hp 는 큰 값 (UI 가 별도 처리), 점수 0
+        out.push({
+          x,
+          y,
+          hp: 9999,
+          maxHp: 9999,
+          color: INDESTRUCTIBLE_COLOR,
+          score: 0,
+          kind: 'indestructible',
+        });
+        return;
+      }
+      if (code === -2) {
+        // explosive — hp 1, 점수 50, 파괴 시 주변 데미지
+        out.push({
+          x,
+          y,
+          hp: 1,
+          maxHp: 1,
+          color: EXPLOSIVE_COLOR,
+          score: 50,
+          kind: 'explosive',
+        });
+        return;
+      }
+      // 일반 hp 벽돌
+      const hp = code;
       out.push({
-        x: startX + cx * (BRICK_W + BRICK_GAP),
-        y: BRICK_TOP + ry * (BRICK_H + BRICK_GAP),
+        x,
+        y,
         hp,
         maxHp: hp,
         color: COLORS_BY_HP[hp] ?? '#94a3b8',

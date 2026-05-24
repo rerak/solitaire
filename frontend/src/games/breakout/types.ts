@@ -78,18 +78,23 @@ export type Paddle = {
   w: number;
 };
 
+/** 벽돌 종류 — 기본은 'normal'. */
+export type BrickKind = 'normal' | 'indestructible' | 'explosive';
+
 export type Brick = {
   /** 좌상단 x */
   x: number;
   /** 좌상단 y */
   y: number;
-  /** 남은 체력 (1이면 한 방, 2면 두 방). */
+  /** 남은 체력 (1이면 한 방, 2면 두 방). indestructible 은 Infinity. */
   hp: number;
   /** 최대 체력 — 시각적 강도 표현용. */
   maxHp: number;
   color: string;
   /** 점수 (깼을 때 추가). 보통 maxHp * 10. */
   score: number;
+  /** 벽돌 종류 — 'indestructible' 은 공이 튕기지만 hp 안 깎임. 'explosive' 는 파괴 시 3x3 영역 데미지. */
+  kind?: BrickKind;
   /** 보스 벽돌 — 일반보다 크고, 좌우로 이동, 더 많은 hp. */
   isBoss?: boolean;
   /** 보스 너비 (일반 BRICK_W 와 별개) */

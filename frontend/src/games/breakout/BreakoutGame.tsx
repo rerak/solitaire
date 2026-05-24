@@ -620,14 +620,42 @@ function drawGame(canvas: HTMLCanvasElement | null, s: GameState, now: number): 
 
   // 벽돌
   for (const br of s.bricks) {
-    const alpha = 0.65 + 0.35 * (br.hp / br.maxHp);
     const w = br.isBoss ? (br.bossW ?? BRICK_W) : BRICK_W;
     const h = br.isBoss ? (br.bossH ?? BRICK_H) : BRICK_H;
-    ctx.fillStyle = withAlpha(br.color, alpha);
-    ctx.fillRect(br.x, br.y, w, h);
-    // 하이라이트
-    ctx.fillStyle = 'rgba(255,255,255,0.15)';
-    ctx.fillRect(br.x, br.y, w, 3);
+
+    if (br.kind === 'indestructible') {
+      // 무적 벽돌 — 회색 강철 느낌, hatch 패턴, 진한 테두리
+      ctx.fillStyle = br.color;
+      ctx.fillRect(br.x, br.y, w, h);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      for (let dx = -h; dx < w; dx += 6) {
+        ctx.fillRect(br.x + dx, br.y, 2, h);
+      }
+      ctx.strokeStyle = '#1f2937';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(br.x + 1, br.y + 1, w - 2, h - 2);
+    } else if (br.kind === 'explosive') {
+      // 폭발 벽돌 — 빨강 펄스 + 💥 글리프
+      const pulse = 0.78 + 0.22 * Math.sin(performance.now() / 240);
+      ctx.fillStyle = withAlpha(br.color, pulse);
+      ctx.fillRect(br.x, br.y, w, h);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(br.x + 1, br.y + 1, w - 2, h - 2);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 14px var(--font-sans, sans-serif)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('💥', br.x + w / 2, br.y + h / 2 + 1);
+    } else {
+      // 일반 벽돌
+      const alpha = 0.65 + 0.35 * (br.hp / br.maxHp);
+      ctx.fillStyle = withAlpha(br.color, alpha);
+      ctx.fillRect(br.x, br.y, w, h);
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.fillRect(br.x, br.y, w, 3);
+    }
+
     // 보스 HP 텍스트
     if (br.isBoss) {
       ctx.fillStyle = '#fff';
@@ -635,7 +663,6 @@ function drawGame(canvas: HTMLCanvasElement | null, s: GameState, now: number): 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`👹 ${br.hp} / ${br.maxHp}`, br.x + w / 2, br.y + h / 2);
-      // 보스 외곽 글로우
       ctx.strokeStyle = '#dc2626';
       ctx.lineWidth = 3;
       ctx.strokeRect(br.x, br.y, w, h);
