@@ -458,35 +458,12 @@ body {
  *  6) .ds-font-mono — 코드/숫자에 모노스페이스.
  * ===================================================================== */
 
-.ds-text-xxs { font-size: var(--text-xxs); }
+/* 디자인 시스템 유틸리티 — 실제 사용 중인 것만 유지.
+ * 미사용 사이즈/굵기/자간/행간 유틸은 제거 (인라인 style 또는 ds-display/ds-caption 으로 처리). */
 .ds-text-xs { font-size: var(--text-xs); }
-.ds-text-sm { font-size: var(--text-sm); }
-.ds-text-md { font-size: var(--text-md); }
-.ds-text-base { font-size: var(--text-base); }
-.ds-text-lg { font-size: var(--text-lg); }
-.ds-text-xl { font-size: var(--text-xl); }
-.ds-text-2xl { font-size: var(--text-2xl); }
-.ds-text-3xl { font-size: var(--text-3xl); }
-.ds-text-4xl { font-size: var(--text-4xl); }
-
-.ds-weight-regular { font-weight: var(--weight-regular); }
-.ds-weight-medium { font-weight: var(--weight-medium); }
 .ds-weight-semibold { font-weight: var(--weight-semibold); }
-.ds-weight-bold { font-weight: var(--weight-bold); }
-.ds-weight-black { font-weight: var(--weight-black); }
-
 .ds-tracking-tight { letter-spacing: var(--tracking-tight); }
-.ds-tracking-normal { letter-spacing: var(--tracking-normal); }
-.ds-tracking-wide { letter-spacing: var(--tracking-wide); }
-.ds-tracking-wider { letter-spacing: var(--tracking-wider); }
-
 .ds-leading-tight { line-height: var(--leading-tight); }
-.ds-leading-snug { line-height: var(--leading-snug); }
-.ds-leading-normal { line-height: var(--leading-normal); }
-.ds-leading-relaxed { line-height: var(--leading-relaxed); }
-
-.ds-font-mono { font-family: var(--font-mono); }
-.ds-font-sans { font-family: var(--font-sans); }
 
 .ds-display {
   font-family: var(--font-display);
@@ -4352,11 +4329,6 @@ body {
 
   /* 칩/필터 - 적당한 터치 사이즈 */
   .ds-segmented__btn { min-height: 40px; }
-
-  /* 통계/차트 페이지 — 가로 스크롤 가능하게 */
-  .ds-stats-grid {
-    grid-template-columns: 1fr !important;
-  }
 
   /* 알림/리스트 — 패딩 슬림 */
   .ds-notification { padding: 10px 12px; }

@@ -88,10 +88,6 @@ export const THEMES: Theme[] = [
 
 export const DEFAULT_THEME_ID = 'space-nebula';
 
-export function getTheme(id: string): Theme {
-  return THEMES.find((t) => t.id === id) ?? THEMES[0];
-}
-
 export function isValidThemeId(id: string): boolean {
   return THEMES.some((t) => t.id === id);
 }

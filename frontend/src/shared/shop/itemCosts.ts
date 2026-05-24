@@ -5,7 +5,7 @@
  * 실제 거래 검증은 서버에서 (cost 위변조 방지).
  */
 
-export const ITEM_COSTS: Record<string, number> = {
+const ITEM_COSTS: Record<string, number> = {
   // === 카드 디자인 ===
   card_neon: 300,
   card_minimal_ink: 250,
@@ -21,7 +21,7 @@ export const ITEM_COSTS: Record<string, number> = {
   theme_ocean: 350,
 };
 
-export function costFor(itemId: string | undefined): number | null {
+function costFor(itemId: string | undefined): number | null {
   if (!itemId) return null;
   return ITEM_COSTS[itemId] ?? null;
 }

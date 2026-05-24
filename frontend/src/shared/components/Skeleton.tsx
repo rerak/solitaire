@@ -63,37 +63,3 @@ export function PageSkeleton({ cards = 6 }: { cards?: number }) {
   );
 }
 
-/** 리스트 형태 페이지 (알림, 친구, 리더보드 행) 용. */
-export function ListSkeleton({ rows = 8 }: { rows?: number }) {
-  return (
-    <div className="ds-page">
-      <div className="ds-page__inner">
-        <Skeleton width={120} height={12} style={{ marginBottom: 8 }} />
-        <Skeleton width="50%" height={36} style={{ marginBottom: 24 }} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {Array.from({ length: rows }).map((_, i) => (
-            <div
-              key={i}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                padding: 12,
-                background: 'var(--color-surface)',
-                border: '1px solid var(--color-hairline)',
-                borderRadius: 10,
-              }}
-            >
-              <Skeleton width={36} height={36} radius={18} />
-              <div style={{ flex: 1 }}>
-                <Skeleton width="40%" height={14} style={{ marginBottom: 6 }} />
-                <Skeleton width="20%" height={11} />
-              </div>
-              <Skeleton width={50} height={14} />
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}

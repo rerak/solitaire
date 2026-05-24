@@ -154,7 +154,3 @@ export type GameCompleteResponse = {
 export function fetchStats(): Promise<CombinedStatsPublic> {
   return apiRequest<CombinedStatsPublic>('/api/games/stats');
 }
-
-export function fetchRecentGames(): Promise<GamePublic[]> {
-  return apiRequest<GamePublic[]>('/api/games/recent');
-}

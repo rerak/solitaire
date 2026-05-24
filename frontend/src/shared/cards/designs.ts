@@ -237,7 +237,7 @@ export const CARD_DESIGNS: CardDesign[] = [
 
 export const DEFAULT_CARD_DESIGN_ID = 'rosso-classic';
 
-export function getCardDesign(id: string): CardDesign {
+function getCardDesign(id: string): CardDesign {
   return CARD_DESIGNS.find((d) => d.id === id) ?? CARD_DESIGNS[0];
 }
 
