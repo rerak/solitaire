@@ -127,6 +127,7 @@ export function SudokuGame({ onEndGame }: Props) {
         qc.invalidateQueries({ queryKey: ['daily-missions'] });
         if (resp.progression) auth.updateProgression(resp.progression);
         if (resp.xp_reward) auth.reportReward(resp.xp_reward);
+        if (resp.newly_unlocked) auth.reportUnlocks(resp.newly_unlocked);
       })
       .catch((err) => setReportError(err?.message ?? '결과 저장에 실패했습니다.'));
   }, [state.isWon, state.difficulty, state.mistakes, elapsed, qc, auth]);

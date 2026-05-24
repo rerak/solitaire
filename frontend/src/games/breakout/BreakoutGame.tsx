@@ -243,6 +243,7 @@ export function BreakoutGame({ onEndGame }: Props) {
         queryClient.invalidateQueries({ queryKey: ['achievements'] });
         if (resp.progression) auth.updateProgression(resp.progression);
         if (resp.xp_reward) auth.reportReward(resp.xp_reward);
+        if (resp.newly_unlocked) auth.reportUnlocks(resp.newly_unlocked);
       })
       .catch((err: { message?: string }) => {
         setReportError(err?.message ?? '결과 저장에 실패했습니다.');

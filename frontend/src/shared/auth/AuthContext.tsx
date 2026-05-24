@@ -14,7 +14,7 @@ import {
   type ProgressionPublic,
   type UserPublic,
 } from '../api/auth';
-import type { XpRewardPublic } from '../api/games';
+import type { AchievementPublic, XpRewardPublic } from '../api/games';
 import { getToken, GUEST_TOKEN, isGuestMode, setToken } from '../api/client';
 
 type AuthContextValue = {
@@ -32,6 +32,10 @@ type AuthContextValue = {
   /** 최근 XP 적립 — 토스트 알림용. ~6초 후 자동으로 null. */
   lastReward: XpRewardPublic | null;
   reportReward: (r: XpRewardPublic | null | undefined) => void;
+  /** 새로 해금된 도전과제 큐 — 토스트로 하나씩 노출 후 dismiss. */
+  unlockQueue: AchievementPublic[];
+  reportUnlocks: (achievements: AchievementPublic[] | null | undefined) => void;
+  dismissUnlock: (code: string) => void;
   /** 코인 / 잠금해제 변화 후 user 정보를 재조회. */
   refreshMe: () => Promise<void>;
 };
@@ -59,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => getToken() !== null && !isGuestMode(),
   );
   const [lastReward, setLastReward] = useState<XpRewardPublic | null>(null);
+  const [unlockQueue, setUnlockQueue] = useState<AchievementPublic[]>([]);
 
   // 앱 시작 시 저장된 토큰이 있으면 /me 로 검증. 게스트면 그 단계를 건너뛴다.
   useEffect(() => {
@@ -108,12 +113,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(GUEST_TOKEN);
     setUser(GUEST_USER);
     setLastReward(null);
+    setUnlockQueue([]);
   }, []);
 
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
     setLastReward(null);
+    setUnlockQueue([]);
   }, []);
 
   const updateProgression = useCallback((p: ProgressionPublic) => {
@@ -122,6 +129,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const reportReward = useCallback((r: XpRewardPublic | null | undefined) => {
     if (r && r.amount > 0) setLastReward(r);
+  }, []);
+
+  const reportUnlocks = useCallback((items: AchievementPublic[] | null | undefined) => {
+    if (!items || items.length === 0) return;
+    setUnlockQueue((prev) => {
+      // 중복 방지 — 같은 code 가 이미 큐에 있으면 무시.
+      const seen = new Set(prev.map((a) => a.code));
+      const merged = [...prev];
+      for (const a of items) if (!seen.has(a.code)) merged.push(a);
+      return merged;
+    });
+  }, []);
+
+  const dismissUnlock = useCallback((code: string) => {
+    setUnlockQueue((prev) => prev.filter((a) => a.code !== code));
   }, []);
 
   const refreshMe = useCallback(async () => {
@@ -148,6 +170,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updateProgression,
       lastReward,
       reportReward,
+      unlockQueue,
+      reportUnlocks,
+      dismissUnlock,
       refreshMe,
     }),
     [
@@ -161,6 +186,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updateProgression,
       lastReward,
       reportReward,
+      unlockQueue,
+      reportUnlocks,
+      dismissUnlock,
       refreshMe,
     ],
   );

@@ -182,6 +182,7 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
           stats?: unknown;
           progression?: { total_xp: number; level: number; xp_into_level: number; xp_needed: number };
           xp_reward?: { amount: number; source: string; leveled_up: boolean; new_level: number };
+          newly_unlocked?: import('../../shared/api/games').AchievementPublic[];
         };
         if (r.stats) qc.setQueryData(['stats'], r.stats);
         qc.invalidateQueries({ queryKey: ['stats'] });
@@ -189,6 +190,7 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
         qc.invalidateQueries({ queryKey: ['leaderboards'] });
         if (r.progression) auth.updateProgression(r.progression);
         if (r.xp_reward) auth.reportReward(r.xp_reward);
+        if (r.newly_unlocked) auth.reportUnlocks(r.newly_unlocked);
       })
       .catch((err) => console.warn('[tetris-multi] result report failed:', err));
     // eslint-disable-next-line react-hooks/exhaustive-deps
