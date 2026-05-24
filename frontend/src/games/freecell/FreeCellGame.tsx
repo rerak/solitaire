@@ -13,6 +13,7 @@ import { suitSymbol } from '../../shared/cards/helpers';
 import { matchesBinding } from '../../shared/keybindings';
 import { completeFreeCellGame } from './api';
 import {
+  autoCollectFoundation,
   autoFoundationTarget,
   createGame,
   elapsedSeconds,
@@ -22,6 +23,8 @@ import {
   supermoveLimit,
   type Hint,
 } from './logic';
+
+const LS_AUTOCOLLECT = 'rerak-freecell-autocollect';
 import type { FreeCellPileId, GameState } from './types';
 
 type Props = {
@@ -79,6 +82,10 @@ export function FreeCellGame({ design, onEndGame }: Props) {
   const [isDaily, setIsDaily] = useState(false);
   const [state, setState] = useState<GameState>(() => createGame());
   const [history, setHistory] = useState<GameState[]>([]);
+  const [autoCollect, setAutoCollect] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return localStorage.getItem(LS_AUTOCOLLECT) !== 'off';
+  });
   const won = useMemo(() => isWon(state), [state]);
   const [reported, setReported] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
@@ -128,7 +135,38 @@ export function FreeCellGame({ design, onEndGame }: Props) {
 
   function push(next: GameState) {
     setHistory((h) => h.concat(state));
-    setState(next);
+    if (autoCollect) {
+      const collected = autoCollectFoundation(next, 'strict');
+      setState(collected.state);
+    } else {
+      setState(next);
+    }
+  }
+
+  function toggleAutoCollect() {
+    const v = !autoCollect;
+    setAutoCollect(v);
+    try {
+      localStorage.setItem(LS_AUTOCOLLECT, v ? 'on' : 'off');
+    } catch {
+      // ignore
+    }
+    if (v) {
+      // 토글 켜는 순간 즉시 청소.
+      const collected = autoCollectFoundation(state, 'strict');
+      if (collected.moves > 0) {
+        setHistory((h) => h.concat(state));
+        setState(collected.state);
+      }
+    }
+  }
+
+  function handleCollectAll() {
+    const collected = autoCollectFoundation(state, 'forced');
+    if (collected.moves > 0) {
+      setHistory((h) => h.concat(state));
+      setState(collected.state);
+    }
   }
 
   // 모바일에서 HTML5 drag&drop 이 안 되므로 탭으로 선택 → 탭으로 이동 패턴도 지원.
@@ -303,6 +341,29 @@ export function FreeCellGame({ design, onEndGame }: Props) {
                 title="단축키: R"
               >
                 되돌리기 (R)
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={toggleAutoCollect}
+                title={
+                  autoCollect
+                    ? '안전한 카드를 자동으로 파운데이션에 보냅니다 — 끄려면 클릭'
+                    : '자동 정리 꺼짐 — 클릭하면 켭니다'
+                }
+                style={{
+                  borderColor: autoCollect ? 'var(--color-primary)' : undefined,
+                  borderWidth: autoCollect ? 2 : 1,
+                }}
+              >
+                {autoCollect ? '🧹 자동 ON' : '🧹 자동 OFF'}
+              </Button>
+              <Button
+                variant="ghost-light"
+                onClick={handleCollectAll}
+                disabled={won}
+                title="가능한 모든 카드를 강제로 파운데이션에 보냅니다"
+              >
+                모두 보내기
               </Button>
               <Button variant="secondary" onClick={handleRestart}>
                 다시 시작

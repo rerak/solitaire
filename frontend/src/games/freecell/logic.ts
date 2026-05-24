@@ -297,6 +297,72 @@ export function findHint(state: GameState): Hint {
   return { kind: 'none', reason: '추천할 수 있는 수가 없습니다' };
 }
 
+/**
+ * 어떤 카드를 foundation 으로 보낼 때 "안전한지" 판정 (어떤 tableau 빌딩에서도 필요 없음).
+ *
+ * 규칙: rank ≤ 2 는 항상 안전. 그 외엔 한 단계 낮은 rank 의 반대색 두 장(예: 검정 5 → 빨강 4 두 장)
+ * 이 모두 이미 foundation 위에 있으면 안전 (그 카드 위에 다른 카드를 쌓을 필요가 없음).
+ */
+export function safeToCollect(state: GameState, card: Card): boolean {
+  if (card.rank <= 2) return true;
+  const need = card.rank - 1;
+  const cardRed = isRed(card.suit);
+  // 반대색 두 무늬가 foundation 에서 need 이상이면 안전.
+  let ok = 0;
+  for (let i = 0; i < 4; i++) {
+    const pile = state.foundations[i];
+    if (pile.length === 0) continue;
+    const top = pile[pile.length - 1];
+    if (isRed(top.suit) !== cardRed && top.rank >= need) ok++;
+  }
+  return ok >= 2;
+}
+
+/**
+ * 자동 정리 — strict 또는 forced 모드.
+ * - strict: safeToCollect 통과한 카드만 (자동 정리 토글 ON 일 때 기본)
+ * - forced: foundation 룰만 맞으면 모두 (사용자가 "모두 보내기" 버튼 클릭 시)
+ * 변화 없을 때까지 반복. 새 state 와 이동 횟수를 반환.
+ */
+export function autoCollectFoundation(
+  state: GameState,
+  mode: 'strict' | 'forced' = 'strict',
+): { state: GameState; moves: number } {
+  let cur = state;
+  let totalMoves = 0;
+  let progress = true;
+  while (progress) {
+    progress = false;
+    // tableau 톱 + free cell 카드들 모두 후보
+    const candidates: { card: Card; source: FreeCellPileId }[] = [];
+    for (let i = 0; i < 8; i++) {
+      const col = cur.tableau[i];
+      const top = col[col.length - 1];
+      if (top) {
+        candidates.push({ card: top, source: { kind: 'tableau', index: i as 0|1|2|3|4|5|6|7 } });
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const c = cur.free[i];
+      if (c) candidates.push({ card: c, source: { kind: 'free', index: i as 0|1|2|3 } });
+    }
+    for (const cand of candidates) {
+      // foundation 룰 검증.
+      const target = autoFoundationTarget(cur, cand.card.id);
+      if (!target) continue;
+      if (mode === 'strict' && !safeToCollect(cur, cand.card)) continue;
+      const next = moveCard(cur, cand.source, cand.card.id, target);
+      if (next) {
+        cur = next;
+        totalMoves++;
+        progress = true;
+        break; // candidates 가 stale 됐으니 다시 빌드
+      }
+    }
+  }
+  return { state: cur, moves: totalMoves };
+}
+
 export function autoFoundationTarget(state: GameState, cardId: string): FreeCellPileId | null {
   // 카드가 있는 위치 찾기
   let source: FreeCellPileId | null = null;
