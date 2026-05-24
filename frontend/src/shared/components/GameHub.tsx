@@ -86,6 +86,7 @@ export function GameHub({
         <Hub2D
           onPlaySolitaire={onPlaySolitaire}
           onPlayTetris={onPlayTetris}
+          onPlayTetrisMulti={onPlayTetrisMulti}
           onPlayYutnori={onPlayYutnori}
           onPlayBreakout={onPlayBreakout}
           onPlayFreeCell={onPlayFreeCell}
@@ -93,6 +94,7 @@ export function GameHub({
           onPlayMatch3={onPlayMatch3}
           onEnterMyRoom={onEnterMyRoom}
           yutnoriDisabled={isGuest}
+          multiDisabled={isGuest}
         />
         {/* 빠른 진입 — 3D 가 불편하거나 키보드/접근성 유저용 fallback */}
         <details className="ds-quick-pick" style={{ marginTop: 16 }}>

@@ -26,6 +26,7 @@ const PROXIMITY = 60; // 포털 활성 거리
 export type Hub2DProps = {
   onPlaySolitaire: () => void;
   onPlayTetris: () => void;
+  onPlayTetrisMulti: () => void;
   onPlayYutnori: () => void;
   onPlayBreakout: () => void;
   onPlayFreeCell: () => void;
@@ -33,9 +34,20 @@ export type Hub2DProps = {
   onPlayMatch3: () => void;
   onEnterMyRoom: () => void;
   yutnoriDisabled?: boolean;
+  /** 게스트 여부 — 멀티 포털을 비활성화. */
+  multiDisabled?: boolean;
 };
 
-type PortalId = 'solitaire' | 'freecell' | 'tetris' | 'breakout' | 'yutnori' | 'g2048' | 'match3' | 'myroom';
+type PortalId =
+  | 'solitaire'
+  | 'freecell'
+  | 'tetris'
+  | 'tetris-multi'
+  | 'breakout'
+  | 'yutnori'
+  | 'g2048'
+  | 'match3'
+  | 'myroom';
 
 type Portal = {
   id: PortalId;
@@ -53,8 +65,8 @@ export function Hub2D(props: Hub2DProps) {
   const svgRef = useRef<SVGSVGElement>(null);
 
   const portals: Portal[] = useMemo(() => {
-    // 7 포털을 ~51.4도 간격으로 배치, 첫 번째는 위쪽 (-90도).
-    const angle = (i: number) => (i * (360 / 7) - 90) * (Math.PI / 180);
+    // 8 포털을 45도 간격으로 배치, 첫 번째는 위쪽 (-90도).
+    const angle = (i: number) => (i * 45 - 90) * (Math.PI / 180);
     const at = (i: number) => ({
       x: CENTER_X + Math.cos(angle(i)) * PORTAL_RADIUS,
       y: CENTER_Y + Math.sin(angle(i)) * PORTAL_RADIUS,
@@ -62,23 +74,26 @@ export function Hub2D(props: Hub2DProps) {
     return [
       { id: 'myroom', label: 'MY ROOM', color: '#e879f9', x: CENTER_X, y: CENTER_Y, onEnter: props.onEnterMyRoom },
       { id: 'tetris', label: '테트리스', color: '#fde047', ...at(0), onEnter: props.onPlayTetris },
-      { id: 'g2048', label: '2048', color: '#edc22e', ...at(1), onEnter: props.onPlay2048 },
-      { id: 'match3', label: '로얄정원', color: '#fb7185', ...at(2), onEnter: props.onPlayMatch3 },
-      { id: 'breakout', label: '벽돌깨기', color: '#f97316', ...at(3), onEnter: props.onPlayBreakout },
-      { id: 'yutnori', label: '윷놀이', color: '#22c55e', ...at(4), onEnter: props.onPlayYutnori, disabled: props.yutnoriDisabled },
-      { id: 'freecell', label: 'FreeCell', color: '#a855f7', ...at(5), onEnter: props.onPlayFreeCell },
-      { id: 'solitaire', label: '솔리테어', color: '#22d3ee', ...at(6), onEnter: props.onPlaySolitaire },
+      { id: 'tetris-multi', label: '테트리스 대전', color: '#f59e0b', ...at(1), onEnter: props.onPlayTetrisMulti, disabled: props.multiDisabled },
+      { id: 'g2048', label: '2048', color: '#edc22e', ...at(2), onEnter: props.onPlay2048 },
+      { id: 'match3', label: '로얄정원', color: '#fb7185', ...at(3), onEnter: props.onPlayMatch3 },
+      { id: 'breakout', label: '벽돌깨기', color: '#f97316', ...at(4), onEnter: props.onPlayBreakout },
+      { id: 'yutnori', label: '윷놀이', color: '#22c55e', ...at(5), onEnter: props.onPlayYutnori, disabled: props.yutnoriDisabled },
+      { id: 'freecell', label: 'FreeCell', color: '#a855f7', ...at(6), onEnter: props.onPlayFreeCell },
+      { id: 'solitaire', label: '솔리테어', color: '#22d3ee', ...at(7), onEnter: props.onPlaySolitaire },
     ];
   }, [
     props.onPlaySolitaire,
     props.onPlayFreeCell,
     props.onPlayTetris,
+    props.onPlayTetrisMulti,
     props.onPlay2048,
     props.onPlayMatch3,
     props.onPlayBreakout,
     props.onPlayYutnori,
     props.onEnterMyRoom,
     props.yutnoriDisabled,
+    props.multiDisabled,
   ]);
 
   const [pos, setPos] = useState({ x: CENTER_X, y: CENTER_Y });
