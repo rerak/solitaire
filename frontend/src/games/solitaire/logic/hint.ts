@@ -290,8 +290,29 @@ function scoreStock(state: GameState): { score: number; reason: string } {
 // 외부 API
 // ============================================================
 
-/** 다음 한 수 추천 — 점수 기반. */
-export function findHint(state: GameState): Hint {
+/** Hint 의 고유 key — 같은 수 여부 비교용. */
+export function hintKey(h: Hint): string {
+  if (h.kind === 'none') return 'none';
+  if (h.kind === 'stock') return 'stock';
+  const t = h.target;
+  const tKey =
+    t.kind === 'foundation'
+      ? `F${t.index}`
+      : t.kind === 'tableau'
+      ? `T${t.index}`
+      : t.kind;
+  return `M:${h.sourceCardId}->${tKey}`;
+}
+
+/**
+ * 다음 한 수 추천 — 점수 기반.
+ *
+ * @param state  현재 게임 상태
+ * @param excludeKeys  최근에 보여준 hint key 들 (반복 회피용). 같은 게임 상태에서
+ *   사용자가 힌트를 여러 번 눌렀을 때 매번 다른 후보를 보여주기 위함.
+ *   exclude 한 결과 후보가 없으면 그 제약 무시 — 항상 무언가 반환.
+ */
+export function findHint(state: GameState, excludeKeys?: Set<string>): Hint {
   const candidates: ScoredCandidate[] = [];
 
   for (const m of enumerateMoves(state)) {
@@ -315,6 +336,12 @@ export function findHint(state: GameState): Hint {
   if (candidates.length === 0) return { kind: 'none' };
 
   candidates.sort((a, b) => b.score - a.score);
+
+  // 반복 회피 — exclude 안에 없는 첫 후보를 선호. 모두 exclude 면 그냥 top.
+  if (excludeKeys && excludeKeys.size > 0) {
+    const fresh = candidates.find((c) => !excludeKeys.has(hintKey(c.hint)));
+    if (fresh) return fresh.hint;
+  }
   return candidates[0].hint;
 }
 

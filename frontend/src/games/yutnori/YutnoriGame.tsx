@@ -528,21 +528,24 @@ function PhasePanel({
             ))}
           </div>
           {myTurn && !state.has_valid_move && (
-            <div
-              className="ds-caption mt-3 p-2"
-              style={{
-                background: 'var(--color-canvas)',
-                borderLeft: '3px solid var(--color-primary)',
-              }}
-              role="status"
-            >
-              현재 결과로는 움직일 수 있는 말이 없습니다. "턴 넘기기"를 눌러 주세요.
-            </div>
-          )}
-          {myTurn && (
-            <Button variant="secondary" onClick={onSkip} className="w-full mt-3">
-              이동 불가 → 턴 넘기기
-            </Button>
+            <>
+              <div
+                className="ds-caption mt-3 p-2"
+                style={{
+                  background: 'var(--color-canvas)',
+                  borderLeft: '3px solid var(--color-primary)',
+                }}
+                role="status"
+              >
+                현재 결과로는 움직일 수 있는 말이 없습니다. "턴 넘기기"를 눌러 주세요.
+              </div>
+              {/* "턴 넘기기" 는 표준 윷놀이 룰에서 옮길 수 없을 때만 허용된다.
+                  이전엔 항상 노출되어 사용자가 결과를 무시하고 턴을 넘길 수 있었음 — 룰 위반.
+                  이제 has_valid_move = false 일 때만 보인다. */}
+              <Button variant="secondary" onClick={onSkip} className="w-full mt-3">
+                이동 불가 → 턴 넘기기
+              </Button>
+            </>
           )}
         </div>
       )}

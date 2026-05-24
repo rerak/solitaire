@@ -18,7 +18,7 @@ import {
   newGame,
   nextAutoStep,
 } from '../logic/logic';
-import { describeHint, findHint, type Hint } from '../logic/hint';
+import { describeHint, findHint, hintKey, type Hint } from '../logic/hint';
 import { getDifficulty, type Difficulty } from '../difficulty';
 import { completeSolitaireGame } from '../api';
 import type { GameCompleteResponse } from '../../../shared/api/games';
@@ -121,6 +121,10 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   const [hint, setHint] = useState<Hint | null>(null);
   const [hintMessage, setHintMessage] = useState<string | null>(null);
   const hintTimeoutRef = useRef<number | null>(null);
+  // 같은 상태에서 힌트를 여러 번 눌렀을 때 매번 다른 후보를 보여주기 위해 최근에 본
+  // hint key 들을 누적. 상태(state.moves)가 변하면 reset.
+  const recentHintsRef = useRef<Set<string>>(new Set());
+  const recentHintsMovesRef = useRef<number>(-1);
   const [autoPlaying, setAutoPlaying] = useState(false);
 
   const { wrapperRef, cardW } = useResponsiveCardWidth();
@@ -196,11 +200,19 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
 
   const handleHint = useCallback(() => {
     if (won) return;
-    const result = findHint(state);
+    // 같은 board 상태에서 힌트를 또 누르면 직전에 본 후보들을 제외하고 차순위 추천.
+    // moves 가 바뀌면 (사용자가 한 수 둠) 누적 reset.
+    if (recentHintsMovesRef.current !== state.moves) {
+      recentHintsRef.current = new Set();
+      recentHintsMovesRef.current = state.moves;
+    }
+    const result = findHint(state, recentHintsRef.current);
+    if (result.kind !== 'none') {
+      recentHintsRef.current.add(hintKey(result));
+    }
     setHint(result.kind === 'none' ? null : result);
     setHintMessage(describeHint(state, result));
     if (hintTimeoutRef.current !== null) window.clearTimeout(hintTimeoutRef.current);
-    // 메시지는 6초로 늘려 천천히 읽을 수 있게.
     hintTimeoutRef.current = window.setTimeout(() => {
       setHint(null);
       setHintMessage(null);

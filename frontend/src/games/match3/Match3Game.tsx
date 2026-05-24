@@ -31,8 +31,9 @@ type Props = {
   initialMode?: 'classic' | 'daily';
 };
 
-const TILE_ICONS = ['🍓', '🍋', '🍇', '🍏', '🫐'];
-const TILE_BG = ['#fecdd3', '#fef08a', '#ddd6fe', '#bbf7d0', '#bfdbfe'];
+// 5종 — 모양 + 색이 모두 명확히 다른 정원 테마 (이전 과일은 색이 비슷해서 구분 어려움).
+const TILE_ICONS = ['🌹', '🌻', '🍀', '🌸', '🔮'];
+const TILE_BG = ['#fecaca', '#fef3c7', '#bbf7d0', '#fbcfe8', '#ddd6fe'];
 const SPECIAL_LABEL: Record<Special, string> = {
   normal: '',
   'h-bomb': '↔',
