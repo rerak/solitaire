@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
@@ -19,6 +19,11 @@ import {
   type PlayerIdx,
   type YutThrow,
 } from './types';
+
+// 3D 윷가락 — Three.js 청크 (Tetris 와 공유). 던지기 발생 시점에만 로드.
+const YutSticks3D = lazy(() =>
+  import('./YutSticks3D').then((m) => ({ default: m.YutSticks3D })),
+);
 
 type Props = {
   roomCode: string;
@@ -302,23 +307,39 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
                 myPlayerColor={playerColor(playerIdx)}
                 onPieceClick={handlePieceClick}
               />
-              {throwing && !lastThrow && (
-                <div className="ds-yut-throw-overlay" aria-hidden="true">
-                  <span className="ds-yut-stick-roll">
-                    <span /><span /><span /><span />
-                  </span>
-                  <span className="ds-yut-throw-overlay__text">던지는 중…</span>
-                </div>
-              )}
-              {lastThrow && (
+              {(throwing || lastThrow) && (
                 <div
-                  key={`${lastThrow.thrower}-${lastThrow.throw}-${state.pending_throws.length}`}
-                  className="ds-yut-throw-overlay ds-yut-throw-overlay--result"
+                  className={
+                    'ds-yut-throw-overlay' + (lastThrow ? ' ds-yut-throw-overlay--result' : '')
+                  }
+                  key={
+                    lastThrow
+                      ? `${lastThrow.thrower}-${lastThrow.throw}-${state.pending_throws.length}`
+                      : 'throwing'
+                  }
                   aria-hidden="true"
                 >
-                  <span className="ds-yut-throw-overlay__result">
-                    {THROW_LABEL[lastThrow.throw]}
-                  </span>
+                  <Suspense
+                    fallback={
+                      <span className="ds-yut-stick-roll">
+                        <span /><span /><span /><span />
+                      </span>
+                    }
+                  >
+                    <YutSticks3D
+                      throwing={throwing && !lastThrow}
+                      result={lastThrow ? lastThrow.throw : null}
+                      size={260}
+                    />
+                  </Suspense>
+                  {throwing && !lastThrow && (
+                    <span className="ds-yut-throw-overlay__text">던지는 중…</span>
+                  )}
+                  {lastThrow && (
+                    <span className="ds-yut-throw-overlay__result">
+                      {THROW_LABEL[lastThrow.throw]}
+                    </span>
+                  )}
                 </div>
               )}
             </div>
