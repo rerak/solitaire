@@ -23,8 +23,13 @@ export type LeaderboardsResponse = {
   categories: LeaderboardCategory[];
 };
 
+export type LeaderboardSeason = 'all' | 'month' | 'week';
+
 export function fetchLeaderboards(
   scope: 'global' | 'friends' = 'global',
+  season: LeaderboardSeason = 'all',
 ): Promise<LeaderboardsResponse> {
-  return apiRequest<LeaderboardsResponse>(`/api/leaderboards?scope=${scope}`);
+  return apiRequest<LeaderboardsResponse>(
+    `/api/leaderboards?scope=${scope}&season=${season}`,
+  );
 }

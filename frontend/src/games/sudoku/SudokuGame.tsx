@@ -44,7 +44,7 @@ export function SudokuGame({ onEndGame }: Props) {
   const qc = useQueryClient();
 
   useEffect(() => {
-    playBgm('hub');
+    playBgm('sudoku');
   }, []);
 
   useEffect(() => {

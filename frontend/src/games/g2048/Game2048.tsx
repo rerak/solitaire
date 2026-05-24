@@ -58,7 +58,7 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
   const [reportError, setReportError] = useState<string | null>(null);
 
   useEffect(() => {
-    playBgm('hub');
+    playBgm('g2048');
   }, []);
 
   const handleMove = useCallback(

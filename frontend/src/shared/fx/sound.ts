@@ -207,7 +207,18 @@ function noiseBurst(ctx: AudioContext, out: GainNode, dur: number, gain: number)
 // 각 페이지/게임에 다른 분위기. 외부 코드는 playBgm('hub'|'solitaire'|...) 호출만.
 // =====================================================================
 
-export type BgmTrack = 'hub' | 'solitaire' | 'tetris' | 'breakout' | 'yutnori' | 'myroom';
+export type BgmTrack =
+  | 'hub'
+  | 'solitaire'
+  | 'tetris'
+  | 'breakout'
+  | 'yutnori'
+  | 'myroom'
+  | 'freecell'
+  | 'g2048'
+  | 'match3'
+  | 'minesweeper'
+  | 'sudoku';
 
 export function isBgmEnabled(): boolean {
   if (typeof window === 'undefined') return false;
@@ -318,15 +329,73 @@ function startTrack(ctx: AudioContext, out: GainNode, track: BgmTrack): () => vo
       wave = 'triangle';
       bpm = 76;
       break;
+    case 'freecell':
+      // 살롱 피아노 분위기 — 솔리테어보다 조금 더 빠르고 가벼움
+      melody = [
+        { n: 'G4', d: 0.5 }, { n: 'B4', d: 0.5 }, { n: 'D5', d: 0.5 }, { n: 'G5', d: 0.5 },
+        { n: 'F5', d: 0.5 }, { n: 'D5', d: 0.5 }, { n: 'B4', d: 0.5 }, { n: 'G4', d: 0.5 },
+        { n: 'C5', d: 0.5 }, { n: 'E5', d: 0.5 }, { n: 'G5', d: 0.5 }, { n: 'C6', d: 0.5 },
+        { n: 'A5', d: 0.5 }, { n: 'F5', d: 0.5 }, { n: 'C5', d: 0.5 }, { n: 'A4', d: 0.5 },
+      ];
+      wave = 'triangle';
+      bpm = 104;
+      break;
+    case 'g2048':
+      // 정돈된 8-bit 멜로디 — 끊임 없이 합치는 리듬감
+      melody = [
+        { n: 'C5', d: 0.25 }, { n: 'E5', d: 0.25 }, { n: 'G5', d: 0.5 },
+        { n: 'C5', d: 0.25 }, { n: 'E5', d: 0.25 }, { n: 'G5', d: 0.5 },
+        { n: 'A4', d: 0.25 }, { n: 'C5', d: 0.25 }, { n: 'F5', d: 0.5 },
+        { n: 'A4', d: 0.25 }, { n: 'C5', d: 0.25 }, { n: 'F5', d: 0.5 },
+        { n: 'G4', d: 0.25 }, { n: 'B4', d: 0.25 }, { n: 'D5', d: 0.5 },
+        { n: 'G4', d: 0.25 }, { n: 'B4', d: 0.25 }, { n: 'D5', d: 0.5 },
+      ];
+      wave = 'square';
+      bpm = 132;
+      break;
+    case 'match3':
+      // 정원의 화려한 왈츠 — 3/4 분위기
+      melody = [
+        { n: 'F5', d: 0.5 }, { n: 'A5', d: 0.25 }, { n: 'C6', d: 0.25 },
+        { n: 'A5', d: 0.5 }, { n: 'F5', d: 0.25 }, { n: 'D5', d: 0.25 },
+        { n: 'E5', d: 0.5 }, { n: 'G5', d: 0.25 }, { n: 'B5', d: 0.25 },
+        { n: 'G5', d: 0.5 }, { n: 'E5', d: 0.25 }, { n: 'C5', d: 0.25 },
+        { n: 'D5', d: 0.5 }, { n: 'F5', d: 0.25 }, { n: 'A5', d: 0.25 },
+        { n: 'F5', d: 1 },
+      ];
+      wave = 'triangle';
+      bpm = 116;
+      break;
+    case 'minesweeper':
+      // 미스터리/탐험 분위기 — 단조 + 느린 박자, 긴장감
+      melody = [
+        { n: 'A4', d: 0.75 }, { n: 'C5', d: 0.25 }, { n: 'E5', d: 1 },
+        { n: 'D5', d: 0.5 }, { n: 'C5', d: 0.5 }, { n: 'A4', d: 1 },
+        { n: 'F4', d: 0.75 }, { n: 'A4', d: 0.25 }, { n: 'C5', d: 1 },
+        { n: 'B4', d: 0.5 }, { n: 'A4', d: 0.5 }, { n: 'G4', d: 1 },
+      ];
+      wave = 'sawtooth';
+      bpm = 88;
+      break;
+    case 'sudoku':
+      // 차분한 사색 — 느린 미니멀 신스
+      melody = [
+        { n: 'D4', d: 1 }, { n: 'F4', d: 1 }, { n: 'A4', d: 1 }, { n: 'F4', d: 1 },
+        { n: 'C4', d: 1 }, { n: 'E4', d: 1 }, { n: 'G4', d: 1 }, { n: 'E4', d: 1 },
+        { n: 'B3', d: 1 }, { n: 'D4', d: 1 }, { n: 'F4', d: 1 }, { n: 'D4', d: 1 },
+      ];
+      wave = 'sine';
+      bpm = 72;
+      break;
   }
 
   const beatSec = 60 / bpm;
   const totalSec = melody.reduce((s, n) => s + n.d * beatSec, 0);
   let stopped = false;
 
-  // Tetris 는 신나게 — bass + kick drum 도 같이 깔아줌.
-  // 다른 트랙은 melody 만.
-  const withBassDrums = track === 'tetris';
+  // 신나는 게임은 bass + kick drum 추가.
+  // 차분한 게임 (solitaire/yutnori/myroom/sudoku/minesweeper) 은 melody 만.
+  const withBassDrums = track === 'tetris' || track === 'g2048' || track === 'match3' || track === 'breakout';
 
   function loop() {
     if (stopped) return;

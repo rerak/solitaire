@@ -82,7 +82,7 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
   const [reportError, setReportError] = useState<string | null>(null);
 
   useEffect(() => {
-    playBgm('hub');
+    playBgm('match3');
   }, []);
 
   // ============================================================

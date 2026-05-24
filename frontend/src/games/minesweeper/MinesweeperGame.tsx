@@ -42,7 +42,7 @@ export function MinesweeperGame({ onEndGame }: Props) {
   const qc = useQueryClient();
 
   useEffect(() => {
-    playBgm('hub');
+    playBgm('minesweeper');
   }, []);
 
   // 타이머 — 첫 클릭 후부터 게임 종료까지.

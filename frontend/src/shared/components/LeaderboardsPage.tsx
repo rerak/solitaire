@@ -4,16 +4,21 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
-import { fetchLeaderboards, type LeaderboardCategory } from '../api/leaderboards';
+import {
+  fetchLeaderboards,
+  type LeaderboardCategory,
+  type LeaderboardSeason,
+} from '../api/leaderboards';
 import { PageHeader } from './PageHeader';
 import { Skeleton } from './Skeleton';
 
 export function LeaderboardsPage() {
   const { user } = useAuth();
   const [scope, setScope] = useState<'global' | 'friends'>('global');
+  const [season, setSeason] = useState<LeaderboardSeason>('all');
   const { data, isLoading } = useQuery({
-    queryKey: ['leaderboards', scope],
-    queryFn: () => fetchLeaderboards(scope),
+    queryKey: ['leaderboards', scope, season],
+    queryFn: () => fetchLeaderboards(scope, season),
     staleTime: 60_000,
   });
 
@@ -25,7 +30,7 @@ export function LeaderboardsPage() {
         <div
           className="ds-segmented mt-3"
           role="tablist"
-          style={{ alignSelf: 'flex-start', marginBottom: 16, maxWidth: 320 }}
+          style={{ alignSelf: 'flex-start', marginBottom: 8, maxWidth: 320 }}
         >
           <button
             type="button"
@@ -45,6 +50,37 @@ export function LeaderboardsPage() {
           >
             <span className="ds-segmented__label">👥 친구</span>
           </button>
+        </div>
+
+        {/* 시즌 선택 — 주간 / 월간 / 전체 */}
+        <div
+          style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}
+        >
+          {(
+            [
+              { id: 'week', label: '주간 시즌' },
+              { id: 'month', label: '월간 시즌' },
+              { id: 'all', label: '역대' },
+            ] as { id: LeaderboardSeason; label: string }[]
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setSeason(opt.id)}
+              style={{
+                padding: '4px 12px',
+                background: season === opt.id ? 'var(--color-primary)' : 'var(--color-canvas-elevated)',
+                color: season === opt.id ? '#fff' : 'var(--color-ink-on-canvas)',
+                border: `1px solid ${season === opt.id ? 'var(--color-primary)' : 'var(--color-hairline)'}`,
+                borderRadius: 999,
+                cursor: 'pointer',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
 
         {isLoading && (

@@ -90,7 +90,7 @@ export function FreeCellGame({ design, onEndGame }: Props) {
 
   // BGM
   useEffect(() => {
-    playBgm('solitaire');
+    playBgm('freecell');
   }, []);
 
   // foundation 슬롯 위치를 알기 위한 ref + 직전 카드 수 비교로 sparkle 효과

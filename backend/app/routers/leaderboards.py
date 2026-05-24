@@ -2,15 +2,17 @@
 리더보드 라우터 — 게임별 글로벌 / 친구 베스트 N 명 + 본인 순위.
 
 설계: 기존 games 테이블에서 카테고리별로 best 행을 뽑아 그룹화.
-- 테트리스 / 벽돌깨기 / 2048: 최고 점수 (score desc)
+- 테트리스 / 벽돌깨기 / 2048 / Match3 / 마인스위퍼 / 스도쿠: 최고 점수 (score desc)
 - 솔리테어 / FreeCell: 가장 빠른 승리 시간 (duration_seconds asc, won=true)
 - 윷놀이: 승리 횟수 (count where won=true)
 
 엔드포인트
-- GET /api/leaderboards?scope=global|friends   카테고리별 TOP N + 본인 순위
+- GET /api/leaderboards?scope=global|friends&season=all|month|week
+  season 으로 기간 필터 — 주간/월간 시즌 리더보드 지원.
 """
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Query
@@ -26,6 +28,19 @@ router = APIRouter(prefix="/api/leaderboards", tags=["leaderboards"])
 
 TOP_N = 10
 
+Season = Literal["all", "month", "week"]
+
+
+def _season_floor(season: Season) -> datetime | None:
+    """시즌 시작 시각. all 이면 None (필터 없음)."""
+    if season == "all":
+        return None
+    now = datetime.now(UTC)
+    if season == "month":
+        return now - timedelta(days=30)
+    # week
+    return now - timedelta(days=7)
+
 
 def _display_name(email: str | None, user_id: int, nickname: str | None = None) -> str:
     return display_name_for(nickname, email, user_id)
@@ -35,32 +50,36 @@ def _level_for(total_xp: int | None) -> int:
     return ProgressionSnapshot.from_xp(total_xp or 0).level
 
 
-def _aggregate_subquery(game_type: str, agg: str):
+def _aggregate_subquery(game_type: str, agg: str, since: datetime | None):
     """게임 종류별로 (user_id, best_value) 집계 서브쿼리를 만든다.
 
     agg: 'best_score' | 'fastest_win' | 'wins'
+    since: None 이면 전체 기간, 아니면 그 이후 completed_at.
     """
     if agg == "best_score":
-        return (
+        q = (
             select(Game.user_id, func.max(Game.score).label("best"))
             .where(Game.game_type == game_type, Game.score.is_not(None))
-            .group_by(Game.user_id)
-            .subquery()
         )
+        if since is not None:
+            q = q.where(Game.completed_at >= since)
+        return q.group_by(Game.user_id).subquery()
     if agg == "fastest_win":
-        return (
+        q = (
             select(Game.user_id, func.min(Game.duration_seconds).label("best"))
             .where(Game.game_type == game_type, Game.won == True)  # noqa: E712
-            .group_by(Game.user_id)
-            .subquery()
         )
+        if since is not None:
+            q = q.where(Game.completed_at >= since)
+        return q.group_by(Game.user_id).subquery()
     # wins
-    return (
+    q = (
         select(Game.user_id, func.count().label("best"))
         .where(Game.game_type == game_type, Game.won == True)  # noqa: E712
-        .group_by(Game.user_id)
-        .subquery()
     )
+    if since is not None:
+        q = q.where(Game.completed_at >= since)
+    return q.group_by(Game.user_id).subquery()
 
 
 def _build_board(
@@ -71,8 +90,9 @@ def _build_board(
     label: str,
     user_ids: list[int] | None,
     me_id: int,
+    since: datetime | None,
 ) -> LeaderboardCategory:
-    subq = _aggregate_subquery(game_type, agg)
+    subq = _aggregate_subquery(game_type, agg, since)
     higher_is_better = agg != "fastest_win"
 
     base = (
@@ -140,6 +160,7 @@ def get_leaderboards(
     user: CurrentUser,
     db: DbSession,
     scope: Literal["global", "friends"] = Query("global"),
+    season: Literal["all", "month", "week"] = Query("all"),
 ) -> LeaderboardsResponse:
     user_ids: list[int] | None
     if scope == "friends":
@@ -150,25 +171,36 @@ def get_leaderboards(
     else:
         user_ids = None
 
+    since = _season_floor(season)
+
     return LeaderboardsResponse(
         categories=[
             _build_board(db, game_type="tetris", agg="best_score",
                          label="테트리스 — 최고 점수",
-                         user_ids=user_ids, me_id=user.id),
+                         user_ids=user_ids, me_id=user.id, since=since),
             _build_board(db, game_type="g2048", agg="best_score",
                          label="2048 — 최고 점수",
-                         user_ids=user_ids, me_id=user.id),
+                         user_ids=user_ids, me_id=user.id, since=since),
+            _build_board(db, game_type="match3", agg="best_score",
+                         label="로얄 정원 — 최고 점수",
+                         user_ids=user_ids, me_id=user.id, since=since),
             _build_board(db, game_type="breakout", agg="best_score",
                          label="벽돌깨기 — 최고 점수",
-                         user_ids=user_ids, me_id=user.id),
+                         user_ids=user_ids, me_id=user.id, since=since),
             _build_board(db, game_type="solitaire", agg="fastest_win",
                          label="솔리테어 — 가장 빠른 승리",
-                         user_ids=user_ids, me_id=user.id),
+                         user_ids=user_ids, me_id=user.id, since=since),
             _build_board(db, game_type="freecell", agg="fastest_win",
                          label="FreeCell — 가장 빠른 승리",
-                         user_ids=user_ids, me_id=user.id),
+                         user_ids=user_ids, me_id=user.id, since=since),
+            _build_board(db, game_type="sudoku", agg="best_score",
+                         label="스도쿠 — 최고 점수",
+                         user_ids=user_ids, me_id=user.id, since=since),
+            _build_board(db, game_type="minesweeper", agg="best_score",
+                         label="지뢰찾기 — 최고 점수",
+                         user_ids=user_ids, me_id=user.id, since=since),
             _build_board(db, game_type="yutnori", agg="wins",
                          label="윷놀이 — 승리 횟수",
-                         user_ids=user_ids, me_id=user.id),
+                         user_ids=user_ids, me_id=user.id, since=since),
         ]
     )
