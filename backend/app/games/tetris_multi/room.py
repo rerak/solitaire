@@ -9,6 +9,8 @@ state 를 단순 relay 하기만 함.
   - 한 쪽 보드 변화 메시지 받으면 상대에게 broadcast
   - 한 쪽 게임오버 메시지 받으면 상대에게도 알림
   - 한 쪽 연결 끊기면 상대에게 알림
+  - 채팅 메시지 relay + 최근 50개 히스토리 캐싱
+  - 관전자 ws: 두 플레이어 보드를 동시에 받음, 채팅 가능
 
 윷놀이 room 패턴 단순화 버전.
 """
@@ -18,12 +20,16 @@ import asyncio
 import logging
 import random
 import string
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import WebSocket
 
 log = logging.getLogger(__name__)
+
+CHAT_HISTORY_MAX = 50
+CHAT_TEXT_MAX = 200
 
 
 def _gen_code() -> str:
@@ -42,10 +48,31 @@ class TetrisPlayer:
 
 
 @dataclass
+class TetrisSpectator:
+    """관전자. 보드를 수신만 하고 점수/공격은 보내지 않음. 채팅은 가능."""
+    user_id: int
+    name: str
+    ws: WebSocket
+
+
+@dataclass
+class ChatMessage:
+    sender: str  # display name
+    text: str
+    ts: float  # epoch seconds
+    from_kind: str  # 'player' | 'spectator'
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"sender": self.sender, "text": self.text, "ts": self.ts, "from_kind": self.from_kind}
+
+
+@dataclass
 class TetrisRoom:
     code: str
     seed: int
     players: list[TetrisPlayer] = field(default_factory=list)
+    spectators: list[TetrisSpectator] = field(default_factory=list)
+    chat_history: list[ChatMessage] = field(default_factory=list)
     # 'waiting' | 'playing' | 'finished'
     phase: str = "waiting"
     # 게임오버한 플레이어 idx (0/1) — 가장 먼저 게임오버한 사람이 짐.
@@ -66,6 +93,16 @@ class TetrisRoom:
     def is_full(self) -> bool:
         return len(self.players) >= 2
 
+    def append_chat(self, sender: str, text: str, from_kind: str) -> ChatMessage:
+        text = text.strip()
+        if len(text) > CHAT_TEXT_MAX:
+            text = text[:CHAT_TEXT_MAX]
+        msg = ChatMessage(sender=sender, text=text, ts=time.time(), from_kind=from_kind)
+        self.chat_history.append(msg)
+        if len(self.chat_history) > CHAT_HISTORY_MAX:
+            self.chat_history = self.chat_history[-CHAT_HISTORY_MAX:]
+        return msg
+
     def public_view(self) -> dict[str, Any]:
         return {
             "code": self.code,
@@ -76,6 +113,7 @@ class TetrisRoom:
                 {"idx": i, "name": p.name, "connected": p.ws is not None}
                 for i, p in enumerate(self.players)
             ],
+            "spectator_count": len(self.spectators),
         }
 
 
@@ -138,7 +176,14 @@ class TetrisRoomManager:
                 if p.user_id == user_id:
                     p.ws = None
 
-    async def broadcast(self, code: str, payload: dict[str, Any], *, except_user_id: int | None = None) -> None:
+    async def broadcast(
+        self,
+        code: str,
+        payload: dict[str, Any],
+        *,
+        except_user_id: int | None = None,
+        include_spectators: bool = True,
+    ) -> None:
         room = self._rooms.get(code.upper())
         if room is None:
             return
@@ -152,6 +197,38 @@ class TetrisRoomManager:
             except Exception:
                 # 끊긴 ws — 다음에 정리
                 pass
+        if include_spectators:
+            for sp in room.spectators:
+                if except_user_id is not None and sp.user_id == except_user_id:
+                    continue
+                try:
+                    await sp.ws.send_json(payload)
+                except Exception:
+                    pass
+
+    async def attach_spectator(
+        self, code: str, user_id: int, name: str, ws: WebSocket,
+    ) -> TetrisRoom | None:
+        """관전자 등록. 게임 진행에 영향 주지 않음. 한 user 가 두 번 attach 하면 새 ws 로 교체."""
+        async with self._lock:
+            room = self._rooms.get(code.upper())
+            if room is None:
+                return None
+            # 같은 user 의 기존 관전자 ws 가 있으면 교체
+            for sp in room.spectators:
+                if sp.user_id == user_id:
+                    sp.ws = ws
+                    sp.name = name
+                    return room
+            room.spectators.append(TetrisSpectator(user_id=user_id, name=name, ws=ws))
+            return room
+
+    async def detach_spectator(self, code: str, user_id: int) -> None:
+        async with self._lock:
+            room = self._rooms.get(code.upper())
+            if room is None:
+                return
+            room.spectators = [sp for sp in room.spectators if sp.user_id != user_id]
 
 
 manager = TetrisRoomManager()

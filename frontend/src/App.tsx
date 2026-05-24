@@ -61,6 +61,9 @@ const TetrisMultiLobby = lazy(() =>
 const TetrisMultiGame = lazy(() =>
   import('./games/tetris/TetrisMultiGame').then((m) => ({ default: m.TetrisMultiGame })),
 );
+const TetrisMultiSpectate = lazy(() =>
+  import('./games/tetris/TetrisMultiSpectate').then((m) => ({ default: m.TetrisMultiSpectate })),
+);
 const BreakoutGame = lazy(() =>
   import('./games/breakout/BreakoutGame').then((m) => ({ default: m.BreakoutGame })),
 );
@@ -103,6 +106,7 @@ type GameView =
   | { kind: 'tetris'; initialMode?: 'classic' | 'sprint40' | 'marathon100' | 'daily' }
   | { kind: 'tetris-multi-lobby' }
   | { kind: 'tetris-multi-play'; roomCode: string; seed: number; yourIdx: number }
+  | { kind: 'tetris-multi-spectate'; roomCode: string }
   | { kind: 'breakout' }
   | { kind: 'freecell' }
   | { kind: 'g2048'; initialMode?: 'classic' | 'daily' }
@@ -357,6 +361,7 @@ function AppContent() {
           onJoined={(code, seed, yourIdx) =>
             setGame({ kind: 'tetris-multi-play', roomCode: code, seed, yourIdx })
           }
+          onSpectate={(code) => setGame({ kind: 'tetris-multi-spectate', roomCode: code })}
           onBack={() => setGame(null)}
         />
       );
@@ -368,6 +373,14 @@ function AppContent() {
           seed={game.seed}
           yourIdx={game.yourIdx}
           onLeave={() => setGame(null)}
+        />
+      );
+    }
+    if (game.kind === 'tetris-multi-spectate') {
+      return (
+        <TetrisMultiSpectate
+          roomCode={game.roomCode}
+          onLeave={() => setGame({ kind: 'tetris-multi-lobby' })}
         />
       );
     }

@@ -146,6 +146,12 @@ async def tetris_ws(websocket: WebSocket, code: str, user_id: int = Query(...)) 
     # 첫 방 정보 전송 + 상대에게 join 알림
     await websocket.send_json({"type": "room", "room": room.public_view()})
     await manager.broadcast(code, {"type": "room", "room": room.public_view()}, except_user_id=user_id)
+    # 채팅 히스토리 — 재접속/지각 입장 시 이전 대화 보여주기
+    if room.chat_history:
+        await websocket.send_json({
+            "type": "chat_history",
+            "history": [c.to_dict() for c in room.chat_history],
+        })
 
     # 두 명 다 모이면 카운트다운 후 playing 전환.
     # 카운트다운은 백엔드에서 broadcast — 두 클라이언트 시계가 거의 동시에.
@@ -186,13 +192,23 @@ async def tetris_ws(websocket: WebSocket, code: str, user_id: int = Query(...)) 
                     )
                     await manager.broadcast(code, {"type": "room", "room": room.public_view()})
             elif mtype == "attack_lines":
-                # 공격 라인 — 상대에게 그대로 relay
+                # 공격 라인 — 상대에게 그대로 relay (관전자는 제외)
                 count = int(msg.get("count") or 0)
                 if count > 0:
                     await manager.broadcast(
                         code,
                         {"type": "attack_lines", "count": count, "from_idx": my_idx},
                         except_user_id=user_id,
+                        include_spectators=False,
+                    )
+            elif mtype == "chat":
+                text = str(msg.get("text") or "").strip()
+                if text:
+                    sender_name = room.players[my_idx].name
+                    chat = room.append_chat(sender_name, text, "player")
+                    await manager.broadcast(
+                        code,
+                        {"type": "chat", "chat": chat.to_dict()},
                     )
             elif mtype == "ping":
                 await websocket.send_json({"type": "pong"})
@@ -212,6 +228,62 @@ async def tetris_ws(websocket: WebSocket, code: str, user_id: int = Query(...)) 
             await manager.remove(code)
     except Exception:
         log.exception("[tetris-multi ws] unexpected error")
+        try:
+            await websocket.close()
+        except Exception:
+            pass
+
+
+@ws_router.websocket("/ws/tetris-multi/{code}/spectate")
+async def tetris_spectate_ws(
+    websocket: WebSocket,
+    code: str,
+    user_id: int = Query(...),
+    name: str = Query("관전자"),
+) -> None:
+    """관전자 WS — 두 플레이어 보드 + 채팅 수신, 채팅만 송신 가능."""
+    await websocket.accept()
+    room = await manager.attach_spectator(code, user_id, name, websocket)
+    if room is None:
+        await websocket.send_json({"type": "error", "message": "방을 찾을 수 없습니다."})
+        await websocket.close()
+        return
+
+    # 초기 방 + 두 플레이어의 최근 보드 + 채팅 히스토리
+    await websocket.send_json({"type": "room", "room": room.public_view()})
+    for i, p in enumerate(room.players):
+        if p.last_state:
+            await websocket.send_json({"type": "opponent_state", "state": p.last_state, "from_idx": i})
+    if room.chat_history:
+        await websocket.send_json({
+            "type": "chat_history",
+            "history": [c.to_dict() for c in room.chat_history],
+        })
+    # 방에 관전자 들어왔다고 알림 (전체 broadcast — spectator_count 갱신용)
+    await manager.broadcast(code, {"type": "room", "room": room.public_view()})
+
+    try:
+        while True:
+            msg = await websocket.receive_json()
+            mtype = msg.get("type")
+            if mtype == "chat":
+                text = str(msg.get("text") or "").strip()
+                if text:
+                    chat = room.append_chat(name, text, "spectator")
+                    await manager.broadcast(
+                        code,
+                        {"type": "chat", "chat": chat.to_dict()},
+                    )
+            elif mtype == "ping":
+                await websocket.send_json({"type": "pong"})
+            # 그 외 (state/game_over/attack) 는 관전자가 보내도 무시
+    except WebSocketDisconnect:
+        await manager.detach_spectator(code, user_id)
+        room2 = manager.get(code)
+        if room2:
+            await manager.broadcast(code, {"type": "room", "room": room2.public_view()})
+    except Exception:
+        log.exception("[tetris-multi spectate ws] unexpected error")
         try:
             await websocket.close()
         except Exception:

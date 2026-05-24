@@ -37,6 +37,7 @@ import type { Cell, GameState, TetrominoType } from './types';
 import { BOARD_COLS, BOARD_ROWS } from './types';
 import {
   TetrisMultiSocket,
+  type ChatMessage,
   type MyState,
   type RoomInfo,
 } from './multi';
@@ -89,6 +90,7 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
   const [countdown, setCountdown] = useState<number | null>(null);
   /** 시작 전에는 입력 / 중력 모두 잠금. */
   const [started, setStarted] = useState(false);
+  const [chat, setChat] = useState<ChatMessage[]>([]);
 
   const sockRef = useRef<TetrisMultiSocket | null>(null);
   const stateRef = useRef(state);
@@ -108,7 +110,10 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
     if (userId < 0) return;
     const sock = new TetrisMultiSocket(roomCode, userId, {
       onRoom: (r) => setRoom(r),
-      onOpponentState: (s) => setOppState(s),
+      onOpponentState: (s, fromIdx) => {
+        // 플레이어 모드: 상대 (1 - yourIdx) 의 상태만 받음.
+        if (fromIdx !== yourIdx) setOppState(s);
+      },
       onOpponentGameOver: () => {
         setVerdict('won');
         playSfx('gameWin');
@@ -127,6 +132,8 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
         setStarted(true);
         startedRef.current = true;
       },
+      onChat: (msg) => setChat((prev) => [...prev, msg].slice(-50)),
+      onChatHistory: (hist) => setChat(hist),
       onError: (m) => console.warn('[tetris-multi]', m),
     });
     sock.connect();
@@ -381,6 +388,133 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
             <Button variant="primary" onClick={onLeave} className="mt-3">나가기</Button>
           </div>
         )}
+
+        <ChatPanel
+          messages={chat}
+          spectatorCount={room?.spectator_count ?? 0}
+          onSend={(t) => sockRef.current?.sendChat(t)}
+        />
+      </div>
+    </div>
+  );
+}
+
+function ChatPanel({
+  messages,
+  spectatorCount,
+  onSend,
+}: {
+  messages: ChatMessage[];
+  spectatorCount: number;
+  onSend: (text: string) => void;
+}) {
+  const [text, setText] = useState('');
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // 새 메시지 도착 시 맨 아래로 스크롤.
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages.length]);
+
+  function submit() {
+    const t = text.trim();
+    if (!t) return;
+    onSend(t);
+    setText('');
+  }
+
+  return (
+    <div
+      className="mt-6"
+      style={{
+        border: '1px solid var(--color-hairline)',
+        borderRadius: 10,
+        background: 'var(--color-surface)',
+        overflow: 'hidden',
+      }}
+    >
+      <div
+        style={{
+          padding: '8px 12px',
+          borderBottom: '1px solid var(--color-hairline)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <span className="ds-eyebrow">💬 채팅</span>
+        {spectatorCount > 0 && (
+          <span style={{ fontSize: 11, color: 'var(--color-body-muted)' }}>
+            👁 관전자 {spectatorCount}
+          </span>
+        )}
+      </div>
+      <div
+        ref={listRef}
+        style={{
+          maxHeight: 160,
+          overflowY: 'auto',
+          padding: '6px 12px',
+          fontSize: 13,
+          lineHeight: 1.55,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 2,
+        }}
+      >
+        {messages.length === 0 && (
+          <p className="ds-caption" style={{ opacity: 0.5, fontSize: 12 }}>
+            아직 메시지가 없습니다. 인사부터 보내보세요!
+          </p>
+        )}
+        {messages.map((m, i) => (
+          <div key={i}>
+            <span
+              style={{
+                color: m.from_kind === 'spectator' ? 'var(--color-body-muted)' : 'var(--color-primary)',
+                fontWeight: 700,
+                marginRight: 6,
+              }}
+            >
+              {m.from_kind === 'spectator' ? `👁 ${m.sender}` : m.sender}
+            </span>
+            <span>{m.text}</span>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 6, padding: 8, borderTop: '1px solid var(--color-hairline)' }}>
+        <input
+          type="text"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              submit();
+            }
+          }}
+          placeholder="메시지를 입력하고 Enter"
+          maxLength={200}
+          style={{
+            flex: 1,
+            background: 'var(--color-canvas)',
+            border: '1px solid var(--color-hairline)',
+            borderRadius: 6,
+            padding: '6px 10px',
+            color: 'var(--color-ink-on-canvas)',
+            fontSize: 13,
+            outline: 'none',
+          }}
+        />
+        <button
+          type="button"
+          onClick={submit}
+          className="ds-btn ds-btn--primary"
+          style={{ padding: '6px 14px', fontSize: 13 }}
+        >
+          전송
+        </button>
       </div>
     </div>
   );

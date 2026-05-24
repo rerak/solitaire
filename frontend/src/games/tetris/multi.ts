@@ -9,6 +9,14 @@ export type RoomInfo = {
   phase: 'waiting' | 'playing' | 'finished';
   loser_idx: number | null;
   players: { idx: number; name: string; connected: boolean }[];
+  spectator_count?: number;
+};
+
+export type ChatMessage = {
+  sender: string;
+  text: string;
+  ts: number;
+  from_kind: 'player' | 'spectator';
 };
 
 export type RoomCreateResp = { code: string; seed: number; your_idx: number };
@@ -58,20 +66,27 @@ export type ServerMessage =
   | { type: 'attack_lines'; count: number; from_idx: number }
   | { type: 'countdown'; secs: number }
   | { type: 'start' }
+  | { type: 'chat'; chat: ChatMessage }
+  | { type: 'chat_history'; history: ChatMessage[] }
   | { type: 'pong' }
   | { type: 'error'; message: string };
 
 export type TetrisMultiSocketHandlers = {
   onRoom?: (room: RoomInfo) => void;
-  onOpponentState?: (state: MyState) => void;
+  /** from_idx: 보낸 사람 (관전자에게는 0/1 두 명 모두 옴) */
+  onOpponentState?: (state: MyState, fromIdx: number) => void;
   onOpponentGameOver?: () => void;
   onOpponentLeft?: () => void;
   onAttackLines?: (count: number) => void;
   onCountdown?: (secs: number) => void;
   onStart?: () => void;
+  onChat?: (chat: ChatMessage) => void;
+  onChatHistory?: (history: ChatMessage[]) => void;
   onError?: (msg: string) => void;
   onClose?: () => void;
 };
+
+type SocketMode = 'player' | 'spectator';
 
 export class TetrisMultiSocket {
   private ws: WebSocket | null = null;
@@ -79,20 +94,34 @@ export class TetrisMultiSocket {
   private userId: number;
   private handlers: TetrisMultiSocketHandlers;
   private closedManually = false;
+  private mode: SocketMode;
+  /** 관전자 모드일 때 표시 이름. */
+  private spectatorName: string;
 
-  constructor(code: string, userId: number, handlers: TetrisMultiSocketHandlers) {
+  constructor(
+    code: string,
+    userId: number,
+    handlers: TetrisMultiSocketHandlers,
+    opts: { mode?: SocketMode; name?: string } = {},
+  ) {
     this.code = code;
     this.userId = userId;
     this.handlers = handlers;
+    this.mode = opts.mode ?? 'player';
+    this.spectatorName = opts.name ?? '관전자';
   }
 
   connect(): void {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     // Vite proxy 가 /ws 를 백엔드로 전달. 운영에서는 같은 origin.
     const tok = getToken();
-    const url = `${proto}//${location.host}/ws/tetris-multi/${encodeURIComponent(
-      this.code,
-    )}?user_id=${this.userId}${tok ? `&token=${encodeURIComponent(tok)}` : ''}`;
+    const base = `${proto}//${location.host}/ws/tetris-multi/${encodeURIComponent(this.code)}`;
+    const suffix = this.mode === 'spectator' ? '/spectate' : '';
+    const params = new URLSearchParams();
+    params.set('user_id', String(this.userId));
+    if (this.mode === 'spectator') params.set('name', this.spectatorName);
+    if (tok) params.set('token', tok);
+    const url = `${base}${suffix}?${params.toString()}`;
     this.ws = new WebSocket(url);
     this.ws.onmessage = (e) => {
       try {
@@ -102,7 +131,7 @@ export class TetrisMultiSocket {
             this.handlers.onRoom?.(msg.room);
             break;
           case 'opponent_state':
-            this.handlers.onOpponentState?.(msg.state);
+            this.handlers.onOpponentState?.(msg.state, msg.from_idx);
             break;
           case 'opponent_game_over':
             this.handlers.onOpponentGameOver?.();
@@ -118,6 +147,12 @@ export class TetrisMultiSocket {
             break;
           case 'start':
             this.handlers.onStart?.();
+            break;
+          case 'chat':
+            this.handlers.onChat?.(msg.chat);
+            break;
+          case 'chat_history':
+            this.handlers.onChatHistory?.(msg.history);
             break;
           case 'error':
             this.handlers.onError?.(msg.message);
@@ -136,18 +171,28 @@ export class TetrisMultiSocket {
   }
 
   sendState(state: MyState): void {
+    if (this.mode === 'spectator') return;
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     this.ws.send(JSON.stringify({ type: 'state', state }));
   }
 
   sendGameOver(): void {
+    if (this.mode === 'spectator') return;
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     this.ws.send(JSON.stringify({ type: 'game_over' }));
   }
 
   sendAttack(count: number): void {
+    if (this.mode === 'spectator') return;
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     this.ws.send(JSON.stringify({ type: 'attack_lines', count }));
+  }
+
+  sendChat(text: string): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    this.ws.send(JSON.stringify({ type: 'chat', text: trimmed }));
   }
 
   close(): void {

@@ -10,11 +10,12 @@ import { createTetrisRoom, joinTetrisRoom } from './multi';
 
 type Props = {
   onJoined: (code: string, seed: number, yourIdx: number) => void;
+  onSpectate?: (code: string) => void;
   onBack: () => void;
 };
 
-export function TetrisMultiLobby({ onJoined, onBack }: Props) {
-  const [mode, setMode] = useState<'choose' | 'join'>('choose');
+export function TetrisMultiLobby({ onJoined, onSpectate, onBack }: Props) {
+  const [mode, setMode] = useState<'choose' | 'join' | 'spectate'>('choose');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +62,7 @@ export function TetrisMultiLobby({ onJoined, onBack }: Props) {
         />
 
         {mode === 'choose' && (
-          <div className="grid gap-4 sm:grid-cols-2 mt-6">
+          <div className="grid gap-4 sm:grid-cols-3 mt-6">
             <button
               type="button"
               onClick={handleCreate}
@@ -84,10 +85,24 @@ export function TetrisMultiLobby({ onJoined, onBack }: Props) {
               <div className="ds-choice-card__title">방 참여하기</div>
               <div className="ds-caption">친구에게 받은 방 코드를 입력하세요.</div>
             </button>
+            {onSpectate && (
+              <button
+                type="button"
+                onClick={() => setMode('spectate')}
+                disabled={busy}
+                className="ds-choice-card"
+              >
+                <Eyebrow>관전</Eyebrow>
+                <div className="ds-choice-card__title">👁 관전하기</div>
+                <div className="ds-caption">
+                  방 코드를 입력해 두 플레이어 보드를 동시에 관전하고 채팅하세요.
+                </div>
+              </button>
+            )}
           </div>
         )}
 
-        {mode === 'join' && (
+        {(mode === 'join' || mode === 'spectate') && (
           <div className="flex flex-col gap-4 mt-6 max-w-md">
             <div>
               <Eyebrow>방 코드</Eyebrow>
@@ -119,13 +134,29 @@ export function TetrisMultiLobby({ onJoined, onBack }: Props) {
               <Button variant="secondary" onClick={() => setMode('choose')} disabled={busy}>
                 뒤로
               </Button>
-              <Button
-                variant="primary"
-                onClick={handleJoin}
-                disabled={busy || code.length < 4}
-              >
-                {busy ? '참여 중…' : '참여하기'}
-              </Button>
+              {mode === 'join' ? (
+                <Button
+                  variant="primary"
+                  onClick={handleJoin}
+                  disabled={busy || code.length < 4}
+                >
+                  {busy ? '참여 중…' : '참여하기'}
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    if (code.trim().length < 4) {
+                      setError('방 코드 4자를 입력해 주세요.');
+                      return;
+                    }
+                    onSpectate?.(code.trim());
+                  }}
+                  disabled={code.length < 4}
+                >
+                  👁 관전 시작
+                </Button>
+              )}
             </div>
           </div>
         )}
