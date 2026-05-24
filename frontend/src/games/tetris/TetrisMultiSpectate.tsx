@@ -59,7 +59,8 @@ export function TetrisMultiSpectate({ roomCode, onLeave }: Props) {
           else if (fromIdx === 1) setStateB(s);
         },
         onOpponentGameOver: () => {
-          playSfx('gameWin');
+          // 한 쪽이 졌다 — 자세한 정보는 다음 room broadcast 로 옴 (loser_idx).
+          playSfx('gameLose');
         },
         onCountdown: (secs) => {
           setCountdown(secs);

@@ -249,16 +249,25 @@ async def tetris_spectate_ws(
         await websocket.close()
         return
 
-    # 초기 방 + 두 플레이어의 최근 보드 + 채팅 히스토리
+    # 초기 방 + 두 플레이어의 최근 보드 + 채팅 히스토리.
+    # last_state 는 캐싱된 스냅샷이고, 그 사이에 새 state 가 broadcast 됐을 수 있으므로
+    # 관전자가 곧 그 새 state 도 받음 — 순서만 보장하면 됨 (TCP).
     await websocket.send_json({"type": "room", "room": room.public_view()})
-    for i, p in enumerate(room.players):
-        if p.last_state:
-            await websocket.send_json({"type": "opponent_state", "state": p.last_state, "from_idx": i})
     if room.chat_history:
         await websocket.send_json({
             "type": "chat_history",
             "history": [c.to_dict() for c in room.chat_history],
         })
+    for i, p in enumerate(room.players):
+        if p.last_state:
+            await websocket.send_json(
+                {"type": "opponent_state", "state": p.last_state, "from_idx": i},
+            )
+    # 게임이 이미 끝난 방이면 결과도 즉시 알림 — 늦게 들어온 관전자가 verdict 본다.
+    if room.phase == "finished" and room.loser_idx is not None:
+        await websocket.send_json(
+            {"type": "opponent_game_over", "loser_idx": room.loser_idx},
+        )
     # 방에 관전자 들어왔다고 알림 (전체 broadcast — spectator_count 갱신용)
     await manager.broadcast(code, {"type": "room", "room": room.public_view()})
 

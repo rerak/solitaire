@@ -198,6 +198,31 @@ export function MinesweeperGame({ onEndGame }: Props) {
   );
 }
 
+function useResponsiveCellSize(boardWidth: number): number {
+  const [size, setSize] = useState(() => defaultSize(boardWidth));
+  useEffect(() => {
+    function recompute() {
+      // 보드는 양옆 16px 패딩 + cell 사이 1px gap. 사용 가능 폭 ≈ window.innerWidth - 48.
+      const usable = Math.max(160, window.innerWidth - 48);
+      const perCell = Math.floor((usable - (boardWidth - 1)) / boardWidth);
+      const desktopMax = boardWidth > 20 ? 22 : boardWidth > 12 ? 26 : 30;
+      setSize(Math.max(14, Math.min(desktopMax, perCell)));
+    }
+    recompute();
+    window.addEventListener('resize', recompute);
+    return () => window.removeEventListener('resize', recompute);
+  }, [boardWidth]);
+  return size;
+}
+
+function defaultSize(boardWidth: number): number {
+  if (typeof window === 'undefined') return 22;
+  const usable = Math.max(160, window.innerWidth - 48);
+  const perCell = Math.floor((usable - (boardWidth - 1)) / boardWidth);
+  const desktopMax = boardWidth > 20 ? 22 : boardWidth > 12 ? 26 : 30;
+  return Math.max(14, Math.min(desktopMax, perCell));
+}
+
 function countOpen(s: GameState): number {
   let n = 0;
   for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) if (s.board[y][x].open) n++;
@@ -242,8 +267,9 @@ function BoardView({
   onFlag: (x: number, y: number) => void;
   onChord: (x: number, y: number) => void;
 }) {
-  // 셀 픽셀 크기 — 어려움 (24열) 도 모바일에서 보이도록 적절히 작게.
-  const cellSize = state.width > 20 ? 22 : state.width > 12 ? 26 : 30;
+  // 셀 픽셀 크기 — 좁은 화면에선 보드 폭 + 좌우 padding(32px) + cell gap 을 고려해
+  // 동적으로 줄여서 가로 스크롤이 안 생기게.
+  const cellSize = useResponsiveCellSize(state.width);
 
   return (
     <div

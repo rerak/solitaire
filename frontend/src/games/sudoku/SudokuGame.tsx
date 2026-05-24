@@ -193,8 +193,18 @@ export function SudokuGame({ onEndGame }: Props) {
           conflicts={conflicts}
         />
 
-        {/* 숫자 패드 */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 4, marginTop: 12, flexWrap: 'wrap' }}>
+        {/* 숫자 패드 — 모바일에서 한 줄로 펼쳐지도록 10칸 grid (1-9 + 지우기). */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(10, minmax(0, 1fr))',
+            gap: 4,
+            marginTop: 12,
+            maxWidth: 480,
+            marginLeft: 'auto',
+            marginRight: 'auto',
+          }}
+        >
           {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
             <button
               key={n}
@@ -209,16 +219,16 @@ export function SudokuGame({ onEndGame }: Props) {
               }}
               disabled={!selected || state.isWon}
               style={{
-                width: 42,
-                height: 42,
+                aspectRatio: '1 / 1',
                 background: 'var(--color-canvas-elevated)',
                 border: '1px solid var(--color-hairline)',
                 borderRadius: 8,
                 cursor: 'pointer',
                 fontFamily: 'var(--font-display)',
                 fontWeight: 700,
-                fontSize: 18,
+                fontSize: 'clamp(13px, 4vw, 18px)',
                 color: 'var(--color-ink-on-canvas)',
+                touchAction: 'manipulation',
               }}
             >
               {n}
@@ -232,17 +242,18 @@ export function SudokuGame({ onEndGame }: Props) {
             }}
             disabled={!selected || state.isWon}
             style={{
-              width: 60,
-              height: 42,
+              aspectRatio: '1 / 1',
               background: 'var(--color-canvas-elevated)',
               border: '1px solid var(--color-hairline)',
               borderRadius: 8,
               cursor: 'pointer',
-              fontSize: 14,
+              fontSize: 'clamp(10px, 2.6vw, 13px)',
               color: 'var(--color-ink-on-canvas)',
+              touchAction: 'manipulation',
             }}
+            title="지우기"
           >
-            지우기
+            ⌫
           </button>
         </div>
 

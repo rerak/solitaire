@@ -358,22 +358,29 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
     e.dataTransfer.dropEffect = 'move';
   }
 
-  const handleDrop = withClearHint((e: React.DragEvent, target: PileId) => {
+  const handleDrop = (e: React.DragEvent, target: PileId) => {
     e.preventDefault();
     setDraggingCardId(null);
     const cardId = e.dataTransfer.getData('text/card-id') || draggingCardId || '';
     if (!cardId) return;
     const next = moveCard(state, cardId, target);
-    if (next !== state) push(next);
-  });
+    if (next !== state) {
+      // 성공적인 이동만 힌트 해제 — 잘못 드롭한 경우엔 힌트 유지.
+      if (hint) clearHint();
+      push(next);
+    }
+  };
 
   // 모바일 — drop zone (foundation/tableau) 탭. 선택된 카드가 있으면 이동.
-  const handleDropZoneClick = withClearHint((target: PileId) => {
+  const handleDropZoneClick = (target: PileId) => {
     if (!selectedCardId) return;
     const next = moveCard(state, selectedCardId, target);
     setSelectedCardId(null);
-    if (next !== state) push(next);
-  });
+    if (next !== state) {
+      if (hint) clearHint();
+      push(next);
+    }
+  };
 
   // 카드 탭(클릭) — 모바일/데스크탑 공통. 데스크탑에서 드래그가 우선이지만,
   // 짧은 탭이면 선택/해제 토글로 동작.

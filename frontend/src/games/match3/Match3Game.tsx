@@ -283,7 +283,15 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
     performSwap(drag.r, drag.c, r2, c2);
   }
 
-  function handlePointerEnd() {
+  function handlePointerEnd(e?: React.PointerEvent) {
+    // pointer capture 해제 — iOS Safari 에서 release 안하면 다음 탭이 ghost 가 됨.
+    if (e) {
+      try {
+        (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
+      } catch {
+        // ignore
+      }
+    }
     dragRef.current = null;
     setDragHover(null);
   }
