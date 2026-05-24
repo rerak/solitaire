@@ -3919,6 +3919,14 @@ body {
   50%      { filter: brightness(1.15) saturate(1.25); }
 }
 
+/* Match3 combo banner — 큰 cascade 시 화면 중앙에 등장 */
+@keyframes ds-match3-combo-pop {
+  0%   { transform: scale(0.4) rotate(-8deg); opacity: 0; }
+  20%  { transform: scale(1.2) rotate(4deg);  opacity: 1; }
+  60%  { transform: scale(1) rotate(0);       opacity: 1; }
+  100% { transform: scale(0.95) translateY(-20px); opacity: 0; }
+}
+
 /* === 윷놀이 — 보드 위 윷 던지기 오버레이 === */
 .ds-yut-throw-overlay {
   position: absolute;

@@ -75,6 +75,9 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
   /** 드래그 중인 source / target 셀. UI 강조용. */
   const [dragHover, setDragHover] = useState<{ source: string; target: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  /** 큰 cascade 발동 시 표시하는 화려한 콤보 텍스트. */
+  const [comboLabel, setComboLabel] = useState<string | null>(null);
   const auth = useAuth();
   const queryClient = useQueryClient();
   const startedAtRef = useRef(Date.now());
@@ -204,7 +207,7 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
         triggerFx('burst', { x: cx, y: cy, color, count: Math.min(12, next.lastClearedCount) });
       }
 
-      // cascade combo 텍스트
+      // cascade combo 텍스트 + 화면 중앙 콤보 라벨 (캐스케이드 ≥3 부터)
       if (next.lastCascade >= 2) {
         triggerFx('floatText', {
           x: cx,
@@ -212,6 +215,14 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
           text: `COMBO ×${next.lastCascade}`,
           color: '#22d3ee',
         });
+      }
+      // 화려한 콤보 등급 (≥3) — Sweet/Great/Awesome/Sugar Crush
+      if (next.lastCascade >= 3 || next.lastClearedCount >= 15) {
+        const label = pickComboLabel(next.lastCascade, next.lastClearedCount);
+        if (label) {
+          setComboLabel(label);
+          window.setTimeout(() => setComboLabel(null), 1500);
+        }
       }
 
       // 큰 매치 추가 sparkle
@@ -372,6 +383,7 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
           title="로얄 정원"
           actions={
             <>
+              <Button variant="ghost-light" onClick={() => setHelpOpen(true)}>? 도움말</Button>
               <Button variant="secondary" onClick={handleRestart}>새 게임</Button>
               <Button variant="ghost-light" onClick={onEndGame}>← 허브</Button>
             </>
@@ -545,6 +557,204 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
           </div>
         )}
       </div>
+
+      {comboLabel && <ComboBanner text={comboLabel} />}
+      {helpOpen && <HelpModal onClose={() => setHelpOpen(false)} />}
+    </div>
+  );
+}
+
+function pickComboLabel(cascade: number, cleared: number): string | null {
+  if (cleared >= 30 || cascade >= 6) return '🍬 SUGAR CRUSH!';
+  if (cleared >= 20 || cascade >= 5) return '⚡ AWESOME!';
+  if (cleared >= 15 || cascade >= 4) return '✨ GREAT!';
+  if (cascade >= 3) return '👍 SWEET!';
+  return null;
+}
+
+function ComboBanner({ text }: { text: string }) {
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 50,
+        pointerEvents: 'none',
+      }}
+    >
+      <div
+        style={{
+          fontFamily: 'var(--font-display)',
+          fontSize: 'clamp(36px, 9vw, 80px)',
+          fontWeight: 900,
+          background: 'linear-gradient(90deg, #fb7185, #fbbf24, #86efac, #60a5fa, #a78bfa)',
+          WebkitBackgroundClip: 'text',
+          WebkitTextFillColor: 'transparent',
+          backgroundClip: 'text',
+          textShadow: '0 0 32px rgba(255, 255, 255, 0.4)',
+          animation: 'ds-match3-combo-pop 1.5s ease-out forwards',
+        }}
+      >
+        {text}
+      </div>
+    </div>
+  );
+}
+
+function HelpModal({ onClose }: { onClose: () => void }) {
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(0, 0, 0, 0.72)',
+        backdropFilter: 'blur(6px)',
+        zIndex: 200,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 16,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          background: 'var(--color-canvas-elevated)',
+          border: '1px solid var(--color-hairline)',
+          borderRadius: 14,
+          padding: 28,
+          maxWidth: 540,
+          maxHeight: '80vh',
+          overflowY: 'auto',
+          width: '100%',
+          color: 'var(--color-ink-on-canvas)',
+        }}
+      >
+        <h2
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontSize: 22,
+            fontWeight: 800,
+            marginBottom: 6,
+          }}
+        >
+          🌷 특수 캔디 만들기
+        </h2>
+        <p className="ds-caption" style={{ marginBottom: 16 }}>
+          3매치 이상은 사라지지만, 4매치 이상이나 특수 모양으로 매치하면 강력한 특수 캔디가 생깁니다.
+        </p>
+
+        <HelpRow
+          icon="↔"
+          color="#fbbf24"
+          title="가로 폭탄"
+          desc="세로로 4개 매치하면 생성. 활성화 시 같은 행 전체를 제거."
+        />
+        <HelpRow
+          icon="↕"
+          color="#fbbf24"
+          title="세로 폭탄"
+          desc="가로로 4개 매치하면 생성. 활성화 시 같은 열 전체를 제거."
+        />
+        <HelpRow
+          icon="✦"
+          color="#f43f5e"
+          title="박스 폭탄"
+          desc="L / T / + 모양 매치 (가로+세로 동시) 로 생성. 주변 3×3 영역을 제거."
+        />
+        <HelpRow
+          icon="🌈"
+          color="#a78bfa"
+          title="무지개 캔디"
+          desc="가로 또는 세로 5개 매치로 생성. 일반 캔디와 swap 하면 그 색 모두 제거."
+        />
+
+        <h3
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontSize: 17,
+            fontWeight: 800,
+            marginTop: 20,
+            marginBottom: 8,
+          }}
+        >
+          🔥 특수 캔디 콤보 (둘을 swap)
+        </h3>
+        <ComboHint label="↔ + ↕" desc="해당 행 + 열 동시 (십자가)" />
+        <ComboHint label="↔ + ↔" desc="가로 두 줄 동시" />
+        <ComboHint label="✦ + ✦" desc="6×6 거대 폭발" />
+        <ComboHint label="🌈 + 일반" desc="그 색 전부 제거" />
+        <ComboHint label="🌈 + 폭탄" desc="그 색 전부를 폭탄으로 바꿔 동시 발동" />
+        <ComboHint label="🌈 + 🌈" desc="💥 보드 전체 제거" />
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
+          <Button variant="primary" onClick={onClose}>닫기</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HelpRow({
+  icon,
+  color,
+  title,
+  desc,
+}: {
+  icon: string;
+  color: string;
+  title: string;
+  desc: string;
+}) {
+  return (
+    <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 12 }}>
+      <div
+        style={{
+          width: 36,
+          height: 36,
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: `${color}22`,
+          border: `1.5px solid ${color}`,
+          borderRadius: 8,
+          color,
+          fontSize: 18,
+          fontWeight: 800,
+        }}
+      >
+        {icon}
+      </div>
+      <div>
+        <div style={{ fontWeight: 700, fontSize: 14 }}>{title}</div>
+        <div style={{ fontSize: 12, color: 'var(--color-body-muted)', marginTop: 2 }}>{desc}</div>
+      </div>
+    </div>
+  );
+}
+
+function ComboHint({ label, desc }: { label: string; desc: string }) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        gap: 12,
+        padding: '6px 10px',
+        background: 'var(--color-canvas)',
+        border: '1px solid var(--color-hairline)',
+        borderRadius: 6,
+        marginBottom: 4,
+        fontSize: 13,
+      }}
+    >
+      <span style={{ fontWeight: 700 }}>{label}</span>
+      <span style={{ color: 'var(--color-body-muted)' }}>{desc}</span>
     </div>
   );
 }
