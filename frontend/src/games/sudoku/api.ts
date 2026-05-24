@@ -26,5 +26,6 @@ export function completeSudokuGame(body: CompleteSudokuBody): Promise<GameComple
       duration_seconds: body.duration_seconds,
       is_daily: false,
     },
+    queueIfOffline: true,
   });
 }

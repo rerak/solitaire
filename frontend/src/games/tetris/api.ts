@@ -17,5 +17,6 @@ export function completeTetrisGame(
   return apiRequest<GameCompleteResponse>('/api/games/complete', {
     method: 'POST',
     body: { game_type: 'tetris', ...body },
+    queueIfOffline: true,
   });
 }

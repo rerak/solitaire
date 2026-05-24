@@ -21,5 +21,6 @@ export function completeMatch3Game(body: CompleteMatch3Body): Promise<GameComple
       is_daily: body.is_daily ?? false,
       daily_date: body.daily_date,
     },
+    queueIfOffline: true,
   });
 }

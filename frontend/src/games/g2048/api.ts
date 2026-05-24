@@ -28,5 +28,6 @@ export function complete2048Game(
       is_daily: body.is_daily ?? false,
       daily_date: body.daily_date,
     },
+    queueIfOffline: true,
   });
 }

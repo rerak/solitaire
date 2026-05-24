@@ -20,5 +20,6 @@ export function completeBreakoutGame(
   return apiRequest<GameCompleteResponse>('/api/games/complete', {
     method: 'POST',
     body: { game_type: 'breakout', ...body },
+    queueIfOffline: true,
   });
 }

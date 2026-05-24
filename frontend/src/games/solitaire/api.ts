@@ -18,5 +18,6 @@ export function completeSolitaireGame(
   return apiRequest<GameCompleteResponse>('/api/games/complete', {
     method: 'POST',
     body: { game_type: 'solitaire', ...body },
+    queueIfOffline: true,
   });
 }

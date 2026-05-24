@@ -29,5 +29,6 @@ export function completeMinesweeperGame(
       duration_seconds: body.duration_seconds,
       is_daily: false,
     },
+    queueIfOffline: true,
   });
 }

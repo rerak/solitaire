@@ -14,5 +14,6 @@ export function completeFreeCellGame(
   return apiRequest<GameCompleteResponse>('/api/games/complete', {
     method: 'POST',
     body: { game_type: 'freecell', ...body },
+    queueIfOffline: true,
   });
 }
