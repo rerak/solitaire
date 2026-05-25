@@ -1,7 +1,34 @@
 /**
- * 벽돌깨기 게임 로직 — 물리/충돌/아이템 효과.
+ * 벽돌깨기 — 16레벨 캠페인 + 6종 아이템 + 보스 벽돌 + 폭발 / 무적 / 다중 hp 벽돌.
  *
- * 순수 함수 위주 + 상태 mutate 는 step() 내부에서만. 컴포넌트는 step 호출 결과만 반영.
+ * 한 화면 안에 모든 상태가 들어가는 고전 Arkanoid 변형. 패들로 공 튕기며 벽돌 제거,
+ * 마지막 부숴지는(breakable) 벽돌까지 깨면 다음 레벨. 아이템은 패들로 catch.
+ *
+ * 핵심 알고리즘:
+ *  - step(state, dt, input, now): 한 프레임 시뮬레이션. 모든 mutation 의 단일 진입점.
+ *    순서: expireEffects → 패들 따라가기 → 공 이동/충돌 → 잃은 공 정리 → 라이프 차감
+ *         → 아이템 낙하/catch → 보스 좌우 이동 → 레이저 진행 → 죽은 벽돌 제거 → 클리어 판정.
+ *  - moveBall: 매 프레임 속도를 (base × levelScale × stall × effectMult) 로 정규화 →
+ *    아이템 효과가 frame compounding 으로 폭주하는 것을 방지.
+ *  - 공-패들 충돌: 반사각을 패들의 hit 위치(rel ∈ [-1, 1])로 결정 — 중앙=수직, 양 끝=±60도.
+ *    "공을 의도한 방향으로 보낼 수 있다"는 조작감의 핵심.
+ *  - 공-벽돌 충돌: 가장 가까운 벽돌 1개만 처리 (한 프레임 다중 충돌 시 이상한 튕김 방지).
+ *    충돌면 결정은 (dx vs dy) 절대값 비교 — 수평/수직 반사 결정.
+ *  - 폭발 벽돌: damageBrick 에서 hp=0 시 radius 내 모든 breakable 에 1 데미지 (chain X — 1단계만).
+ *  - 무적 벽돌: hp 감소 X, 클리어 조건에서도 제외 (영원히 남아도 OK).
+ *
+ * 속도 곡선:
+ *  - scaleForLevel: L1=1.0 → 매 레벨 +8%, L9 부터 1.64 cap. 후반 급가속 방지.
+ *  - stallBoost: 한 레벨 내 60초마다 +6%, 최대 +18%. 지루함 방지용 시간 가속.
+ *  - 두 배율 모두 매 프레임 정규화 단계에서 적용 → "런치 시 한 번만 적용" 버그를 제거.
+ *
+ * 아이템 콤보 규칙:
+ *  - grow / fast / laser: 같은 효과가 활성 중일 때 multiplier 가산 + 지속시간 누적 (캡 있음).
+ *  - shrink: 디버프, 콤보 X (그냥 덮어쓰기).
+ *  - multi: 활성 공 1개 기준으로 ±0.35 rad 각도 새 공 2개 spawn.
+ *  - life: lives +1.
+ *
+ * 시드 RNG (mulberry32): 일일 챌린지 시 아이템 드롭 + 공 launch 각도 deterministic.
  */
 import { buildBricksForLevel } from './levels';
 import {

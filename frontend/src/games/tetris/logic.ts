@@ -1,7 +1,24 @@
 /**
- * 테트리스 게임 로직.
+ * 테트리스 (Tetris) — 코어 로직.
  *
- * 모든 함수는 순수 — 상태를 받아 새 상태(또는 null)를 반환.
+ * 보드: 10×20 그리드. 7-bag 랜덤화 (I/O/T/S/Z/L/J 각 1개씩 셔플 후 순차 공급).
+ * 종료: 새 piece 가 스폰 자리에서 즉시 충돌 = game over.
+ *
+ * 모든 함수는 순수 — state → new state. 이동/회전/홀드/소프트드롭/하드드롭은
+ * 불가능하면 원본 그대로 반환. 시간 기반 (gravity) 은 컴포넌트가 setInterval 로.
+ *
+ * 핵심 설계:
+ *  - 시드 RNG: mulberry32. 솔로 모드는 매 게임 새 시드, 일일 챌린지는 todaySeed,
+ *    멀티는 양쪽 같은 시드 — 즉 piece 순서가 deterministic.
+ *  - 회전: 단순 SRS-ish 벽킥 (0,0 → ±1, ±2, 0,-1 순서). 본격 SRS 는 미구현 (캐주얼 톤).
+ *  - T-spin 판정 (detectTSpin): T piece 의 3×3 박스 4 코너 중 3개 이상 채워짐 = T-spin.
+ *    "마지막 액션이 회전" 조건은 단순화로 생략.
+ *  - 점수: 표준 (single 100·double 300·triple 500·tetris 800) × level. T-spin 보너스.
+ *  - 멀티 공격 라인 (computeAttackLines): single 0, double 1, triple 2, tetris 4,
+ *    T-spin 보너스 2배, B2B +1.
+ *  - addGarbageLines: 멀티 대전에서 받은 공격 — 보드 하단에 회색 'G' 셀로 push,
+ *    위에 한 컬럼만 hole. 위로 밀린 블록이 천장 넘으면 game over.
+ *  - tickInterval(level, speedTier): 레벨 + 점수 티어로 중력 간격 계산. 점수 100당 1티어.
  */
 import {
   BOARD_COLS,

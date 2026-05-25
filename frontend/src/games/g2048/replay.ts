@@ -1,10 +1,25 @@
 /**
- * 2048 리플레이 — 시드 + 방향 이동 시퀀스만 기록하면 게임 재현 가능 (deterministic).
+ * 2048 리플레이 — 게임 재현 시스템.
  *
- * 저장: IndexedDB 'rerak-replays' DB 의 store 'g2048'.
- * 보관 정책: 최근 10 개만 유지 (낡은 것부터 자동 삭제).
+ * 핵심 아이디어: logic.ts 의 mulberry32 RNG 가 deterministic 이므로
+ * (seed + 이동 방향 시퀀스) 만으로 게임 전체를 1:1 재구성 가능.
+ * 보드 스냅샷을 저장할 필요가 전혀 없음 — 수십 KB → 수십 바이트.
  *
- * 공유: encodeReplay(replay) → URL safe base64 문자열.
+ * 재생 (RePlayer 컴포넌트):
+ *  - createGame(seed) 로 초기 상태 복원 → moves[i] 순차 적용 → 매 프레임 보드 그림.
+ *
+ * 저장소:
+ *  - IndexedDB 'rerak-replays' DB / store 'g2048', autoIncrement id.
+ *  - localStorage 가 아닌 IndexedDB 사용 이유: 동기 I/O 차단 회피 + 구조화된 객체 직접 저장.
+ *  - 보관 정책: 최근 10개 (endedAt 기준 오래된 것부터 자동 삭제) — 무한 증가 방지.
+ *  - 저장 실패는 silent — 게임 진행에 절대 영향 X (try/catch로 모두 swallow).
+ *
+ * 스키마:
+ *  - mode: 'classic' (자유) | 'daily' (일일 챌린지, 시드 = 날짜 해시)
+ *  - seed: RNG 초기값
+ *  - moves: Direction[] — timestamp 없음 (일정 간격으로 재생)
+ *  - score, maxTile: 결과 메타 (목록에서 미리보기 표시용)
+ *  - startedAt, endedAt: epoch ms — 정렬 + 정리 키
  */
 import type { Direction } from './logic';
 

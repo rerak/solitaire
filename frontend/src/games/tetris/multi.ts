@@ -1,5 +1,20 @@
 /**
  * 테트리스 2인 멀티 — REST + WebSocket 클라이언트.
+ *
+ * 흐름:
+ *  1) createTetrisRoom (호스트) 또는 joinTetrisRoom (게스트) 으로 4자 코드 + 시드 받음.
+ *  2) TetrisMultiSocket 으로 /ws/tetris-multi/{code} 연결. 양쪽 다 모이면 서버가 3-2-1
+ *     카운트다운 broadcast 후 'start' — 두 시계 거의 동시.
+ *  3) 매 보드 변화마다 sendState() (~80ms throttle). 서버는 상대에게 relay (게임 시뮬은 X).
+ *  4) 라인 클리어 시 computeAttackLines 로 공격 라인 산출 → sendAttack(). 서버 relay,
+ *     상대 클라이언트가 addGarbageLines() 로 받음.
+ *  5) game_over 송신 시 서버가 'opponent_game_over' broadcast — 먼저 진 쪽이 패.
+ *  6) 채팅 / 재대전 / 관전 모드도 같은 WS 채널에서 처리.
+ *
+ * 서버는 in-memory room state 만 보유 (게임 시뮬레이션 X). 둘 다 같은 시드라서 piece
+ * 순서는 deterministic — '공정한 대전' 보장.
+ *
+ * Spectator: 'spectator' 모드로 attach 하면 양쪽 보드 + 채팅 수신만. state/attack 송신 차단.
  */
 import { apiRequest, getToken } from '../../shared/api/client';
 

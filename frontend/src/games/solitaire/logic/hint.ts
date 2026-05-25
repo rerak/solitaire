@@ -1,23 +1,27 @@
 /**
  * 솔리테어 힌트 — 점수 기반 탐색 + 전략적 휴리스틱.
  *
- * 이전 버전은 if-else 우선순위로 첫 만족 수를 반환했다. 이번 버전은:
- *   1) 모든 합법적 수 enumerate (substack 이동, foundation, waste, stock)
- *   2) 각 수에 휴리스틱 점수 부여
+ * 알고리즘:
+ *   1) 모든 합법적 수 enumerate (tableau substack, foundation, waste 활용)
+ *   2) 각 수에 휴리스틱 점수 부여 — 진행 가치 (reveal/empty) 가산, shuffle 페널티
  *   3) 한 수 lookahead — 이 수 후 즉시 foundation 으로 갈 수 있는 카드 수에 보너스
- *   4) 최고 점수 수 반환 + 사람이 읽을 reason
+ *   4) 최고 점수 수 반환 + 사람이 읽을 reason. excludeKeys 옵션으로 반복 시 다음 후보.
  *
  * 점수 가중치 (대략적):
  *   +400  면다운 카드 드러내기 (가장 가치 높음 — 정보 + 진행)
- *   +220  빈 컬럼 새로 만들기 (한 컬럼 전체를 다른 컬럼으로 옮김)
+ *   +220  빈 컬럼 새로 만들기
  *   +160  안전한 foundation 이동 (rank ≤ 2, 또는 양쪽 색 (R-2) 가 이미 foundation)
  *   +80   waste 의 카드를 tableau 로 활용
  *   +60   빈 컬럼에 K 또는 K-stack 들이기
- *   +25   같은 색·다른 자리에 substack 합치기 (정렬, 면다운 안 드러내도)
- *   +15   lookahead 보너스 — 이 수 직후 가능해지는 foundation 진행마다
- *   -150  의미 없는 재배치 (빈 컬럼 → 빈 컬럼, 같은 stack 위로 다시)
  *   +40   위험한 foundation 이동 (rank ≥ 3 인데 안전 조건 미달)
+ *   +25   misplaced substack 을 valid 자리로 정렬
+ *   +15   lookahead 보너스 — 이 수 직후 가능해지는 foundation 진행마다
  *   +5    스톡 뽑기 (다른 좋은 수가 없을 때만 선택됨)
+ *   -150  의미 없는 재배치 (빈 컬럼 → 빈 컬럼)
+ *   -200  shuffle — source 가 이미 valid 자리에 있는데 다른 valid 자리로 옮김 (게임 진행 무의미)
+ *
+ * 안전한 foundation 판정 (isSafeFoundation): rank ≥ 3 카드는 반대색 (rank-2) 두 장이
+ * 모두 foundation 에 도달했을 때만 안전. 이전에 보내면 tableau 빌드에서 필요해질 수 있음.
  */
 import type { Card, GameState, PileId, Suit } from '../types';
 import { autoFoundationTarget, canMove, canStackOnTableau, findCard, getPile, isRed, moveCard, rankLabel, suitSymbol } from './logic';

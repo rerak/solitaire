@@ -1,3 +1,19 @@
+/**
+ * 클론다이크 솔리테어 — 코어 로직.
+ *
+ * 보드: 7 tableau 컬럼 (1·2·3·4·5·6·7장 분배, 각 컬럼 마지막만 face-up) + 4 foundation + stock/waste.
+ * 승리: 52장 모두 foundation 으로 (suit 별 A→K 오름차순).
+ *
+ * 이 파일의 핵심 결정:
+ *  - mulberry32 시드 RNG — 일일 챌린지에서 모든 플레이어가 같은 deal 을 받게.
+ *  - newGame() 안의 reshuffle 휴리스틱:
+ *      각 deal 의 face-up + face-down 배치를 보고 'playability score' 계산
+ *      (노출 Ace/K 가산, 묻힌 Ace/K 페널티, 같은 컬럼 valid 연쇄 가산).
+ *      MIN_PLAYABILITY 미달이면 최대 MAX_RESHUFFLES 번 재셔플 — 막히는 deal 확률 감소.
+ *      Daily 처럼 fixed seed 인 경우는 검증 안 함 (deterministic 보장).
+ *  - canStackOnTableau/Foundation 은 React 컴포넌트와 hint.ts 양쪽이 사용 — 한 정의 한 진실.
+ *  - moveCard 는 substack 단위 이동 (alt-color descending 연쇄가 통째로) — drag 와 tap 양쪽에서.
+ */
 import type { Card, GameState, PileId, Rank, Suit } from '../types';
 import type { Difficulty } from '../difficulty';
 import { getDifficulty } from '../difficulty';

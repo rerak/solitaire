@@ -1,15 +1,31 @@
 /**
- * 스도쿠 로직 — 9×9 보드.
+ * 스도쿠 — 9×9, 유일해 보장 (unique solution) + 후보 메모 + 자동 채우기 + 힌트.
  *
- * 생성 전략:
- *  1. 빈 보드에서 backtracking + 행 셔플로 가득찬 정답판을 만든다.
- *  2. 정답판에서 난이도에 따라 N 개의 셀을 제거 (대칭 제거 없음 — 단순화).
+ * 생성 전략 (2단계):
+ *  1. buildFullBoard: 빈 보드에서 backtracking + 매 셀마다 1~9 순서 셔플 → 무작위
+ *     완전판 (랜덤 시작 보드).
+ *  2. makePuzzleWithUniqueSolution: 완전판에서 한 칸씩 0 으로 비우되, 매 제거 후
+ *     countSolutions(grid, limit=2) 가 정확히 1 인 경우만 유지 — 유일해 깨지는 제거는 되돌림.
+ *     난이도별 목표 hole 수: easy=32, normal=45, hard=55.
  *
- * 검증:
- *  - 같은 행/열/3×3 박스 안에 같은 숫자가 있으면 invalid.
+ * countSolutions (핵심):
+ *  - backtracking 으로 해를 세지만 limit 도달 시 즉시 중단 — 다중 해는 2 발견 시점에 stop.
+ *  - grid 를 일시적으로 mutate 후 원상복구 (recursion frame 별 set/unset).
  *
- * 풀이 판정:
- *  - 모든 칸이 1..9 로 채워져 있고, invalid 셀이 없으면 win.
+ * Worker 위임 (createGameAsync):
+ *  - hard (55 홀) 의 puzzle 생성이 main thread 100~500ms 블로킹 가능 →
+ *    sudokuWorker.ts 에 위임. Worker 미지원 환경은 main thread fallback.
+ *
+ * 액션:
+ *  - setCell: 같은 값 다시 누르면 지움 (toggle). 다른 값이면 메모 클리어 + 정답 비교로
+ *    mistakes 카운트. given 셀은 변경 불가.
+ *  - toggleNote: 후보 메모 set 토글. value 가 있으면 0 으로 비우고 메모만 유지.
+ *  - autoNotes: 빈 칸마다 현재 보드 기준 가능한 후보 자동 채움 (행/열/박스 isAllowed 검사).
+ *  - giveHint: 빈 칸 중 무작위로 1개를 정답으로 채움.
+ *  - findConflicts: 같은 행/열/3×3 박스에 중복된 숫자가 있는 셀 모두 마킹 — UI 빨간 표시.
+ *
+ * 승리 판정 (checkWin): 모든 셀이 solution 과 일치하면 win. invalid 검사가 아닌 정답
+ * 일치 검사 — 빈 칸 + 1개 오답 조합도 자연스럽게 win 아님.
  */
 
 export type Difficulty = 'easy' | 'normal' | 'hard';

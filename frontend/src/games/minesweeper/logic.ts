@@ -1,7 +1,35 @@
 /**
- * 마인스위퍼 로직 — 첫 클릭 안전 보장 + flood-fill open + 깃발/체크/풀이 판정.
+ * 마인스위퍼 — 첫 클릭 안전 + no-guess 보장 + flood-fill + chord (체크) 액션.
  *
- * 좌표계: cells[y][x]. 보드는 직사각형.
+ * 좌표계: cells[y][x] (행 우선). 보드는 직사각형 (난이도별 크기/지뢰수).
+ *
+ * 첫 클릭 안전:
+ *  - createGame 직후 seeded=false — 보드에 mine 0개.
+ *  - 첫 openCell(x, y) 시점에 seedMines 호출 → (x, y) + 8 이웃을 safe set 에서 제외하고
+ *    나머지 후보에서 random 으로 mine 배치. 첫 클릭이 즉사 / 1칸 공개로 끝나지 않게.
+ *
+ * No-guess 보장 (핵심 차별점):
+ *  - placeMinesRandom → isLogicallySolvable 검증 → 실패 시 재배치, 최대 80회 반복.
+ *  - 검증 로직: 시작 칸 flood-fill 후 두 추론 규칙만 반복.
+ *      규칙 A (만족): open cell 의 인접 flag 수 == 숫자 → 나머지 unrevealed 안전 → open.
+ *      규칙 B (강제): flag + unrevealed 수 == 숫자 → 나머지 unrevealed 모두 mine → flag.
+ *    이 두 규칙만으로 모든 non-mine 칸이 열리면 "순수 deduction 가능" = no-guess.
+ *  - 80회 안에 못 찾으면 마지막 random 배치로 fallback (noGuess=false 마킹 → UI 가
+ *    "추측 필요할 수 있음" 표시 가능).
+ *  - 어려움 (24×16, 99) 검증은 메인 스레드 블로킹이 큼 → seedMinesAsync 가 Web Worker
+ *    로 위임. Worker 실패 시 main thread fallback.
+ *
+ * 모바일 어려움 그리드 자동 축소:
+ *  - 24×16 은 폰에서 셀이 13px 이하 → MOBILE_HARD_PRESET (16×14, 58) 로 축소.
+ *  - mine 비율은 ~26% 유지.
+ *
+ * 액션:
+ *  - openCell: 폭탄이면 즉사 + 모든 폭탄 공개. 0 인 칸이면 stack-based flood-fill 로
+ *    인접 0/숫자 자동 공개. 숫자면 그 칸만 공개.
+ *  - toggleFlag: 우클릭/길게 누름 토글. 공개된 칸엔 불가.
+ *  - chord (체크): 이미 공개된 숫자 칸 클릭 → 주변 깃발 수가 숫자와 같으면 나머지를
+ *    한 번에 개방. 깃발 잘못 꽂혀 있으면 즉사 (실수 패널티 의도된 디자인).
+ *  - checkWin: 폭탄 외 모든 칸 open 시 승리.
  */
 
 export type Difficulty = 'easy' | 'normal' | 'hard';

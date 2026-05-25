@@ -1,7 +1,18 @@
 /**
- * 2048 — 4x4 그리드. 같은 숫자 두 개가 만나면 두 배가 됨. 2048 달성이 목표.
+ * 2048 — 4×4 그리드 슬라이드 머지 퍼즐. 같은 숫자 두 타일이 만나면 합쳐서 2배.
+ * 목표: 2048 타일 생성 (이후 'continue' 로 계속 가능). 게임 종료: 빈 칸 없음 + 머지 불가.
  *
- * 모든 함수는 순수 — 상태 + 액션 → 새 상태.
+ * 모든 함수는 순수 — state + action → new state.
+ *
+ * 핵심 설계:
+ *  - slideRowLeft: 한 줄을 왼쪽으로 모은 뒤 인접 동일 값 1회 머지 ('cascading merge' 금지 —
+ *    [2,2,4] → [4,4] 가 아니라 [4,4,0]). 표준 2048 룰.
+ *  - slideBoard: 방향별로 transpose / reverseRows 조합으로 왼쪽 슬라이드를 재활용.
+ *  - tryMove: 보드가 변하지 않으면 (boardsEqual) 새 타일 spawn 안 함 — '제자리 무동작' 보호.
+ *  - spawnTile: 90% 확률 2, 10% 확률 4 — 표준 분포.
+ *  - 시드 RNG: 일일 챌린지 + 리플레이 deterministic 보장. seed 고정 + 같은 move 시퀀스
+ *    → 보드 완벽 재현 (이게 replay.ts 의 기반).
+ *  - hasAnyMoves: 빈 칸 있거나 인접 동일 값 있으면 진행 가능. 둘 다 없으면 game over.
  */
 
 export const BOARD_SIZE = 4;

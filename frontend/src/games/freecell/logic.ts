@@ -1,15 +1,21 @@
 /**
- * FreeCell 게임 로직.
+ * FreeCell — 코어 로직.
+ *
+ * 보드: 8 tableau 컬럼 (4×7장 + 4×6장, 모두 face-up) + 4 free cell (각 1장 임시 보관)
+ *       + 4 foundation. 승리: 52장 모두 foundation 으로.
  *
  * 핵심 규칙:
- *   - 한 번에 카드 한 장만 이동 가능 (단일 이동).
- *   - 단, free cells 빈 칸 수 F 와 빈 tableau 컬럼 수 E 만 있으면 supermove
- *     로 (F + 1) × 2^E 장까지 한 묶음으로 이동 (소스가 빈 컬럼이면 2^E 가
- *     2^(E-1) 로 조정).
- *   - tableau 빌딩: 다른 색 + 한 단계 낮은 rank.
- *   - foundation 빌딩: 같은 suit + A→K 순서.
- *   - free cell: 어떤 카드든 1장 임시 보관.
- *   - 승리: 모든 52장이 foundations 에 올라간 상태.
+ *   - tableau 빌딩: alt-color + descending rank.
+ *   - foundation 빌딩: same suit + A→K 오름차순.
+ *   - 한 번에 카드 1장 이동이 원칙이지만, free cells 빈 수 F 와 빈 tableau 컬럼 수 E 가
+ *     있으면 (F+1) × 2^E 장 substack 이동 가능 (supermove). dest 가 빈 컬럼이면 2^(E-1).
+ *
+ * 이 파일의 핵심 설계:
+ *  - supermoveLimit() 가 위 공식 그대로. moveCard 가 dest 의 empty 여부를 인자로 받아 검증.
+ *  - safeToCollect(): rank ≤ 2 항상 안전, 그 외엔 반대색 두 무늬가 (R-1) 이상 foundation 도달 시 안전.
+ *  - autoCollectFoundation(strict|forced): 매 사용자 이동 후 자동 호출 (strict — 안전한 카드만).
+ *    엔드게임 노가다 제거. 'forced' 는 사용자가 명시적으로 '모두 보내기' 누른 경우만.
+ *  - daily 챌린지: createGame({ seed: todaySeed }) — 모든 플레이어 동일 보드.
  */
 import { freshDeck, isRed, seededRng, shuffle } from '../../shared/cards/helpers';
 import type { Card } from '../../shared/cards/types';

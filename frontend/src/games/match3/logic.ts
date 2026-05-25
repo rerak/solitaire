@@ -1,27 +1,32 @@
 /**
- * 로얄 정원 — Match-3 퍼즐 (특수 타일 + 콤보 시스템).
+ * 로얄 정원 — Match-3 퍼즐 (특수 타일 + 콤보 + 캐스케이드 시스템).
  *
- * 8x8 보드, 5색 타일. 인접한 두 타일을 드래그/스와이프로 swap.
+ * 8×8 보드, 5색 타일, 25수 제한. 인접 두 타일 swap → 매치 시 제거 → 중력 + 리필 → 새 매치 발생 시
+ * 자동 cascade. swap 으로 매치 만들지 못하면 swap 자체가 거절 (board 변동 X).
  *
- * 매치 룰:
- *   3매치 → 단순 제거
- *   가로 4매치 → 세로 폭탄 spawn (그 라인 활성화 시 column 전체 제거)
- *   세로 4매치 → 가로 폭탄 spawn
- *   L / T / ㄱ / ㄴ 등 코너 매치 (가로 + 세로 동시) → 3x3 박스 폭탄
- *   가로 또는 세로 5+ 매치 → 무지개 (color bomb)
+ * 핵심 알고리즘:
+ *  - findAllRuns: 가로/세로로 같은 색 3+ 연속을 모두 찾고, run 내 인접 셀끼리 그래프 edge 생성.
+ *  - buildGroups: 그 그래프를 BFS → 같은 그룹 (L/T/+ 모양도 한 그룹) 으로 묶음. 그룹 모양으로
+ *    spawn 할 특수 타일 결정 (수평 4 → v-bomb, 수직 4 → h-bomb, 5+ → rainbow, 다중 행+열 → box-bomb).
+ *  - expandActivation: 매치 자리에 폭탄이 있으면 그 폭탄의 효과 영역을 BFS 로 확장. 폭탄이 또
+ *    다른 폭탄을 trigger 하면 chain reaction (visited 로 중복 발동 방지). rainbow 는 mostCommonColor
+ *    의 모든 타일을 제거.
+ *  - comboEffect: swap 자리 양쪽이 모두 특수면 11가지 조합별 영역 산출 (rainbow×rainbow=전판,
+ *    h+v=십자, box+box=6×6, rainbow+bomb=같은 색 변환 후 동시 발동 등).
+ *  - resolveCascade: 매치→spawn→clear→gravity→refill 을 매치가 없을 때까지 반복.
+ *    cascade 깊이별 점수 보너스 (×1, ×1.5, ×2, ...). 30회 안전 상한.
  *
- * 콤보 (두 특수 타일을 swap 시점에 함께):
- *   h-bomb + v-bomb → 십자가 (해당 행 + 열 전체)
- *   h-bomb + h-bomb → 두 가로 줄
- *   v-bomb + v-bomb → 두 세로 줄
- *   h-bomb + box    → 가로 3줄 (box 중심 row±1)
- *   v-bomb + box    → 세로 3줄 (box 중심 col±1)
- *   box + box       → 6x6 영역
- *   rainbow + 일반   → 그 색 전부 제거
- *   rainbow + h-bomb → 그 색 전부를 h-bomb 으로 바꿔 동시 발동
- *   rainbow + v-bomb → 그 색 전부를 v-bomb 으로 바꿔 동시 발동
- *   rainbow + box    → 그 색 전부를 box 로 바꿔 동시 발동
- *   rainbow + rainbow → 보드 전체 제거
+ * 폭탄 통제 (UX 핵심):
+ *  - 첫 사이클 (swap 직후 매치) 에서만 매치 자리의 폭탄을 발동.
+ *  - 2번째 cascade 부터는 폭탄이 매치에 휘말려도 일반 카드로 제거. "내가 안 만든 cascade 가
+ *    내 폭탄을 마음대로 터뜨리는" 좌절을 막기 위해 의도적으로 설계.
+ *
+ * Spawn 위치 규칙:
+ *  - 그룹 내 swap 자리가 있으면 그 자리에 (사용자 의도 = 시각적 시작점).
+ *  - box-bomb 은 row×col 교차점, 그 외엔 그룹 중앙.
+ *
+ * 시드 RNG (mulberry32): daily 챌린지 시 같은 시작 보드 보장. generateBoardNoMatches 로
+ * 초기 보드는 매치 0개 (3연속 색은 banned).
  */
 
 export const BOARD_SIZE = 8;
