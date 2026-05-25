@@ -20,7 +20,7 @@
  *   +5    스톡 뽑기 (다른 좋은 수가 없을 때만 선택됨)
  */
 import type { Card, GameState, PileId, Suit } from '../types';
-import { autoFoundationTarget, canMove, findCard, getPile, isRed, moveCard, rankLabel, suitSymbol } from './logic';
+import { autoFoundationTarget, canMove, canStackOnTableau, findCard, getPile, isRed, moveCard, rankLabel, suitSymbol } from './logic';
 
 export type Hint =
   | { kind: 'move'; sourceCardId: string; target: PileId }
@@ -213,9 +213,19 @@ function scoreMove(state: GameState, cardId: string, target: PileId): { score: n
     sourcePile[found.index - 1].faceUp && // 면다운 X
     !reasons.some((r) => r.includes('면다운') || r.includes('빈 컬럼'))
   ) {
-    // 의미 있는 정렬: target 위에 더 긴 stack 이 쌓이거나, source 컬럼에 K stack 의 시작이 더 잘 정리됨.
-    score += 25;
-    if (reasons.length === 0) reasons.push('카드 정렬');
+    // Source 의 부모 카드 (현재 받쳐주는 카드) 가 movingCard 를 valid 하게 받고 있으면
+    // 이 이동은 "다른 valid 자리로 옮기는 shuffle" — 게임 진행에 무의미. 페널티.
+    // (예: J♥ 가 Q♠ 위에 있는데 Q♣ 로 옮기는 것 — 양쪽 다 valid 라 시각만 바뀜)
+    const parent = sourcePile[found.index - 1];
+    const sourceAlreadyValid = canStackOnTableau(movingCard, parent);
+    if (sourceAlreadyValid) {
+      score -= 200;
+      // reason 안 넣음 — 어차피 후보에서 떨어짐
+    } else {
+      // 진짜 정렬: source 가 misplaced (한 장씩만 옮길 수 있는 face-up 카드들) → 의미 있음
+      score += 25;
+      if (reasons.length === 0) reasons.push('카드 정렬');
+    }
   }
 
   // === 의미 없는 재배치 페널티 ===
