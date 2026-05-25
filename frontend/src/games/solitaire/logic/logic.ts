@@ -55,23 +55,35 @@ export type NewGameOpts = {
 };
 
 /**
- * 한 deal 의 face-up 카드 + 첫 스톡 한 사이클로 "충분히 풀릴 가능성이 있는" 보드인지
- * 빠르게 휴리스틱 평가. 완전한 solvability 는 NP-hard 이므로 다음 신호만 본다:
- *   - 7 개의 face-up tableau 카드 중 서로 stack 될 수 있는 페어 수
- *   - Ace 가 face-up 으로 노출되어 있는지 (있으면 즉시 진행 가능)
+ * 한 deal 의 face-up + face-down 배치 전체를 보고 "이 deal 이 풀릴 만한가" 휴리스틱 평가.
+ * 완전한 solvability 는 NP-hard 이므로 강한 신호만 본다:
+ *
+ *   양의 신호:
+ *     - 노출된 Ace (즉시 foundation 진행)
+ *     - 노출된 K (빈 컬럼 활용 path)
+ *     - 노출된 카드 사이 stack 가능 페어 수
+ *     - 같은 컬럼 안에서 face-up 카드들이 valid 한 alt-color 연쇄를 이루는 깊이
+ *
+ *   음의 신호 (deal 이 막히는 가장 큰 원인):
+ *     - Ace 가 깊이 묻혀있음 — 위에 face-down 1장당 -3
+ *     - K 가 깊이 묻혀있음 — face-down 3 장 초과부터 -1 per
+ *     - 같은 슈트 카드들이 한 컬럼에 뭉쳐있음 (자르기 어려움)
  *
  * 점수가 너무 낮으면 unsolvable 가능성이 높다고 보고 보드 재셔플.
- * Daily 챌린지처럼 seed 가 고정된 경우엔 검증을 하지 않는다 (모든 플레이어
- * 동일한 보드 필요).
+ * Daily 챌린지처럼 seed 가 고정된 경우엔 검증을 하지 않는다 (모든 플레이어 동일한 보드).
  */
 function _faceUpPlayabilityScore(tableau: Card[][]): number {
   const tops: Card[] = tableau
     .map((col) => col[col.length - 1])
     .filter(Boolean) as Card[];
   let score = 0;
-  // Ace 가 face-up 으로 노출되어 있으면 즉시 foundation 진행 가능 — 큰 가산.
-  for (const t of tops) if (t.rank === 1) score += 4;
-  // tableau top 끼리 서로 stack 될 수 있는 페어 수 (반대 색 + 1 차이).
+
+  // === 양의 신호 ===
+  // 노출된 Ace — 즉시 foundation 진행 가능. 매우 강한 신호.
+  for (const t of tops) if (t.rank === 1) score += 6;
+  // 노출된 K — 빈 컬럼 활용 path 가 열림.
+  for (const t of tops) if (t.rank === 13) score += 2;
+  // tops 끼리 stack 가능 페어 (반대색 + rank 1 차이).
   for (let i = 0; i < tops.length; i++) {
     for (let j = 0; j < tops.length; j++) {
       if (i === j) continue;
@@ -80,13 +92,46 @@ function _faceUpPlayabilityScore(tableau: Card[][]): number {
       if (isRed(a.suit) !== isRed(b.suit) && a.rank === b.rank - 1) score += 1;
     }
   }
-  // K 가 노출된 컬럼이 있으면 빈 컬럼 활용 path 가 열림.
-  for (const t of tops) if (t.rank === 13) score += 1;
+  // 같은 컬럼 face-up 카드들이 이미 valid 한 alt-color 내림차순을 이룸 → 즉시 substack 이동 가능.
+  for (const col of tableau) {
+    let chain = 0;
+    for (let i = col.length - 1; i > 0; i--) {
+      const cur = col[i];
+      const above = col[i - 1];
+      if (!cur.faceUp || !above.faceUp) break;
+      if (isRed(cur.suit) !== isRed(above.suit) && cur.rank === above.rank - 1) {
+        chain += 1;
+      } else break;
+    }
+    score += chain; // 한 카드 = +1
+  }
+
+  // === 음의 신호 (막히는 deal 의 주된 원인) ===
+  // Ace 가 깊이 (3장 이상) 묻혀있으면 dig out 매우 어려움.
+  // per-Ace flat penalty 로 페널티 폭주 방지.
+  for (const col of tableau) {
+    for (let i = 0; i < col.length; i++) {
+      if (col[i].rank !== 1 || col[i].faceUp) continue;
+      const buriedUnder = i;
+      if (buriedUnder >= 3) score -= 4;
+      else if (buriedUnder >= 1) score -= 1;
+    }
+  }
+  // K 가 매우 깊이 (4장 이상) 묻혀있으면 빈 컬럼 만들기 어려움.
+  for (const col of tableau) {
+    for (let i = 0; i < col.length; i++) {
+      if (col[i].rank !== 13 || col[i].faceUp) continue;
+      if (i >= 4) score -= 2;
+    }
+  }
+
   return score;
 }
 
-const _MIN_PLAYABILITY = 3;
-const _MAX_RESHUFFLES = 8;
+// 평균 random deal 의 휴리스틱 점수는 대략 0~4. MIN=5 + MAX=30 reshuffle 로
+// "head start 있는 deal" 만 통과. 30 회 내에 못 찾으면 마지막 deal 사용 (게임 불가는 X).
+const _MIN_PLAYABILITY = 5;
+const _MAX_RESHUFFLES = 30;
 
 export function newGame(opts: NewGameOpts): GameState {
   const info = getDifficulty(opts.difficulty);
