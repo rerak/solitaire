@@ -189,6 +189,20 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   const highlightedCardId = hint?.kind === 'move' ? hint.sourceCardId : null;
   const highlightedStock = hint?.kind === 'stock';
   const highlightedTarget: PileId | null = hint?.kind === 'move' ? hint.target : null;
+  /** Substack 이동 시 source 카드 + 그 아래 (같이 옮겨질) 카드 모두 강조 — 사용자가
+   *  어느 묶음이 어디로 가는지 한눈에 보이도록. */
+  const highlightedSubstack: Set<string> = useMemo(() => {
+    const ids = new Set<string>();
+    if (!highlightedCardId) return ids;
+    const found = findCard(state, highlightedCardId);
+    if (!found || found.pile.kind !== 'tableau') {
+      ids.add(highlightedCardId);
+      return ids;
+    }
+    const col = state.tableau[found.pile.index];
+    for (let i = found.index; i < col.length; i++) ids.add(col[i].id);
+    return ids;
+  }, [highlightedCardId, state]);
 
   function clearHint() {
     if (hintTimeoutRef.current !== null) {
@@ -787,12 +801,14 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                       if (idx < col.length - 1) {
                         offset += card.faceUp ? upOffset : downOffset;
                       }
-                      // 비어 있지 않은 컬럼의 강조 표시 — 마지막 카드 위에 outline
+                      // 비어 있지 않은 컬럼의 강조 표시 — 마지막 카드 위에 outline.
+                      // substack 하이라이트 (source + 아래 카드들) 와 겹치지 않게 분리.
+                      const isInHintSubstack = highlightedSubstack.has(card.id);
                       const isTopHighlighted =
                         idx === col.length - 1 &&
                         col.length > 0 &&
                         isHighlightedTarget(target) &&
-                        highlightedCardId !== card.id;
+                        !isInHintSubstack;
                       return (
                         <CardView
                           key={card.id}
@@ -806,7 +822,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                           onClick={card.faceUp ? handleCardTap : undefined}
                           onDoubleClick={handleDoubleClick}
                           highlighted={
-                            highlightedCardId === card.id ||
+                            isInHintSubstack ||
                             isTopHighlighted ||
                             selectedCardId === card.id
                           }
