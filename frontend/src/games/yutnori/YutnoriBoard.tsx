@@ -187,8 +187,8 @@ export function YutnoriBoard({
         });
       })()}
 
-      {/* 노드 원 */}
-      {NODES.filter((n) => n.id !== 25).map((n) => {
+      {/* 노드 원 — 모든 NODES 렌더 (25, 30 좌하 대각선 시각용 포함). */}
+      {NODES.map((n) => {
         const r =
           n.kind === 'start' ? 4 : n.kind === 'corner' ? 3.5 : n.kind === 'center' ? 4.5 : 2.5;
         const fill =

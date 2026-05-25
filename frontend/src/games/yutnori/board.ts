@@ -124,12 +124,19 @@ const DIAGONAL: NodeCoord[] = [
     y: _interp(CENTER.y, _outerCoord(0).y, 2 / 3),
     kind: 'normal',
   },
-  // 25는 백엔드에 fallback 으로 정의되어 있지만 실제 게임에서는 거의 안 쓰임.
-  // SVG 에 표시 안 하더라도 어쨌든 객체에는 포함 (디버그용).
+  // 좌하 대각선 — 시각적 대칭용 (표준 한국 윷판은 X 형태).
+  // 게임 룰상 15(좌하)엔 지름길이 없어 BOARD_GRAPH 에 path 는 없지만, 보드를
+  // Y 가 아닌 X 로 보여주기 위해 시각적 노드만 추가. piece 가 여기 도달할 일 X.
   {
     id: 25,
-    x: _interp(CENTER.x, _outerCoord(15).x, 1 / 2),
-    y: _interp(CENTER.y, _outerCoord(15).y, 1 / 2),
+    x: _interp(CENTER.x, _outerCoord(15).x, 1 / 3),
+    y: _interp(CENTER.y, _outerCoord(15).y, 1 / 3),
+    kind: 'normal',
+  },
+  {
+    id: 30,
+    x: _interp(CENTER.x, _outerCoord(15).x, 2 / 3),
+    y: _interp(CENTER.y, _outerCoord(15).y, 2 / 3),
     kind: 'normal',
   },
 ];
@@ -144,7 +151,9 @@ export const NODE_BY_ID: Record<number, NodeCoord> = Object.fromEntries(
   NODES.map((n) => [n.id, n]),
 );
 
-// 지름길 시각화용 선분 (출발 노드, 도착 노드 쌍)
+// 지름길 시각화용 선분 (출발 노드, 도착 노드 쌍).
+// 표준 한국 윷판 = X 대칭 — 4개 대각선 모두 시각화.
+// 게임 룰상 15(좌하) 지름길은 없지만, 시각적 대칭을 위해 28↔25↔30↔15 도 그림.
 export const SHORTCUT_LINES: [number, number][] = [
   [5, 21],
   [21, 22],
@@ -155,6 +164,9 @@ export const SHORTCUT_LINES: [number, number][] = [
   [28, 27],
   [27, 26],
   [26, 20],
+  [28, 25],
+  [25, 30],
+  [30, 15],
 ];
 
 // ============================================================

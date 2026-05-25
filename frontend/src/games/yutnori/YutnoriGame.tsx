@@ -297,65 +297,55 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
 
         {state && (
           <div className="grid gap-6 lg:grid-cols-[1fr_280px] ds-yut-layout">
-            {/* 보드 (+ 보드 위 윷 던지기 오버레이).
-                모바일에선 CSS order 로 aside (액션 패널) 가 위로 옮겨가 던지기 버튼을 즉시 닿게 함. */}
-            <div style={{ position: 'relative' }} className="ds-yut-layout__board">
-              <YutnoriBoard
-                state={state}
-                selectablePieceIds={selectablePieceIds}
-                destinationsByPiece={destinationsByPiece}
-                myPlayerColor={playerColor(playerIdx)}
-                onPieceClick={handlePieceClick}
-              />
-              {(throwing || lastThrow) && (
-                <div
-                  className={
-                    'ds-yut-throw-overlay' + (lastThrow ? ' ds-yut-throw-overlay--result' : '')
-                  }
-                  key={
-                    lastThrow
-                      ? `${lastThrow.thrower}-${lastThrow.throw}-${state.pending_throws.length}`
-                      : 'throwing'
-                  }
-                  aria-hidden="true"
-                >
-                  <Suspense
-                    fallback={
-                      <span className="ds-yut-stick-roll">
-                        <span /><span /><span /><span />
-                      </span>
-                    }
-                  >
-                    <YutSticks3D
-                      throwing={throwing && !lastThrow}
-                      result={lastThrow ? lastThrow.throw : null}
-                      size={260}
-                    />
-                  </Suspense>
-                  {throwing && !lastThrow && (
-                    <span className="ds-yut-throw-overlay__text">던지는 중…</span>
-                  )}
-                  {lastThrow && (
-                    <span className="ds-yut-throw-overlay__result">
-                      {THROW_LABEL[lastThrow.throw]}
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* 사이드: 플레이어 정보 + 액션 (모바일에선 보드 위로 올라감 — 던지기 버튼 즉시 접근) */}
-            <aside className="flex flex-col gap-4 ds-yut-layout__aside">
-              {state.players.map((p) => (
-                <PlayerCard
-                  key={p.idx}
-                  name={p.name + (p.idx === playerIdx ? ' (나)' : '')}
-                  color={playerColor(p.idx)}
-                  finished={p.finished_count}
-                  isCurrent={state.current_player === p.idx && state.phase !== 'finished'}
+            {/* 좌측: 보드 + 보드 아래 액션 패널 (던지기 버튼).
+                보드 위에는 3D 윷가락 던지기 오버레이. */}
+            <div className="flex flex-col gap-4 ds-yut-layout__board">
+              <div style={{ position: 'relative' }}>
+                <YutnoriBoard
+                  state={state}
+                  selectablePieceIds={selectablePieceIds}
+                  destinationsByPiece={destinationsByPiece}
+                  myPlayerColor={playerColor(playerIdx)}
+                  onPieceClick={handlePieceClick}
                 />
-              ))}
+                {(throwing || lastThrow) && (
+                  <div
+                    className={
+                      'ds-yut-throw-overlay' + (lastThrow ? ' ds-yut-throw-overlay--result' : '')
+                    }
+                    key={
+                      lastThrow
+                        ? `${lastThrow.thrower}-${lastThrow.throw}-${state.pending_throws.length}`
+                        : 'throwing'
+                    }
+                    aria-hidden="true"
+                  >
+                    <Suspense
+                      fallback={
+                        <span className="ds-yut-stick-roll">
+                          <span /><span /><span /><span />
+                        </span>
+                      }
+                    >
+                      <YutSticks3D
+                        throwing={throwing && !lastThrow}
+                        result={lastThrow ? lastThrow.throw : null}
+                        size={260}
+                      />
+                    </Suspense>
+                    {throwing && !lastThrow && (
+                      <span className="ds-yut-throw-overlay__text">던지는 중…</span>
+                    )}
+                    {lastThrow && (
+                      <span className="ds-yut-throw-overlay__result">
+                        {THROW_LABEL[lastThrow.throw]}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
 
+              {/* 액션 패널 — 보드 바로 아래. 던지기 버튼 / 결과 선택 / 턴 넘기기. */}
               <PhasePanel
                 state={state}
                 myTurn={myTurn}
@@ -366,6 +356,19 @@ export function YutnoriGame({ roomCode, playerIdx, displayName, onLeave }: Props
                 onThrow={handleThrow}
                 onSkip={handleSkip}
               />
+            </div>
+
+            {/* 사이드: 플레이어 정보만. 액션은 보드 아래로 이동. */}
+            <aside className="flex flex-col gap-4 ds-yut-layout__aside">
+              {state.players.map((p) => (
+                <PlayerCard
+                  key={p.idx}
+                  name={p.name + (p.idx === playerIdx ? ' (나)' : '')}
+                  color={playerColor(p.idx)}
+                  finished={p.finished_count}
+                  isCurrent={state.current_player === p.idx && state.phase !== 'finished'}
+                />
+              ))}
 
               {state.winner !== null && state.phase === 'finished' && (
                 <div
