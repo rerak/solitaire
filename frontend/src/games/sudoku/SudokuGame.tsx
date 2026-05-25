@@ -81,6 +81,27 @@ export function SudokuGame({ onEndGame }: Props) {
     }
   }, []);
 
+  // 9 개가 모두 정답 자리에 들어간 숫자 집합 — 숫자 패드 비활성화 + 키보드 입력 차단에 사용.
+  // 키보드 useEffect deps 가 참조하므로 위쪽에 선언.
+  const completedDigits = useMemo(() => {
+    const counts: Record<number, { placed: number; correct: number }> = {};
+    for (let y = 0; y < 9; y++) {
+      for (let x = 0; x < 9; x++) {
+        const v = state.board[y][x].value;
+        if (v === 0) continue;
+        if (!counts[v]) counts[v] = { placed: 0, correct: 0 };
+        counts[v].placed += 1;
+        if (state.solution[y][x] === v) counts[v].correct += 1;
+      }
+    }
+    const done = new Set<number>();
+    // 9 개 모두 + 모두 정답일 때만. (오답이 섞여 있으면 아직 미완성)
+    for (let n = 1; n <= 9; n++) {
+      if (counts[n] && counts[n].placed === 9 && counts[n].correct === 9) done.add(n);
+    }
+    return done;
+  }, [state]);
+
   // 키보드 입력
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -90,6 +111,8 @@ export function SudokuGame({ onEndGame }: Props) {
       if (e.key >= '1' && e.key <= '9') {
         e.preventDefault();
         const n = Number(e.key);
+        // 9개 모두 완성된 숫자는 입력 차단 (패드 비활성화와 일관성).
+        if (completedDigits.has(n)) return;
         if (noteMode) setState((s) => toggleNote(s, x, y, n));
         else {
           setState((s) => setCell(s, x, y, n));
@@ -116,7 +139,7 @@ export function SudokuGame({ onEndGame }: Props) {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selected, noteMode]);
+  }, [selected, noteMode, completedDigits]);
 
   // 승리 보고
   useEffect(() => {
@@ -246,35 +269,42 @@ export function SudokuGame({ onEndGame }: Props) {
             marginRight: 'auto',
           }}
         >
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => {
-                if (!selected) return;
-                if (noteMode) setState((s) => toggleNote(s, selected.x, selected.y, n));
-                else {
-                  setState((s) => setCell(s, selected.x, selected.y, n));
-                  playSfx('click');
-                }
-              }}
-              disabled={!selected || state.isWon}
-              style={{
-                aspectRatio: '1 / 1',
-                background: 'var(--color-canvas-elevated)',
-                border: '1px solid var(--color-hairline)',
-                borderRadius: 8,
-                cursor: 'pointer',
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: 'clamp(13px, 4vw, 18px)',
-                color: 'var(--color-ink-on-canvas)',
-                touchAction: 'manipulation',
-              }}
-            >
-              {n}
-            </button>
-          ))}
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
+            const isComplete = completedDigits.has(n);
+            return (
+              <button
+                key={n}
+                type="button"
+                onClick={() => {
+                  if (!selected || isComplete) return;
+                  if (noteMode) setState((s) => toggleNote(s, selected.x, selected.y, n));
+                  else {
+                    setState((s) => setCell(s, selected.x, selected.y, n));
+                    playSfx('click');
+                  }
+                }}
+                disabled={!selected || state.isWon || isComplete}
+                title={isComplete ? '이미 9개 모두 완성' : undefined}
+                style={{
+                  aspectRatio: '1 / 1',
+                  background: 'var(--color-canvas-elevated)',
+                  border: '1px solid var(--color-hairline)',
+                  borderRadius: 8,
+                  cursor: isComplete ? 'default' : 'pointer',
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 700,
+                  fontSize: 'clamp(13px, 4vw, 18px)',
+                  color: 'var(--color-ink-on-canvas)',
+                  touchAction: 'manipulation',
+                  /* 완성된 숫자는 흐릿하게 + 취소선 — UI 에서 사실상 사라진 것처럼 */
+                  opacity: isComplete ? 0.25 : 1,
+                  textDecoration: isComplete ? 'line-through' : 'none',
+                }}
+              >
+                {n}
+              </button>
+            );
+          })}
           <button
             type="button"
             onClick={() => {
