@@ -1,0 +1,393 @@
+/**
+ * "오늘의 단어" — 한국어 꼬맨틀 (Korean Semantle) 클론.
+ *
+ * 규칙:
+ *  - 매일 비밀 단어 1개 (서버가 결정, 모든 사용자 동일).
+ *  - 사용자가 단어를 추측 → 비밀 단어와의 의미 유사도 + 순위 반환.
+ *  - 정답 맞출 때까지 무제한 추측.
+ *  - 사전에 없는 단어는 거부 (어휘 2만).
+ *
+ * 클라이언트 상태:
+ *  - 추측 이력은 localStorage 에 보관 (날짜 키) — 새로고침해도 유지.
+ *  - 정답 맞춘 후 give-up 으로 단어 공개 가능 (포기 또는 결과 확인용).
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '../../shared/components/Button';
+import { PageHeader } from '../../shared/components/PageHeader';
+import { Eyebrow } from '../../shared/components/Badge';
+import { fetchHints, fetchGiveUp, fetchToday, postGuess, type GuessResult, type Hint } from './api';
+import { triggerFx } from '../../shared/fx/effectsBus';
+import { playSfx } from '../../shared/fx/sound';
+
+type Props = {
+  onEndGame: () => void;
+};
+
+type StoredGuess = GuessResult & { order: number };
+
+const LS_PREFIX = 'word-of-day:';
+
+function loadGuesses(date: string): StoredGuess[] {
+  try {
+    const raw = localStorage.getItem(LS_PREFIX + date);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed as StoredGuess[];
+  } catch {
+    return [];
+  }
+}
+
+function saveGuesses(date: string, guesses: StoredGuess[]): void {
+  try {
+    localStorage.setItem(LS_PREFIX + date, JSON.stringify(guesses));
+  } catch {
+    // localStorage 가득 참 등 — 무시.
+  }
+}
+
+// 유사도 → 0-100 정수 점수. (음수는 0, 양수는 비례)
+function toScore(sim: number): number {
+  return Math.max(0, Math.round(sim * 100));
+}
+
+// 유사도 → 색상 (0=차가운 회색, 100=뜨거운 빨강).
+function tempColor(sim: number): string {
+  const s = Math.max(0, Math.min(1, sim));
+  // HSL: 200 (차가운 파랑) → 0 (빨강)
+  const hue = 220 - s * 220;
+  const sat = 30 + s * 60;
+  const light = 38 + s * 18;
+  return `hsl(${hue}, ${sat}%, ${light}%)`;
+}
+
+export function WordOfTheDayGame({ onEndGame }: Props) {
+  const [todayDate, setTodayDate] = useState<string | null>(null);
+  const [vocabSize, setVocabSize] = useState<number>(0);
+  const [guesses, setGuesses] = useState<StoredGuess[]>([]);
+  const [input, setInput] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [revealedWord, setRevealedWord] = useState<string | null>(null);
+  const [hints, setHints] = useState<Hint[] | null>(null);
+  const [hintsOpen, setHintsOpen] = useState(false);
+  const [hintsLoading, setHintsLoading] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const lastGuessOrder = useRef(0);
+
+  // 초기 로딩 — 오늘 날짜 + 기존 추측 복원.
+  useEffect(() => {
+    let cancelled = false;
+    fetchToday()
+      .then((info) => {
+        if (cancelled) return;
+        setTodayDate(info.date);
+        setVocabSize(info.vocab_size);
+        const prev = loadGuesses(info.date);
+        setGuesses(prev);
+        lastGuessOrder.current = prev.reduce((m, g) => Math.max(m, g.order), 0);
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setError(e.message || '서버 연결 실패');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 추측 후 자동 저장.
+  useEffect(() => {
+    if (!todayDate) return;
+    saveGuesses(todayDate, guesses);
+  }, [todayDate, guesses]);
+
+  const isWon = guesses.some((g) => g.is_correct);
+
+  // 정렬된 추측 — 유사도 내림차순 + 마지막 추측 표시.
+  const sortedGuesses = useMemo(() => {
+    return [...guesses].sort((a, b) => b.similarity - a.similarity);
+  }, [guesses]);
+
+  const lastGuess = useMemo(() => {
+    if (guesses.length === 0) return null;
+    return guesses[guesses.length - 1];
+  }, [guesses]);
+
+  const handleSubmit = useCallback(
+    async (e?: React.FormEvent) => {
+      if (e) e.preventDefault();
+      const word = input.trim();
+      if (!word || !todayDate || submitting || isWon) return;
+
+      // 이미 시도한 단어면 그 자리로 스크롤 + 강조 — 새 요청 X.
+      const existing = guesses.find((g) => g.word === word);
+      if (existing) {
+        setError(`'${word}' 은(는) 이미 시도한 단어입니다.`);
+        setTimeout(() => setError(null), 2000);
+        setInput('');
+        return;
+      }
+
+      setSubmitting(true);
+      setError(null);
+      try {
+        const result = await postGuess(word, todayDate);
+        lastGuessOrder.current += 1;
+        const stored: StoredGuess = { ...result, order: lastGuessOrder.current };
+        setGuesses((prev) => [...prev, stored]);
+        setInput('');
+
+        if (result.is_correct) {
+          playSfx('gameWin');
+          triggerFx('sparkle', { color: '#facc15', count: 18 });
+          triggerFx('floatText', { text: '정답!', color: '#facc15' });
+          setRevealedWord(result.word);
+        } else if (result.rank !== null && result.rank <= 10) {
+          playSfx('foundation');
+          triggerFx('floatText', { text: `${result.rank}위!`, color: '#fb923c' });
+        } else if (result.rank !== null) {
+          playSfx('itemGet');
+        } else {
+          playSfx('click');
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '추측 실패';
+        setError(msg);
+      } finally {
+        setSubmitting(false);
+        inputRef.current?.focus();
+      }
+    },
+    [input, todayDate, submitting, isWon, guesses],
+  );
+
+  const handleGiveUp = useCallback(async () => {
+    if (!todayDate) return;
+    if (!window.confirm('포기하시겠습니까? 정답이 공개됩니다.')) return;
+    try {
+      const { word } = await fetchGiveUp(todayDate);
+      setRevealedWord(word);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '실패');
+    }
+  }, [todayDate]);
+
+  const handleShowHints = useCallback(async () => {
+    if (!todayDate) return;
+    if (hints) {
+      setHintsOpen((v) => !v);
+      return;
+    }
+    setHintsLoading(true);
+    try {
+      const r = await fetchHints(todayDate);
+      setHints(r.hints);
+      setHintsOpen(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '힌트 실패');
+    } finally {
+      setHintsLoading(false);
+    }
+  }, [todayDate, hints]);
+
+  const handleReset = useCallback(() => {
+    if (!todayDate) return;
+    if (!window.confirm('오늘의 추측 기록을 모두 지우시겠습니까?')) return;
+    setGuesses([]);
+    setRevealedWord(null);
+    localStorage.removeItem(LS_PREFIX + todayDate);
+    lastGuessOrder.current = 0;
+  }, [todayDate]);
+
+  return (
+    <div className="ds-page">
+      <div className="ds-page__inner" style={{ maxWidth: 760 }}>
+        <PageHeader
+          eyebrow={todayDate ? `${todayDate}` : ''}
+          title="오늘의 단어"
+          actions={
+            <>
+              <Button variant="secondary" onClick={handleShowHints} disabled={hintsLoading || !todayDate}>
+                {hintsLoading ? '...' : hintsOpen && hints ? '힌트 접기' : '💡 힌트'}
+              </Button>
+              <Button variant="secondary" onClick={onEndGame}>
+                나가기
+              </Button>
+            </>
+          }
+        />
+
+        <p className="ds-caption mb-4">
+          매일 새로운 단어가 선정됩니다. 비밀 단어와 의미가 가까운 단어를 추측해 정답을 맞춰보세요.
+          유사도 0-100 + 가장 가까운 1,000 단어 안에 들면 순위가 표시됩니다.
+          어휘 {vocabSize ? vocabSize.toLocaleString() : '—'} 개.
+        </p>
+
+        {hintsOpen && hints && (
+          <div
+            className="p-3 mb-4"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              border: '1px solid var(--color-hairline)',
+            }}
+          >
+            <Eyebrow>유사도 기준선</Eyebrow>
+            <div className="ds-caption mt-2 mb-2">
+              "정답에 N번째로 가까운 단어"의 유사도 — 이 값보다 높으면 그 안에 들어옵니다.
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {hints.map((h) => (
+                <div key={h.rank} className="flex flex-col items-center px-2">
+                  <span className="ds-caption" style={{ opacity: 0.7 }}>
+                    {h.rank}위
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: tempColor(h.similarity) }}>
+                    {toScore(h.similarity)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {revealedWord && (
+          <div
+            className="p-4 mb-4 text-center"
+            style={{
+              background: isWon ? 'var(--color-primary)' : 'var(--color-canvas-elevated)',
+              color: isWon ? '#fff' : 'var(--color-body)',
+              border: '1px solid var(--color-hairline)',
+            }}
+          >
+            <Eyebrow style={{ color: isWon ? '#fff' : 'var(--color-body-muted)', opacity: 0.85 }}>
+              {isWon ? '🎉 정답!' : '오늘의 단어'}
+            </Eyebrow>
+            <div className="ds-display-sm mt-1" style={{ fontWeight: 700 }}>
+              {revealedWord}
+            </div>
+            {isWon && (
+              <div className="ds-caption mt-2" style={{ color: '#fff', opacity: 0.85 }}>
+                총 {guesses.length}번 추측에 맞히셨습니다.
+              </div>
+            )}
+          </div>
+        )}
+
+        {!isWon && (
+          <form onSubmit={handleSubmit} className="flex gap-2 mb-2">
+            <input
+              ref={inputRef}
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="단어 입력 (예: 학교)"
+              className="ds-input flex-1"
+              autoFocus
+              disabled={submitting || !todayDate}
+              maxLength={20}
+            />
+            <Button variant="primary" disabled={!input.trim() || submitting || !todayDate}>
+              {submitting ? '...' : '추측'}
+            </Button>
+          </form>
+        )}
+
+        {error && (
+          <div className="ds-field-error mb-3" role="alert">
+            {error}
+          </div>
+        )}
+
+        {!isWon && guesses.length >= 10 && (
+          <div className="flex gap-2 mb-4">
+            <Button variant="secondary" onClick={handleGiveUp}>
+              포기 (정답 공개)
+            </Button>
+            <Button variant="secondary" onClick={handleReset}>
+              기록 초기화
+            </Button>
+          </div>
+        )}
+
+        {lastGuess && !isWon && (
+          <div
+            className="p-3 mb-3"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              border: `2px solid ${tempColor(lastGuess.similarity)}`,
+            }}
+          >
+            <div className="ds-caption" style={{ opacity: 0.7 }}>
+              마지막 추측
+            </div>
+            <GuessRow guess={lastGuess} highlight />
+          </div>
+        )}
+
+        <div>
+          <div className="ds-eyebrow mb-2 flex items-center justify-between">
+            <span>추측 {guesses.length}개</span>
+            <span style={{ opacity: 0.6, fontSize: 11 }}>유사도 내림차순</span>
+          </div>
+          {guesses.length === 0 ? (
+            <div
+              className="p-6 text-center ds-caption"
+              style={{ background: 'var(--color-canvas-elevated)', border: '1px solid var(--color-hairline)' }}
+            >
+              아직 추측이 없습니다. 첫 단어를 입력해 보세요.
+            </div>
+          ) : (
+            <div className="ds-wod-list">
+              {sortedGuesses.map((g) => (
+                <GuessRow key={`${g.word}-${g.order}`} guess={g} isLast={lastGuess?.word === g.word} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GuessRow({
+  guess,
+  highlight,
+  isLast,
+}: {
+  guess: StoredGuess;
+  highlight?: boolean;
+  isLast?: boolean;
+}) {
+  const score = toScore(guess.similarity);
+  const color = tempColor(guess.similarity);
+  const barWidth = Math.max(2, Math.min(100, score));
+  return (
+    <div
+      className="ds-wod-row"
+      style={{
+        borderColor: isLast ? color : 'var(--color-hairline)',
+        background: highlight ? 'transparent' : 'var(--color-canvas-elevated)',
+      }}
+    >
+      <span className="ds-wod-row__order">#{guess.order}</span>
+      <span className="ds-wod-row__word" style={{ color: guess.is_correct ? 'var(--color-primary)' : undefined }}>
+        {guess.word}
+        {guess.is_correct && ' ✓'}
+      </span>
+      <span className="ds-wod-row__score" style={{ color }}>
+        {score}
+      </span>
+      <span className="ds-wod-row__rank">
+        {guess.rank !== null ? `${guess.rank}위` : '-'}
+      </span>
+      <div
+        className="ds-wod-row__bar"
+        style={{
+          width: `${barWidth}%`,
+          background: color,
+        }}
+      />
+    </div>
+  );
+}

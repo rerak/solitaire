@@ -17,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .games.solitaire import daily_router as solitaire_daily
 from .games.tetris_multi import router as tetris_multi_router
+from .games.word_of_day import router as word_of_day_router
 from .games.yutnori import router as yutnori_router
 from .routers import achievements as achievements_router
 from .routers import auth as auth_router
@@ -81,3 +82,4 @@ app.include_router(yutnori_router.ws_router)
 app.include_router(tetris_multi_router.router)
 app.include_router(tetris_multi_router.ws_router)
 app.include_router(shop_router.router)
+app.include_router(word_of_day_router.router)

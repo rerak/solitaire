@@ -34,6 +34,7 @@ export type Hub2DProps = {
   onPlayMatch3: () => void;
   onPlayMinesweeper: () => void;
   onPlaySudoku: () => void;
+  onPlayWordOfTheDay: () => void;
   onEnterMyRoom: () => void;
   yutnoriDisabled?: boolean;
 };
@@ -48,6 +49,7 @@ type PortalId =
   | 'match3'
   | 'minesweeper'
   | 'sudoku'
+  | 'wordoftheday'
   | 'myroom';
 
 type Portal = {
@@ -66,8 +68,8 @@ export function Hub2D(props: Hub2DProps) {
   const svgRef = useRef<SVGSVGElement>(null);
 
   const portals: Portal[] = useMemo(() => {
-    // 9 포털을 40도 간격으로 배치, 첫 번째는 위쪽 (-90도).
-    const angle = (i: number) => (i * 40 - 90) * (Math.PI / 180);
+    // 10 포털을 36도 간격으로 배치, 첫 번째는 위쪽 (-90도).
+    const angle = (i: number) => (i * 36 - 90) * (Math.PI / 180);
     const at = (i: number) => ({
       x: CENTER_X + Math.cos(angle(i)) * PORTAL_RADIUS,
       y: CENTER_Y + Math.sin(angle(i)) * PORTAL_RADIUS,
@@ -78,11 +80,12 @@ export function Hub2D(props: Hub2DProps) {
       { id: 'g2048', label: '2048', color: '#edc22e', ...at(1), onEnter: props.onPlay2048 },
       { id: 'match3', label: '로얄정원', color: '#fb7185', ...at(2), onEnter: props.onPlayMatch3 },
       { id: 'sudoku', label: '스도쿠', color: '#60a5fa', ...at(3), onEnter: props.onPlaySudoku },
-      { id: 'breakout', label: '벽돌깨기', color: '#f97316', ...at(4), onEnter: props.onPlayBreakout },
-      { id: 'minesweeper', label: '지뢰찾기', color: '#94a3b8', ...at(5), onEnter: props.onPlayMinesweeper },
-      { id: 'yutnori', label: '윷놀이', color: '#22c55e', ...at(6), onEnter: props.onPlayYutnori, disabled: props.yutnoriDisabled },
-      { id: 'freecell', label: 'FreeCell', color: '#a855f7', ...at(7), onEnter: props.onPlayFreeCell },
-      { id: 'solitaire', label: '솔리테어', color: '#22d3ee', ...at(8), onEnter: props.onPlaySolitaire },
+      { id: 'wordoftheday', label: '오늘의 단어', color: '#facc15', ...at(4), onEnter: props.onPlayWordOfTheDay },
+      { id: 'breakout', label: '벽돌깨기', color: '#f97316', ...at(5), onEnter: props.onPlayBreakout },
+      { id: 'minesweeper', label: '지뢰찾기', color: '#94a3b8', ...at(6), onEnter: props.onPlayMinesweeper },
+      { id: 'yutnori', label: '윷놀이', color: '#22c55e', ...at(7), onEnter: props.onPlayYutnori, disabled: props.yutnoriDisabled },
+      { id: 'freecell', label: 'FreeCell', color: '#a855f7', ...at(8), onEnter: props.onPlayFreeCell },
+      { id: 'solitaire', label: '솔리테어', color: '#22d3ee', ...at(9), onEnter: props.onPlaySolitaire },
     ];
   }, [
     props.onPlaySolitaire,
@@ -92,6 +95,7 @@ export function Hub2D(props: Hub2DProps) {
     props.onPlayMatch3,
     props.onPlayMinesweeper,
     props.onPlaySudoku,
+    props.onPlayWordOfTheDay,
     props.onPlayBreakout,
     props.onPlayYutnori,
     props.onEnterMyRoom,

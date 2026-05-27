@@ -13,7 +13,7 @@ import { TodayWidget } from './TodayWidget';
 import { playBgm } from '../fx/sound';
 
 type GameCardSpec = {
-  id: 'solitaire' | 'tetris' | 'yutnori' | 'breakout' | 'freecell' | 'g2048' | 'match3' | 'minesweeper' | 'sudoku';
+  id: 'solitaire' | 'tetris' | 'yutnori' | 'breakout' | 'freecell' | 'g2048' | 'match3' | 'minesweeper' | 'sudoku' | 'wordoftheday';
   title: string;
   onClick: () => void;
   disabled?: boolean;
@@ -31,6 +31,7 @@ type Props = {
   onPlayMatch3: () => void;
   onPlayMinesweeper: () => void;
   onPlaySudoku: () => void;
+  onPlayWordOfTheDay: () => void;
   onEnterMyRoom: () => void;
   onGoDaily: () => void;
   onGoNotifications: () => void;
@@ -46,6 +47,7 @@ export function GameHub({
   onPlayMatch3,
   onPlayMinesweeper,
   onPlaySudoku,
+  onPlayWordOfTheDay,
   onEnterMyRoom,
   onGoDaily,
   onGoNotifications,
@@ -63,6 +65,7 @@ export function GameHub({
     { id: 'breakout', title: '벽돌깨기', onClick: onPlayBreakout },
     { id: 'minesweeper', title: '지뢰찾기', onClick: onPlayMinesweeper },
     { id: 'sudoku', title: '스도쿠', onClick: onPlaySudoku },
+    { id: 'wordoftheday', title: '오늘의 단어', onClick: onPlayWordOfTheDay },
     {
       id: 'yutnori',
       title: '윷놀이',
@@ -91,6 +94,7 @@ export function GameHub({
           onPlayMatch3={onPlayMatch3}
           onPlayMinesweeper={onPlayMinesweeper}
           onPlaySudoku={onPlaySudoku}
+          onPlayWordOfTheDay={onPlayWordOfTheDay}
           onEnterMyRoom={onEnterMyRoom}
           yutnoriDisabled={isGuest}
         />

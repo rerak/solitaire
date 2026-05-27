@@ -4430,3 +4430,66 @@ body {
     font-size: 9px !important;
   }
 }
+
+/* =====================================================================
+ * 오늘의 단어 (꼬맨틀) — 추측 목록 행 스타일.
+ * 유사도 컬러 막대 + 순위 표시 + 마지막 추측 강조.
+ * ===================================================================== */
+.ds-wod-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ds-wod-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px 1fr 56px 56px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 6px;
+  overflow: hidden;
+  font-family: var(--font-text);
+}
+.ds-wod-row__order {
+  font-size: 11px;
+  color: var(--color-body-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ds-wod-row__word {
+  font-size: 15px;
+  font-weight: 600;
+  z-index: 1;
+}
+.ds-wod-row__score {
+  font-size: 16px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  z-index: 1;
+}
+.ds-wod-row__rank {
+  font-size: 11px;
+  text-align: right;
+  color: var(--color-body-muted);
+  font-variant-numeric: tabular-nums;
+  z-index: 1;
+}
+/* 유사도 막대 — 행 뒤로 깔리는 배경 */
+.ds-wod-row__bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  opacity: 0.15;
+  pointer-events: none;
+  transition: width 360ms ease-out;
+}
+@media (max-width: 480px) {
+  .ds-wod-row {
+    grid-template-columns: 36px 1fr 50px 46px;
+    gap: 6px;
+    padding: 7px 8px;
+  }
+  .ds-wod-row__word { font-size: 14px; }
+  .ds-wod-row__score { font-size: 15px; }
+}

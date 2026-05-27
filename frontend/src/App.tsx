@@ -89,6 +89,9 @@ const MinesweeperGame = lazy(() =>
 const SudokuGame = lazy(() =>
   import('./games/sudoku/SudokuGame').then((m) => ({ default: m.SudokuGame })),
 );
+const WordOfTheDayGame = lazy(() =>
+  import('./games/wordoftheday/WordOfTheDayGame').then((m) => ({ default: m.WordOfTheDayGame })),
+);
 const MyRoom = lazy(() =>
   import('./shared/hub2d/MyRoom').then((m) => ({ default: m.MyRoom })),
 );
@@ -121,6 +124,7 @@ type GameView =
   | { kind: 'match3'; initialMode?: 'classic' | 'daily' }
   | { kind: 'minesweeper' }
   | { kind: 'sudoku' }
+  | { kind: 'wordoftheday' }
   | { kind: 'yutnori-lobby' }
   | { kind: 'yutnori-play'; roomCode: string; playerIdx: PlayerIdx; displayName: string }
   | { kind: 'myroom'; visitingRoomCode: number | null };
@@ -344,6 +348,7 @@ function AppContent() {
           onPlayMatch3={() => setGame({ kind: 'match3' })}
           onPlayMinesweeper={() => setGame({ kind: 'minesweeper' })}
           onPlaySudoku={() => setGame({ kind: 'sudoku' })}
+          onPlayWordOfTheDay={() => setGame({ kind: 'wordoftheday' })}
           onEnterMyRoom={() => setGame({ kind: 'myroom', visitingRoomCode: null })}
           onGoDaily={() => setView('daily')}
           onGoNotifications={() => setView('notifications')}
@@ -445,6 +450,9 @@ function AppContent() {
     }
     if (game.kind === 'sudoku') {
       return <SudokuGame onEndGame={() => setGame(null)} />;
+    }
+    if (game.kind === 'wordoftheday') {
+      return <WordOfTheDayGame onEndGame={() => setGame(null)} />;
     }
     if (game.kind === 'yutnori-lobby') {
       return (

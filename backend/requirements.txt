@@ -9,3 +9,5 @@ pyjwt==2.10.1
 email-validator==2.2.0
 # PostgreSQL 드라이버 (Neon/운영용). 로컬 SQLite 만 쓸 거면 없어도 동작.
 psycopg2-binary==2.9.10
+# "오늘의 단어" — 코사인 유사도 계산용 (12MB FastText 한국어 임베딩 로드).
+numpy==2.0.2
