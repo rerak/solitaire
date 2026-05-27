@@ -209,6 +209,11 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
       } catch (err) {
         const msg = err instanceof Error ? err.message : '추측 실패';
         setError(msg);
+        // 사전에 없는 단어 등 검증 실패는 input 을 비워 다음 단어를 바로 입력하게.
+        // (네트워크 오류여도 같은 단어 재시도하는 경우는 드물어서 일관되게 클리어.)
+        setInput('');
+        // 에러 메시지는 3초 후 자동 해제.
+        window.setTimeout(() => setError(null), 3000);
       } finally {
         setSubmitting(false);
         // 포커스 복원은 useEffect 가 guesses.length/submitting 변화 시 처리.
