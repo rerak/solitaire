@@ -53,13 +53,35 @@ def _level_for(total_xp: int | None) -> int:
 def _aggregate_subquery(game_type: str, agg: str, since: datetime | None):
     """게임 종류별로 (user_id, best_value) 집계 서브쿼리를 만든다.
 
-    agg: 'best_score' | 'fastest_win' | 'wins' | 'fewest_moves'
+    agg:
+      'best_score'       max(score)            (높을수록 좋음)
+      'best_lines'       max(lines)            (높을수록 좋음) — 테트리스 라인 / 2048 최고 타일
+      'highest_level'    max(tetris_level)     (높을수록 좋음) — 테트리스 / 벽돌깨기 스테이지
+      'fastest_win'      min(duration_seconds) (낮을수록 좋음, won=True)
+      'fewest_moves'     min(moves)            (낮을수록 좋음, won=True)
+      'wins'             count(won=True)       (높을수록 좋음)
     since: None 이면 전체 기간, 아니면 그 이후 completed_at.
     """
     if agg == "best_score":
         q = (
             select(Game.user_id, func.max(Game.score).label("best"))
             .where(Game.game_type == game_type, Game.score.is_not(None))
+        )
+        if since is not None:
+            q = q.where(Game.completed_at >= since)
+        return q.group_by(Game.user_id).subquery()
+    if agg == "best_lines":
+        q = (
+            select(Game.user_id, func.max(Game.lines).label("best"))
+            .where(Game.game_type == game_type, Game.lines.is_not(None))
+        )
+        if since is not None:
+            q = q.where(Game.completed_at >= since)
+        return q.group_by(Game.user_id).subquery()
+    if agg == "highest_level":
+        q = (
+            select(Game.user_id, func.max(Game.tetris_level).label("best"))
+            .where(Game.game_type == game_type, Game.tetris_level.is_not(None))
         )
         if since is not None:
             q = q.where(Game.completed_at >= since)
@@ -102,6 +124,7 @@ def _build_board(
     since: datetime | None,
 ) -> LeaderboardCategory:
     subq = _aggregate_subquery(game_type, agg, since)
+    # 낮을수록 좋은 메트릭: 가장 빠른 승리, 최소 손수.
     higher_is_better = agg not in ("fastest_win", "fewest_moves")
 
     base = (
@@ -179,13 +202,26 @@ def get_leaderboards(
 
     since = _season_floor(season)
 
+    # 각 게임에 의미 있는 메트릭만:
+    #   - 점수 게임(테트리스/2048/벽돌깨기/Match3): 점수 + 보조 (라인 / 타일 / 스테이지)
+    #   - 카드 게임(솔리테어/FreeCell): 시간 + (FreeCell 은 손수도)
+    #   - 퍼즐 게임(스도쿠/지뢰찾기): 시간 (클래식 컨벤션)
+    #   - 멀티(윷놀이/테트리스 대전): 승리 횟수 (+ 테트리스 대전은 점수)
+    #   - 오늘의 단어: 최소 추측 + 누적 정답
     return LeaderboardsResponse(
         categories=[
+            # --- 점수 게임 ---
             _build_board(db, game_type="tetris", agg="best_score",
                          label="테트리스 — 최고 점수",
                          user_ids=user_ids, me_id=user.id, since=since),
+            _build_board(db, game_type="tetris", agg="best_lines",
+                         label="테트리스 — 최다 라인",
+                         user_ids=user_ids, me_id=user.id, since=since),
             _build_board(db, game_type="g2048", agg="best_score",
                          label="2048 — 최고 점수",
+                         user_ids=user_ids, me_id=user.id, since=since),
+            _build_board(db, game_type="g2048", agg="best_lines",
+                         label="2048 — 최고 타일",
                          user_ids=user_ids, me_id=user.id, since=since),
             _build_board(db, game_type="match3", agg="best_score",
                          label="로얄 정원 — 최고 점수",
@@ -193,18 +229,26 @@ def get_leaderboards(
             _build_board(db, game_type="breakout", agg="best_score",
                          label="벽돌깨기 — 최고 점수",
                          user_ids=user_ids, me_id=user.id, since=since),
+            _build_board(db, game_type="breakout", agg="highest_level",
+                         label="벽돌깨기 — 도달 스테이지",
+                         user_ids=user_ids, me_id=user.id, since=since),
+            # --- 시간/손수 게임 ---
             _build_board(db, game_type="solitaire", agg="fastest_win",
                          label="솔리테어 — 가장 빠른 승리",
                          user_ids=user_ids, me_id=user.id, since=since),
             _build_board(db, game_type="freecell", agg="fastest_win",
                          label="FreeCell — 가장 빠른 승리",
                          user_ids=user_ids, me_id=user.id, since=since),
-            _build_board(db, game_type="sudoku", agg="best_score",
-                         label="스도쿠 — 최고 점수",
+            _build_board(db, game_type="freecell", agg="fewest_moves",
+                         label="FreeCell — 최소 손수",
                          user_ids=user_ids, me_id=user.id, since=since),
-            _build_board(db, game_type="minesweeper", agg="best_score",
-                         label="지뢰찾기 — 최고 점수",
+            _build_board(db, game_type="sudoku", agg="fastest_win",
+                         label="스도쿠 — 가장 빠른 완성",
                          user_ids=user_ids, me_id=user.id, since=since),
+            _build_board(db, game_type="minesweeper", agg="fastest_win",
+                         label="지뢰찾기 — 가장 빠른 승리",
+                         user_ids=user_ids, me_id=user.id, since=since),
+            # --- 멀티 ---
             _build_board(db, game_type="yutnori", agg="wins",
                          label="윷놀이 — 승리 횟수",
                          user_ids=user_ids, me_id=user.id, since=since),
@@ -214,6 +258,7 @@ def get_leaderboards(
             _build_board(db, game_type="tetris-multi", agg="best_score",
                          label="테트리스 대전 — 최고 점수",
                          user_ids=user_ids, me_id=user.id, since=since),
+            # --- 오늘의 단어 ---
             _build_board(db, game_type="wordoftheday", agg="fewest_moves",
                          label="오늘의 단어 — 최소 추측 횟수",
                          user_ids=user_ids, me_id=user.id, since=since),

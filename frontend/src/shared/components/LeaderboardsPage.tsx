@@ -212,5 +212,8 @@ function formatValue(metric: string, v: number): string {
     return `${m}:${String(s).padStart(2, '0')}`;
   }
   if (metric === 'wins') return `${v}승`;
+  if (metric === 'fewest_moves') return `${v}회`;
+  if (metric === 'highest_level') return `${v}단계`;
+  // best_lines: 테트리스 라인 / 2048 최고 타일 모두 숫자만으로 충분.
   return v.toLocaleString('en-US');
 }

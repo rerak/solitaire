@@ -173,11 +173,22 @@ export function guestMockResponse(path: string, method: string): unknown | null 
     return {
       categories: [
         { game_type: 'tetris', metric: 'best_score', label: '테트리스 — 최고 점수', higher_is_better: true, entries: [] },
+        { game_type: 'tetris', metric: 'best_lines', label: '테트리스 — 최다 라인', higher_is_better: true, entries: [] },
+        { game_type: 'g2048', metric: 'best_score', label: '2048 — 최고 점수', higher_is_better: true, entries: [] },
+        { game_type: 'g2048', metric: 'best_lines', label: '2048 — 최고 타일', higher_is_better: true, entries: [] },
+        { game_type: 'match3', metric: 'best_score', label: '로얄 정원 — 최고 점수', higher_is_better: true, entries: [] },
         { game_type: 'breakout', metric: 'best_score', label: '벽돌깨기 — 최고 점수', higher_is_better: true, entries: [] },
+        { game_type: 'breakout', metric: 'highest_level', label: '벽돌깨기 — 도달 스테이지', higher_is_better: true, entries: [] },
         { game_type: 'solitaire', metric: 'fastest_win', label: '솔리테어 — 가장 빠른 승리', higher_is_better: false, entries: [] },
         { game_type: 'freecell', metric: 'fastest_win', label: 'FreeCell — 가장 빠른 승리', higher_is_better: false, entries: [] },
-        { game_type: 'wordoftheday', metric: 'fewest_moves', label: '오늘의 단어 — 최소 추측 횟수', higher_is_better: false, entries: [] },
+        { game_type: 'freecell', metric: 'fewest_moves', label: 'FreeCell — 최소 손수', higher_is_better: false, entries: [] },
+        { game_type: 'sudoku', metric: 'fastest_win', label: '스도쿠 — 가장 빠른 완성', higher_is_better: false, entries: [] },
+        { game_type: 'minesweeper', metric: 'fastest_win', label: '지뢰찾기 — 가장 빠른 승리', higher_is_better: false, entries: [] },
         { game_type: 'yutnori', metric: 'wins', label: '윷놀이 — 승리 횟수', higher_is_better: true, entries: [] },
+        { game_type: 'tetris-multi', metric: 'wins', label: '테트리스 대전 — 승리 횟수', higher_is_better: true, entries: [] },
+        { game_type: 'tetris-multi', metric: 'best_score', label: '테트리스 대전 — 최고 점수', higher_is_better: true, entries: [] },
+        { game_type: 'wordoftheday', metric: 'fewest_moves', label: '오늘의 단어 — 최소 추측 횟수', higher_is_better: false, entries: [] },
+        { game_type: 'wordoftheday', metric: 'wins', label: '오늘의 단어 — 누적 정답 횟수', higher_is_better: true, entries: [] },
       ],
     };
   }
