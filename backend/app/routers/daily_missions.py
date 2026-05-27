@@ -41,6 +41,7 @@ _MISSIONS: list[_MissionSpec] = [
     {"game_type": "breakout", "label": "벽돌깨기 한 판 플레이", "threshold": 1},
     {"game_type": "minesweeper", "label": "지뢰찾기 한 판 플레이", "threshold": 1},
     {"game_type": "sudoku", "label": "스도쿠 한 판 플레이", "threshold": 1},
+    {"game_type": "wordoftheday", "label": "오늘의 단어 정답 맞히기", "threshold": 1},
     {"game_type": "yutnori", "label": "윷놀이 한 판 (봇 모드 포함)", "threshold": 1},
 ]
 

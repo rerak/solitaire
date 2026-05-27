@@ -109,6 +109,14 @@ export type TetrisMultiStatsPublic = {
   best_streak: number;
 };
 
+export type WordOfTheDayStatsPublic = {
+  total_wins: number;
+  best_guess_count: number | null;
+  average_guess_count: number;
+  current_streak: number;
+  best_streak: number;
+};
+
 export type CombinedStatsPublic = {
   solitaire: SolitaireStatsPublic;
   tetris: TetrisStatsPublic;
@@ -118,6 +126,7 @@ export type CombinedStatsPublic = {
   minesweeper?: MinesweeperStatsPublic | null;
   sudoku?: SudokuStatsPublic | null;
   tetris_multi?: TetrisMultiStatsPublic | null;
+  wordoftheday?: WordOfTheDayStatsPublic | null;
 };
 
 export type AchievementPublic = {

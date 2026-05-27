@@ -53,7 +53,7 @@ def _level_for(total_xp: int | None) -> int:
 def _aggregate_subquery(game_type: str, agg: str, since: datetime | None):
     """게임 종류별로 (user_id, best_value) 집계 서브쿼리를 만든다.
 
-    agg: 'best_score' | 'fastest_win' | 'wins'
+    agg: 'best_score' | 'fastest_win' | 'wins' | 'fewest_moves'
     since: None 이면 전체 기간, 아니면 그 이후 completed_at.
     """
     if agg == "best_score":
@@ -68,6 +68,15 @@ def _aggregate_subquery(game_type: str, agg: str, since: datetime | None):
         q = (
             select(Game.user_id, func.min(Game.duration_seconds).label("best"))
             .where(Game.game_type == game_type, Game.won == True)  # noqa: E712
+        )
+        if since is not None:
+            q = q.where(Game.completed_at >= since)
+        return q.group_by(Game.user_id).subquery()
+    if agg == "fewest_moves":
+        # moves 컬럼의 최소값 — 오늘의 단어처럼 "추측 횟수가 적을수록 좋음" 용도.
+        q = (
+            select(Game.user_id, func.min(Game.moves).label("best"))
+            .where(Game.game_type == game_type, Game.won == True, Game.moves > 0)  # noqa: E712
         )
         if since is not None:
             q = q.where(Game.completed_at >= since)
@@ -93,7 +102,7 @@ def _build_board(
     since: datetime | None,
 ) -> LeaderboardCategory:
     subq = _aggregate_subquery(game_type, agg, since)
-    higher_is_better = agg != "fastest_win"
+    higher_is_better = agg not in ("fastest_win", "fewest_moves")
 
     base = (
         select(User.id, User.email, User.display_name, User.total_xp, subq.c.best)
@@ -204,6 +213,12 @@ def get_leaderboards(
                          user_ids=user_ids, me_id=user.id, since=since),
             _build_board(db, game_type="tetris-multi", agg="best_score",
                          label="테트리스 대전 — 최고 점수",
+                         user_ids=user_ids, me_id=user.id, since=since),
+            _build_board(db, game_type="wordoftheday", agg="fewest_moves",
+                         label="오늘의 단어 — 최소 추측 횟수",
+                         user_ids=user_ids, me_id=user.id, since=since),
+            _build_board(db, game_type="wordoftheday", agg="wins",
+                         label="오늘의 단어 — 누적 정답 횟수",
                          user_ids=user_ids, me_id=user.id, since=since),
         ]
     )

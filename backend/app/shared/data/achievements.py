@@ -71,6 +71,11 @@ class AchievementStats:
     tetris_multi_total_wins: int
     tetris_multi_best_streak: int
 
+    # --- 오늘의 단어 (의미 유사도 게임) ---
+    wordoftheday_total_wins: int
+    wordoftheday_best_guess_count: int | None  # 최소 추측 횟수
+    wordoftheday_best_streak: int  # 연속 일수 최고 기록
+
 
 @dataclass(frozen=True)
 class Achievement:
@@ -807,6 +812,61 @@ ACHIEVEMENTS: Final[list[Achievement]] = [
         ) >= 1000,
         group="milestones",
         sort_order=93,
+    ),
+    # --- 오늘의 단어 ---
+    Achievement(
+        code="wod_first_win",
+        name="첫 정답",
+        description="오늘의 단어를 처음 맞히세요.",
+        check=lambda s: s.wordoftheday_total_wins >= 1,
+        group="wordoftheday",
+        sort_order=110,
+    ),
+    Achievement(
+        code="wod_under_10",
+        name="감각의 추리가",
+        description="오늘의 단어를 10회 이하 추측으로 맞히세요.",
+        check=lambda s: (
+            s.wordoftheday_best_guess_count is not None
+            and s.wordoftheday_best_guess_count <= 10
+        ),
+        group="wordoftheday",
+        sort_order=111,
+    ),
+    Achievement(
+        code="wod_under_5",
+        name="단어 천재",
+        description="오늘의 단어를 5회 이하 추측으로 맞히세요.",
+        check=lambda s: (
+            s.wordoftheday_best_guess_count is not None
+            and s.wordoftheday_best_guess_count <= 5
+        ),
+        group="wordoftheday",
+        sort_order=112,
+    ),
+    Achievement(
+        code="wod_streak_3",
+        name="삼일 연속",
+        description="오늘의 단어를 3일 연속으로 맞히세요.",
+        check=lambda s: s.wordoftheday_best_streak >= 3,
+        group="wordoftheday",
+        sort_order=113,
+    ),
+    Achievement(
+        code="wod_streak_7",
+        name="일주일의 단어 마스터",
+        description="오늘의 단어를 7일 연속으로 맞히세요.",
+        check=lambda s: s.wordoftheday_best_streak >= 7,
+        group="wordoftheday",
+        sort_order=114,
+    ),
+    Achievement(
+        code="wod_total_10",
+        name="단어 수집가",
+        description="오늘의 단어 누적 10번 정답.",
+        check=lambda s: s.wordoftheday_total_wins >= 10,
+        group="wordoftheday",
+        sort_order=115,
     ),
 ]
 

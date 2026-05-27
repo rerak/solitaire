@@ -225,6 +225,14 @@ class TetrisMultiStatsPublic(BaseModel):
     best_streak: int
 
 
+class WordOfTheDayStatsPublic(BaseModel):
+    total_wins: int
+    best_guess_count: int | None
+    average_guess_count: float
+    current_streak: int
+    best_streak: int
+
+
 class CombinedStatsPublic(BaseModel):
     solitaire: SolitaireStatsPublic
     tetris: TetrisStatsPublic
@@ -234,6 +242,7 @@ class CombinedStatsPublic(BaseModel):
     minesweeper: MinesweeperStatsPublic | None = None
     sudoku: SudokuStatsPublic | None = None
     tetris_multi: TetrisMultiStatsPublic | None = None
+    wordoftheday: WordOfTheDayStatsPublic | None = None
 
 
 # ----- 도전과제 -----

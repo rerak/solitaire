@@ -134,6 +134,12 @@ def xp_for_game(
             base = min(120, (score or 0) // 40)
             return max(40, base), "sudoku-win"
         return 5, "sudoku-loss"
+    if game_type == "wordoftheday":
+        # 정답까지의 추측 횟수가 적을수록 보상 ↑. 항상 won=True 로 호출됨.
+        # 1-3회: 200, 4-7회: 150, 8-15회: 100, 16-30회: 60, 31+: 40.
+        # 추측 횟수는 score 가 아니라 별도 인자가 없으므로 default base 40 + 보너스 hard-cap.
+        # (정확한 횟수는 다른 경로로 보고 — 여기선 일률 80).
+        return 80, "wordoftheday-win"
     return 0, "unknown"
 
 

@@ -8,6 +8,7 @@ import {
   type SudokuStatsPublic,
   type TetrisMultiStatsPublic,
   type TetrisStatsPublic,
+  type WordOfTheDayStatsPublic,
   type YutnoriStatsPublic,
 } from '../api/games';
 import { ApiError } from '../api/client';
@@ -60,6 +61,7 @@ export function StatsPage() {
             <BreakoutSection stats={stats.breakout} />
             {stats.minesweeper && <MinesweeperSection stats={stats.minesweeper} />}
             {stats.sudoku && <SudokuSection stats={stats.sudoku} />}
+            {stats.wordoftheday && <WordOfTheDaySection stats={stats.wordoftheday} />}
             <YutnoriSection stats={stats.yutnori} />
           </>
         )}
@@ -299,6 +301,37 @@ function SudokuSection({ stats }: { stats: SudokuStatsPublic }) {
             label="클리어 난이도"
             value={stats.won_by_difficulty.length > 0 ? stats.won_by_difficulty.join(' · ') : '—'}
           />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function WordOfTheDaySection({ stats }: { stats: WordOfTheDayStatsPublic }) {
+  return (
+    <section className="ds-section">
+      <Eyebrow>오늘의 단어</Eyebrow>
+      <h2 className="ds-display-sm mt-2 mb-4">단어 추측 기록</h2>
+      {stats.total_wins === 0 ? (
+        <div
+          className="ds-caption p-6"
+          style={{
+            background: 'var(--color-canvas-elevated)',
+            border: '1px solid var(--color-hairline)',
+          }}
+        >
+          아직 맞춘 단어가 없습니다. 한 단어를 맞히면 기록이 여기에 쌓입니다.
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile label="총 정답" value={`${stats.total_wins}회`} />
+          <StatTile
+            label="최소 추측"
+            value={stats.best_guess_count !== null ? `${stats.best_guess_count}회` : '—'}
+          />
+          <StatTile label="평균 추측" value={`${stats.average_guess_count.toFixed(1)}회`} />
+          <StatTile label="최고 연속" value={`${stats.best_streak}일`} />
+          <StatTile label="현재 연속" value={`${stats.current_streak}일`} />
         </div>
       )}
     </section>

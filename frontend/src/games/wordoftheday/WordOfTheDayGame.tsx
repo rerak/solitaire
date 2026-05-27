@@ -1,5 +1,5 @@
 /**
- * "오늘의 단어" — 한국어 꼬맨틀 (Korean Semantle) 클론.
+ * "오늘의 단어" — 의미 유사도 기반 한국어 단어 추측 게임.
  *
  * 규칙:
  *  - 매일 비밀 단어 1개 (서버가 결정, 모든 사용자 동일).
@@ -12,12 +12,15 @@
  *  - 정답 맞춘 후 give-up 으로 단어 공개 가능 (포기 또는 결과 확인용).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../shared/components/Button';
 import { PageHeader } from '../../shared/components/PageHeader';
 import { Eyebrow } from '../../shared/components/Badge';
 import { fetchHints, fetchGiveUp, fetchToday, postGuess, type GuessResult, type Hint } from './api';
 import { triggerFx } from '../../shared/fx/effectsBus';
 import { playSfx } from '../../shared/fx/sound';
+import { apiRequest } from '../../shared/api/client';
+import type { GameCompleteResponse } from '../../shared/api/games';
 
 type Props = {
   onEndGame: () => void;
@@ -75,6 +78,9 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
   const [hintsLoading, setHintsLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const lastGuessOrder = useRef(0);
+  const completionReported = useRef(false);
+  const startedAt = useRef<number>(Date.now());
+  const queryClient = useQueryClient();
 
   // 초기 로딩 — 오늘 날짜 + 기존 추측 복원.
   useEffect(() => {
@@ -87,6 +93,13 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
         const prev = loadGuesses(info.date);
         setGuesses(prev);
         lastGuessOrder.current = prev.reduce((m, g) => Math.max(m, g.order), 0);
+        // localStorage 에 이미 승리 기록이 있으면 서버 보고 중복 방지.
+        if (prev.some((g) => g.is_correct)) {
+          completionReported.current = true;
+          // 정답 드러내기 — 마지막에 맞춘 단어.
+          const winner = prev.find((g) => g.is_correct);
+          if (winner) setRevealedWord(winner.word);
+        }
       })
       .catch((e: Error) => {
         if (!cancelled) setError(e.message || '서버 연결 실패');
@@ -143,6 +156,36 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
           triggerFx('sparkle', { color: '#facc15', count: 18 });
           triggerFx('floatText', { text: '정답!', color: '#facc15' });
           setRevealedWord(result.word);
+          // 서버에 완료 보고 — 통계 / 도전과제 / 미션 / 리더보드 / XP 한꺼번에 처리.
+          // 게스트면 mock 응답 (저장 안 됨), 게스트 모드 처리는 client 가 알아서.
+          // 중복 호출 방지 — completionReported ref 로 한 게임당 1회만.
+          if (!completionReported.current && todayDate) {
+            completionReported.current = true;
+            const elapsedSec = Math.max(1, Math.round((Date.now() - startedAt.current) / 1000));
+            const guessCount = guesses.length + 1; // 이번 guess 포함
+            apiRequest<GameCompleteResponse>('/api/games/complete', {
+              method: 'POST',
+              body: {
+                game_type: 'wordoftheday',
+                won: true,
+                moves: guessCount,
+                duration_seconds: elapsedSec,
+                is_daily: true,
+                daily_date: todayDate,
+              },
+              queueIfOffline: true,
+            })
+              .then(() => {
+                // 통계 + 미션 진행도 즉시 갱신.
+                queryClient.invalidateQueries({ queryKey: ['stats'] });
+                queryClient.invalidateQueries({ queryKey: ['daily-missions'] });
+                queryClient.invalidateQueries({ queryKey: ['achievements'] });
+              })
+              .catch(() => {
+                // 보고 실패는 게임에 영향 없음 — 다음 진입 시 다시 시도되지 않음
+                // (게임은 클라이언트 localStorage 기반). 큐잉으로 충분.
+              });
+          }
         } else if (result.rank !== null && result.rank <= 10) {
           playSfx('foundation');
           triggerFx('floatText', { text: `${result.rank}위!`, color: '#fb923c' });
@@ -156,7 +199,10 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
         setError(msg);
       } finally {
         setSubmitting(false);
-        inputRef.current?.focus();
+        // re-render 이후 focus — 그래야 disabled 풀린 input 에 정상 들어감.
+        // input 이 disabled 가 아니더라도 form submit 직후 button 으로 포커스가
+        // 옮겨가는 브라우저 동작 방어용.
+        setTimeout(() => inputRef.current?.focus(), 0);
       }
     },
     [input, todayDate, submitting, isWon, guesses],
@@ -284,7 +330,9 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
               placeholder="단어 입력 (예: 학교)"
               className="ds-input flex-1"
               autoFocus
-              disabled={submitting || !todayDate}
+              // 입력 가능 상태 유지 — disabled 면 focus 가 풀려서 다음 단어를
+              // 바로 못 침. 제출 중에는 button 만 disabled.
+              disabled={!todayDate}
               maxLength={20}
             />
             <Button variant="primary" disabled={!input.trim() || submitting || !todayDate}>

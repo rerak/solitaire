@@ -8,6 +8,7 @@ from ...games.solitaire.stats import UserStats
 from ...games.sudoku.stats import SudokuStats
 from ...games.tetris.multi_stats import TetrisMultiStats
 from ...games.tetris.stats import TetrisStats
+from ...games.word_of_day.stats import WordOfTheDayStats
 from ...games.yutnori.stats import YutnoriStats
 from ..data.achievements import AchievementStats
 
@@ -22,6 +23,7 @@ def to_achievement_stats(
     minesweeper: MinesweeperStats | None = None,
     sudoku: SudokuStats | None = None,
     tetris_multi: TetrisMultiStats | None = None,
+    wordoftheday: WordOfTheDayStats | None = None,
 ) -> AchievementStats:
     ms = minesweeper or MinesweeperStats(
         total_games=0, total_wins=0, best_score=None,
@@ -34,6 +36,10 @@ def to_achievement_stats(
     tm = tetris_multi or TetrisMultiStats(
         total_games=0, total_wins=0, win_rate=0.0,
         best_score=None, best_lines=None, current_streak=0, best_streak=0,
+    )
+    wod = wordoftheday or WordOfTheDayStats(
+        total_wins=0, best_guess_count=None, average_guess_count=0.0,
+        current_streak=0, best_streak=0,
     )
     return AchievementStats(
         # solitaire
@@ -82,4 +88,8 @@ def to_achievement_stats(
         tetris_multi_total_games=tm.total_games,
         tetris_multi_total_wins=tm.total_wins,
         tetris_multi_best_streak=tm.best_streak,
+        # wordoftheday
+        wordoftheday_total_wins=wod.total_wins,
+        wordoftheday_best_guess_count=wod.best_guess_count,
+        wordoftheday_best_streak=wod.best_streak,
     )

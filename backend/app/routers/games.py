@@ -21,6 +21,7 @@ from ..games.solitaire.difficulty import is_valid_difficulty
 from ..games.sudoku import stats as sudoku_stats
 from ..games.tetris import multi_stats as tetris_multi_stats
 from ..games.tetris import stats as tetris_stats
+from ..games.word_of_day import stats as wordoftheday_stats
 from ..games.yutnori import stats as yutnori_stats
 from ..shared.deps import CurrentUser, DbSession
 from ..shared.models import Game
@@ -39,6 +40,7 @@ from ..shared.schemas import (
     SudokuStatsPublic,
     TetrisMultiStatsPublic,
     TetrisStatsPublic,
+    WordOfTheDayStatsPublic,
     XpRewardPublic,
     YutnoriStatsPublic,
 )
@@ -156,6 +158,16 @@ def _sudoku_to_public(s: sudoku_stats.SudokuStats) -> SudokuStatsPublic:
     )
 
 
+def _wordoftheday_to_public(w: wordoftheday_stats.WordOfTheDayStats) -> WordOfTheDayStatsPublic:
+    return WordOfTheDayStatsPublic(
+        total_wins=w.total_wins,
+        best_guess_count=w.best_guess_count,
+        average_guess_count=round(w.average_guess_count, 2),
+        current_streak=w.current_streak,
+        best_streak=w.best_streak,
+    )
+
+
 def _combined(db, user_id: int) -> CombinedStatsPublic:
     sol = solitaire_stats.compute_user_stats(db, user_id)
     tet = tetris_stats.compute_tetris_stats(db, user_id)
@@ -165,6 +177,7 @@ def _combined(db, user_id: int) -> CombinedStatsPublic:
     mns = minesweeper_stats.compute_minesweeper_stats(db, user_id)
     sdk = sudoku_stats.compute_sudoku_stats(db, user_id)
     tmt = tetris_multi_stats.compute_tetris_multi_stats(db, user_id)
+    wod = wordoftheday_stats.compute_wordoftheday_stats(db, user_id)
     return CombinedStatsPublic(
         solitaire=_solitaire_to_public(sol),
         tetris=_tetris_to_public(tet),
@@ -174,6 +187,7 @@ def _combined(db, user_id: int) -> CombinedStatsPublic:
         minesweeper=_minesweeper_to_public(mns),
         sudoku=_sudoku_to_public(sdk),
         tetris_multi=_tetris_multi_to_public(tmt),
+        wordoftheday=_wordoftheday_to_public(wod),
     )
 
 
@@ -206,6 +220,8 @@ def complete_game(
         game = _record_sudoku(payload, user, db)
     elif payload.game_type == "tetris-multi":
         game = _record_tetris_multi(payload, user, db)
+    elif payload.game_type == "wordoftheday":
+        game = _record_wordoftheday(payload, user, db)
     else:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -221,8 +237,11 @@ def complete_game(
     mns = minesweeper_stats.compute_minesweeper_stats(db, user.id)
     sdk = sudoku_stats.compute_sudoku_stats(db, user.id)
     tmt = tetris_multi_stats.compute_tetris_multi_stats(db, user.id)
+    wod = wordoftheday_stats.compute_wordoftheday_stats(db, user.id)
     won_diffs = solitaire_stats.compute_won_difficulties(db, user.id)
-    ach_stats = to_achievement_stats(sol, tet, yut, brk, fcl, won_diffs, mns, sdk, tmt)
+    ach_stats = to_achievement_stats(
+        sol, tet, yut, brk, fcl, won_diffs, mns, sdk, tmt, wod
+    )
     newly = achievement_svc.evaluate_and_unlock(db, user.id, ach_stats)
 
     # XP 적립 — 게임 종류에 따라 amount 결정
@@ -647,6 +666,47 @@ def _record_sudoku(payload: GameComplete, user, db) -> Game:
         lines=payload.lines,
         is_daily=False,
         daily_date=None,
+        completed_at=datetime.now(UTC),
+    )
+    db.add(game)
+    db.flush()
+    return game
+
+
+def _record_wordoftheday(payload: GameComplete, user, db) -> Game:
+    """오늘의 단어 — 정답 맞췄을 때만 호출. moves=추측 횟수, 1일 1회 unique.
+
+    daily_date 필수 (오늘 또는 백날짜). 같은 user_id + 같은 daily_date 중복 기록 차단.
+    """
+    if payload.daily_date is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="오늘의 단어는 daily_date 가 필요합니다.",
+        )
+    if payload.moves is None or payload.moves <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="추측 횟수 (moves) 가 필요합니다.",
+        )
+    existing = db.execute(
+        select(Game).where(
+            Game.user_id == user.id,
+            Game.game_type == "wordoftheday",
+            Game.daily_date == payload.daily_date,
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        # 이미 그 날 기록이 있으면 그대로 반환 — 중복 보고 시 클라이언트 에러 X.
+        return existing
+    game = Game(
+        user_id=user.id,
+        game_type="wordoftheday",
+        difficulty="standard",
+        won=True,  # 정답 맞췄을 때만 보고됨
+        moves=payload.moves,
+        duration_seconds=payload.duration_seconds,
+        is_daily=True,
+        daily_date=payload.daily_date,
         completed_at=datetime.now(UTC),
     )
     db.add(game)

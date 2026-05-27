@@ -66,6 +66,13 @@ const EMPTY_STATS: CombinedStatsPublic = {
     fastest_win_seconds: null,
     best_moves: null,
   },
+  wordoftheday: {
+    total_wins: 0,
+    best_guess_count: null,
+    average_guess_count: 0,
+    current_streak: 0,
+    best_streak: 0,
+  },
 };
 
 function emptyGame(): GamePublic {
@@ -169,6 +176,7 @@ export function guestMockResponse(path: string, method: string): unknown | null 
         { game_type: 'breakout', metric: 'best_score', label: '벽돌깨기 — 최고 점수', higher_is_better: true, entries: [] },
         { game_type: 'solitaire', metric: 'fastest_win', label: '솔리테어 — 가장 빠른 승리', higher_is_better: false, entries: [] },
         { game_type: 'freecell', metric: 'fastest_win', label: 'FreeCell — 가장 빠른 승리', higher_is_better: false, entries: [] },
+        { game_type: 'wordoftheday', metric: 'fewest_moves', label: '오늘의 단어 — 최소 추측 횟수', higher_is_better: false, entries: [] },
         { game_type: 'yutnori', metric: 'wins', label: '윷놀이 — 승리 횟수', higher_is_better: true, entries: [] },
       ],
     };
@@ -180,6 +188,7 @@ export function guestMockResponse(path: string, method: string): unknown | null 
       { game_type: 'freecell', label: 'FreeCell 한 판 플레이' },
       { game_type: 'tetris', label: '테트리스 한 판 플레이' },
       { game_type: 'breakout', label: '벽돌깨기 한 판 플레이' },
+      { game_type: 'wordoftheday', label: '오늘의 단어 정답 맞히기' },
       { game_type: 'yutnori', label: '윷놀이 한 판 플레이' },
     ];
     return missions.map((m) => ({
