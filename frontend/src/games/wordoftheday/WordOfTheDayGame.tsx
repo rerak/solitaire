@@ -115,6 +115,18 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
     saveGuesses(todayDate, guesses);
   }, [todayDate, guesses]);
 
+  // 추측이 추가되거나 제출이 끝날 때마다 입력창에 자동 포커스 →
+  // 사용자가 클릭하지 않아도 바로 다음 단어 입력 가능.
+  // (Enter 키로 form submit 시 button 으로 포커스가 옮겨가는 브라우저 동작 방어)
+  useEffect(() => {
+    if (!todayDate || submitting) return;
+    // RAF 로 layout 후 안전하게 focus.
+    const raf = requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [guesses.length, submitting, todayDate]);
+
   const isWon = guesses.some((g) => g.is_correct);
 
   // 정렬된 추측 — 유사도 내림차순 + 마지막 추측 표시.
@@ -199,10 +211,7 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
         setError(msg);
       } finally {
         setSubmitting(false);
-        // re-render 이후 focus — 그래야 disabled 풀린 input 에 정상 들어감.
-        // input 이 disabled 가 아니더라도 form submit 직후 button 으로 포커스가
-        // 옮겨가는 브라우저 동작 방어용.
-        setTimeout(() => inputRef.current?.focus(), 0);
+        // 포커스 복원은 useEffect 가 guesses.length/submitting 변화 시 처리.
       }
     },
     [input, todayDate, submitting, isWon, guesses],
