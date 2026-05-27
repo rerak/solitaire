@@ -356,6 +356,62 @@ export function Hub2D(props: Hub2DProps) {
 
         {/* 캐릭터 */}
         <CharacterAvatar appearance={appearance} x={pos.x} y={pos.y} facing={facing} />
+
+        {/* 근접 포털 안내 — SVG 안에서 포털 위치 기준으로 그림.
+            상단(y<200) 포털엔 아래에, 그 외엔 위에 표시 → 절대 화면 밖으로
+            안 나가고, 다른 포털과 겹치지 않음. myroom(center) 은 우주선
+            위쪽으로 충분히 띄움. */}
+        {nearbyPortal && (() => {
+          const isMyRoom = nearbyPortal.id === 'myroom';
+          const isTopHalf = nearbyPortal.y < 200;
+          // 안내 박스 박스 중심까지의 오프셋. myroom 은 우주선 SVG 가 크므로 더 위로.
+          const offset = isMyRoom ? -110 : isTopHalf ? 100 : -85;
+          const promptY = nearbyPortal.y + offset;
+          const disabledMsg = '게스트는 이용 불가';
+          return (
+            <g
+              transform={`translate(${nearbyPortal.x}, ${promptY})`}
+              pointerEvents="none"
+              opacity={nearbyPortal.disabled ? 0.75 : 1}
+              className="ds-hub2d__prompt-svg"
+            >
+              <rect
+                x={-100}
+                y={-26}
+                width={200}
+                height={52}
+                rx={10}
+                fill="var(--hub-panel-fill, rgba(8, 4, 16, 0.92))"
+                stroke={nearbyPortal.color}
+                strokeWidth={1.8}
+              />
+              <text
+                y={-2}
+                textAnchor="middle"
+                fill={nearbyPortal.color}
+                fontSize={17}
+                fontWeight={700}
+                fontFamily="var(--font-title, sans-serif)"
+                letterSpacing={2}
+                style={{
+                  textShadow: `0 0 8px ${nearbyPortal.color}`,
+                }}
+              >
+                {nearbyPortal.label}
+              </text>
+              <text
+                y={17}
+                textAnchor="middle"
+                fill="var(--hub-panel-text, rgba(229, 231, 235, 0.9))"
+                fontSize={10}
+                letterSpacing={1}
+                opacity={0.9}
+              >
+                {nearbyPortal.disabled ? disabledMsg : 'E 또는 클릭'}
+              </text>
+            </g>
+          );
+        })()}
       </svg>
 
       {/* 키보드 힌트 — 데스크탑 */}
@@ -364,21 +420,6 @@ export function Hub2D(props: Hub2DProps) {
         <span><kbd>E</kbd> 들어가기</span>
         <span>맵 클릭: 즉시 진입 / 위치 이동</span>
       </div>
-
-      {/* 근접 포털 안내 */}
-      {nearbyPortal && (
-        <div
-          className={`ds-hub2d__prompt${nearbyPortal.disabled ? ' ds-hub2d__prompt--disabled' : ''}`}
-          style={{ borderColor: nearbyPortal.color }}
-        >
-          <span className="ds-hub2d__prompt-name" style={{ color: nearbyPortal.color }}>
-            {nearbyPortal.label}
-          </span>
-          <span className="ds-hub2d__prompt-action">
-            {nearbyPortal.disabled ? '게스트는 멀티 게임을 즐길 수 없습니다' : <><kbd>E</kbd> 또는 클릭</>}
-          </span>
-        </div>
-      )}
     </div>
   );
 }

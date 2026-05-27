@@ -3446,6 +3446,18 @@ body {
   }
 }
 
+/* SVG 안의 포털 안내 박스 — 포털 위치 옆에 동적으로 떠서 다른 포털과
+   겹치지 않음. CSS transform 으로 살짝 떴다 들어옴. */
+.ds-hub2d__prompt-svg {
+  animation: ds-hub2d-prompt-svg-in 220ms ease-out;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes ds-hub2d-prompt-svg-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
 /* =====================================================================
  * 일일 미션 패널 — 게임 허브 상단에 가로로 늘어놓은 칩들.
  * ===================================================================== */
