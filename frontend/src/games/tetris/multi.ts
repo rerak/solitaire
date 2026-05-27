@@ -153,10 +153,15 @@ export class TetrisMultiSocket {
   }
 
   connect(): void {
-    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    // Vite proxy 가 /ws 를 백엔드로 전달. 운영에서는 같은 origin.
+    // 운영 (Vercel) 에서는 VITE_API_URL 이 Render 백엔드 URL — 그쪽으로 직접 WebSocket.
+    //   Vercel 은 WebSocket proxy 를 안 하므로 location.host 로는 백엔드 못 가요.
+    // 로컬 dev 에서는 VITE_API_URL 빈 값 → 상대 경로 → Vite proxy 가 처리.
+    const apiBase = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+    const wsBase = apiBase
+      ? apiBase.replace(/^http(s?):/, 'ws$1:')
+      : `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`;
     const tok = getToken();
-    const base = `${proto}//${location.host}/ws/tetris-multi/${encodeURIComponent(this.code)}`;
+    const base = `${wsBase}/ws/tetris-multi/${encodeURIComponent(this.code)}`;
     const suffix = this.mode === 'spectator' ? '/spectate' : '';
     const params = new URLSearchParams();
     params.set('user_id', String(this.userId));
