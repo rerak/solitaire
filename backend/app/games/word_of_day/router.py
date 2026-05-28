@@ -51,6 +51,12 @@ class HintResponse(BaseModel):
     hints: list[dict]  # [{ rank: 1, similarity: 0.85 }, ...]
 
 
+class NearestResponse(BaseModel):
+    date: str
+    # 정답에 가장 가까운 상위 N개 단어 (rank 1 = 정답 자신).
+    words: list[dict]  # [{ rank: 1, word: "달러", similarity: 1.0 }, ...]
+
+
 def _parse_date(s: Optional[str]) -> date_type:
     if not s:
         return date_type.today()
@@ -122,3 +128,23 @@ def hint(date: Optional[str] = None) -> HintResponse:
             continue
         hints.append({"rank": rank, "similarity": round(sim, 4)})
     return HintResponse(date=d.isoformat(), hints=hints)
+
+
+@router.get("/nearest", response_model=NearestResponse)
+def nearest(date: Optional[str] = None) -> NearestResponse:
+    """정답에 가장 가까운 상위 10개 단어 (rank 1 = 정답 자신).
+
+    정답을 직접 노출하므로 클라이언트는 게임 종료(정답/포기) 후에만 호출한다.
+    (이미 /give-up 으로 정답이 공개되는 흐름이라 노출 수준 동일.)
+    """
+    from .embeddings import get_embeddings
+
+    d = _parse_date(date)
+    target = logic.target_for(d)
+    embs = get_embeddings()
+    pairs = embs.top_n_similar_to(target, n=10)
+    words = [
+        {"rank": i + 1, "word": w, "similarity": round(sim, 4)}
+        for i, (w, sim) in enumerate(pairs)
+    ]
+    return NearestResponse(date=d.isoformat(), words=words)

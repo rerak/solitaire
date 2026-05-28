@@ -20,6 +20,8 @@ export type GuessResult = {
 
 export type Hint = { rank: number; similarity: number };
 
+export type NearestWord = { rank: number; word: string; similarity: number };
+
 // auth:false 로 게스트도 그대로 서버에 도달 (인증 불필요 엔드포인트).
 const NO_AUTH = { auth: false } as const;
 
@@ -43,4 +45,10 @@ export function fetchGiveUp(date?: string): Promise<{ date: string; word: string
 export function fetchHints(date?: string): Promise<{ date: string; hints: Hint[] }> {
   const q = date ? `?date=${encodeURIComponent(date)}` : '';
   return apiRequest(`/api/word-of-day/hint${q}`, NO_AUTH);
+}
+
+/** 정답에 가장 가까운 10개 단어. 게임 종료(정답/포기) 후에만 호출. */
+export function fetchNearest(date?: string): Promise<{ date: string; words: NearestWord[] }> {
+  const q = date ? `?date=${encodeURIComponent(date)}` : '';
+  return apiRequest(`/api/word-of-day/nearest${q}`, NO_AUTH);
 }

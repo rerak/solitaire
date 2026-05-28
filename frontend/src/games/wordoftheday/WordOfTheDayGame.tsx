@@ -16,7 +16,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../shared/components/Button';
 import { PageHeader } from '../../shared/components/PageHeader';
 import { Eyebrow } from '../../shared/components/Badge';
-import { fetchHints, fetchGiveUp, fetchToday, postGuess, type GuessResult, type Hint } from './api';
+import {
+  fetchHints,
+  fetchGiveUp,
+  fetchNearest,
+  fetchToday,
+  postGuess,
+  type GuessResult,
+  type Hint,
+  type NearestWord,
+} from './api';
 import { triggerFx } from '../../shared/fx/effectsBus';
 import { playSfx } from '../../shared/fx/sound';
 import { apiRequest } from '../../shared/api/client';
@@ -73,6 +82,7 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [revealedWord, setRevealedWord] = useState<string | null>(null);
+  const [nearest, setNearest] = useState<NearestWord[] | null>(null);
   const [hints, setHints] = useState<Hint[] | null>(null);
   const [hintsOpen, setHintsOpen] = useState(false);
   const [hintsLoading, setHintsLoading] = useState(false);
@@ -114,6 +124,22 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
     if (!todayDate) return;
     saveGuesses(todayDate, guesses);
   }, [todayDate, guesses]);
+
+  // 게임 종료(정답/포기 → revealedWord 설정) 시 가장 가까운 10개 단어 로드.
+  useEffect(() => {
+    if (!revealedWord || !todayDate || nearest) return;
+    let cancelled = false;
+    fetchNearest(todayDate)
+      .then((r) => {
+        if (!cancelled) setNearest(r.words);
+      })
+      .catch(() => {
+        // 실패해도 게임엔 영향 없음.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [revealedWord, todayDate, nearest]);
 
   // 추측이 추가되거나 제출이 끝날 때마다 입력창에 자동 포커스 →
   // 사용자가 클릭하지 않아도 바로 다음 단어 입력 가능.
@@ -331,6 +357,51 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
                 총 {guesses.length}번 추측에 맞히셨습니다.
               </div>
             )}
+          </div>
+        )}
+
+        {/* 게임 종료 후 — 정답에 가장 가까운 10개 단어 공개. */}
+        {revealedWord && nearest && nearest.length > 0 && (
+          <div
+            className="p-3 mb-4"
+            style={{
+              background: 'var(--color-canvas-elevated)',
+              border: '1px solid var(--color-hairline)',
+            }}
+          >
+            <Eyebrow>정답과 가장 가까운 단어 TOP 10</Eyebrow>
+            <div className="ds-wod-list mt-2">
+              {nearest.map((n) => {
+                const score = toScore(n.similarity);
+                const color = tempColor(n.similarity);
+                const barWidth = Math.max(2, Math.min(100, score));
+                const isAnswer = n.rank === 1;
+                return (
+                  <div
+                    key={n.rank}
+                    className="ds-wod-row"
+                    style={{
+                      borderColor: isAnswer ? 'var(--color-primary)' : 'var(--color-hairline)',
+                      background: 'var(--color-canvas)',
+                    }}
+                  >
+                    <span className="ds-wod-row__order">{n.rank}위</span>
+                    <span
+                      className="ds-wod-row__word"
+                      style={{ color: isAnswer ? 'var(--color-primary)' : undefined }}
+                    >
+                      {n.word}
+                      {isAnswer && ' ✓'}
+                    </span>
+                    <span className="ds-wod-row__score" style={{ color }}>
+                      {score}
+                    </span>
+                    <span className="ds-wod-row__rank" />
+                    <div className="ds-wod-row__bar" style={{ width: `${barWidth}%`, background: color }} />
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
