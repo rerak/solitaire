@@ -59,19 +59,24 @@ function saveGuesses(date: string, guesses: StoredGuess[]): void {
   }
 }
 
-// 유사도 → 0-100 정수 점수. (음수는 0, 양수는 비례)
+// 유사도 → -100 ~ +100 정수 점수 (실제 꼬맨틀과 동일, 음수도 표시).
 function toScore(sim: number): number {
-  return Math.max(0, Math.round(sim * 100));
+  return Math.round(sim * 100);
 }
 
-// 유사도 → 색상 (0=차가운 회색, 100=뜨거운 빨강).
+// 유사도 → 색상 (음수=차가운 파랑, +100=뜨거운 빨강).
 function tempColor(sim: number): string {
-  const s = Math.max(0, Math.min(1, sim));
-  // HSL: 200 (차가운 파랑) → 0 (빨강)
+  const s = Math.max(0, Math.min(1, sim)); // 색은 0~1 구간만 매핑 (음수는 가장 차갑게)
+  // HSL: 220 (차가운 파랑) → 0 (빨강)
   const hue = 220 - s * 220;
   const sat = 30 + s * 60;
   const light = 38 + s * 18;
   return `hsl(${hue}, ${sat}%, ${light}%)`;
+}
+
+// 유사도 막대 너비 (%) — 음수는 0, 양수는 비례.
+function barWidthFor(sim: number): number {
+  return Math.max(0, Math.min(100, Math.round(sim * 100)));
 }
 
 export function WordOfTheDayGame({ onEndGame }: Props) {
@@ -169,7 +174,8 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
     async (e?: React.FormEvent) => {
       if (e) e.preventDefault();
       const word = input.trim();
-      if (!word || !todayDate || submitting || isWon) return;
+      // 정답을 맞힌 뒤에도 계속 추측 가능 (실제 꼬맨틀과 동일) — isWon 가드 제거.
+      if (!word || !todayDate || submitting) return;
 
       // 이미 시도한 단어면 그 자리로 스크롤 + 강조 — 새 요청 X.
       const existing = guesses.find((g) => g.word === word);
@@ -305,8 +311,9 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
         />
 
         <p className="ds-caption mb-4">
-          매일 새로운 단어가 선정됩니다. 비밀 단어와 의미가 가까운 단어를 추측해 정답을 맞춰보세요.
-          유사도 0-100 + 가장 가까운 1,000 단어 안에 들면 순위가 표시됩니다.
+          매일 새로운 단어가 선정됩니다 (한국 시간 자정 교체). 비밀 단어와 의미가 가까운 단어를
+          추측해 정답을 맞춰보세요. 유사도 -100 ~ +100 (의미가 가까울수록 높음) + 가장 가까운
+          1,000 단어 안에 들면 순위가 표시됩니다. 정답을 맞힌 뒤에도 계속 추측할 수 있어요.
           어휘 {vocabSize ? vocabSize.toLocaleString() : '—'} 개.
         </p>
 
@@ -374,7 +381,7 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
               {nearest.map((n) => {
                 const score = toScore(n.similarity);
                 const color = tempColor(n.similarity);
-                const barWidth = Math.max(2, Math.min(100, score));
+                const barWidth = barWidthFor(n.similarity);
                 const isAnswer = n.rank === 1;
                 return (
                   <div
@@ -405,26 +412,25 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
           </div>
         )}
 
-        {!isWon && (
-          <form onSubmit={handleSubmit} className="flex gap-2 mb-2">
-            <input
-              ref={inputRef}
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="단어 입력 (예: 학교)"
-              className="ds-input flex-1"
-              autoFocus
-              // 입력 가능 상태 유지 — disabled 면 focus 가 풀려서 다음 단어를
-              // 바로 못 침. 제출 중에는 button 만 disabled.
-              disabled={!todayDate}
-              maxLength={20}
-            />
-            <Button variant="primary" disabled={!input.trim() || submitting || !todayDate}>
-              {submitting ? '...' : '추측'}
-            </Button>
-          </form>
-        )}
+        {/* 정답을 맞힌 뒤에도 입력창 유지 — 유사도 탐색용 (실제 꼬맨틀과 동일). */}
+        <form onSubmit={handleSubmit} className="flex gap-2 mb-2">
+          <input
+            ref={inputRef}
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={isWon ? '다른 단어로 유사도 더 살펴보기' : '단어 입력 (예: 학교)'}
+            className="ds-input flex-1"
+            autoFocus
+            // 입력 가능 상태 유지 — disabled 면 focus 가 풀려서 다음 단어를
+            // 바로 못 침. 제출 중에는 button 만 disabled.
+            disabled={!todayDate}
+            maxLength={20}
+          />
+          <Button variant="primary" disabled={!input.trim() || submitting || !todayDate}>
+            {submitting ? '...' : '추측'}
+          </Button>
+        </form>
 
         {error && (
           <div className="ds-field-error mb-3" role="alert">
@@ -443,7 +449,7 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
           </div>
         )}
 
-        {lastGuess && !isWon && (
+        {lastGuess && (
           <div
             className="p-3 mb-3"
             style={{
@@ -494,7 +500,7 @@ function GuessRow({
 }) {
   const score = toScore(guess.similarity);
   const color = tempColor(guess.similarity);
-  const barWidth = Math.max(2, Math.min(100, score));
+  const barWidth = barWidthFor(guess.similarity);
   return (
     <div
       className="ds-wod-row"

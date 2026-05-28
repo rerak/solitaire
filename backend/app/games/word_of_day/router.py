@@ -59,7 +59,7 @@ class NearestResponse(BaseModel):
 
 def _parse_date(s: Optional[str]) -> date_type:
     if not s:
-        return date_type.today()
+        return logic.kst_today()
     try:
         return date_type.fromisoformat(s)
     except ValueError:
@@ -70,7 +70,7 @@ def _parse_date(s: Optional[str]) -> date_type:
 def today() -> TodayResponse:
     from .embeddings import get_embeddings
 
-    today_d = date_type.today()
+    today_d = logic.kst_today()
     embs = get_embeddings()
     return TodayResponse(
         date=today_d.isoformat(),

@@ -3,6 +3,7 @@
 
 핵심:
   - 정답 선정: hash(YYYY-MM-DD) % len(targets) → 모든 사용자가 같은 날 같은 단어.
+  - 날짜 기준: 한국 표준시(KST) 자정 = UTC 15:00 에 정답 교체 (실제 꼬맨틀과 동일).
   - 추측 결과: 유사도 (-1.0~1.0) + 순위 (top-1000 안에 있으면 그 순위, 아니면 null).
   - 정답 일치 검사: 정확한 string 매칭.
 """
@@ -10,9 +11,17 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from .embeddings import get_embeddings, get_target_words, get_top_n_cache
+
+# 한국 표준시 — 정답은 KST 자정마다 교체.
+KST = timezone(timedelta(hours=9))
+
+
+def kst_today() -> date:
+    """현재 KST 기준 날짜. 서버 timezone(UTC) 과 무관하게 일관."""
+    return datetime.now(KST).date()
 
 
 @dataclass
