@@ -108,6 +108,16 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
   const stateRef = useRef(state);
   stateRef.current = state;
 
+  // 좌우 이동 DAS/ARR — OS 키 반복(~500ms 지연)에 의존하지 않고 직접 제어.
+  //   DAS (Delayed Auto Shift): 키 누른 뒤 자동 반복 시작까지 지연.
+  //   ARR (Auto Repeat Rate): 자동 반복 간격.
+  // 작게 둘수록 반응 빠르고 부드러움. 표준 테트리스보다 살짝 예민하게.
+  const DAS_MS = 110;
+  const ARR_MS = 28;
+  const dasTimerRef = useRef<number | null>(null);
+  const arrTimerRef = useRef<number | null>(null);
+  const heldDirRef = useRef<-1 | 0 | 1>(0);
+
   const queryClient = useQueryClient();
   const auth = useAuth();
   // 한 판당 시작 시간 — 게임오버 시 elapsed 초 계산용
@@ -137,41 +147,100 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
 
   // 키보드 입력
   useEffect(() => {
+    function clearAutoShift() {
+      if (dasTimerRef.current !== null) {
+        window.clearTimeout(dasTimerRef.current);
+        dasTimerRef.current = null;
+      }
+      if (arrTimerRef.current !== null) {
+        window.clearInterval(arrTimerRef.current);
+        arrTimerRef.current = null;
+      }
+      heldDirRef.current = 0;
+    }
+
+    // dir 방향으로 즉시 1칸 이동 + DAS 후 ARR 간격 자동 반복 시작.
+    function startAutoShift(dir: -1 | 1) {
+      clearAutoShift();
+      heldDirRef.current = dir;
+      setState(tryMove(stateRef.current, dir, 0)); // 첫 이동 즉시
+      dasTimerRef.current = window.setTimeout(() => {
+        arrTimerRef.current = window.setInterval(() => {
+          const s = stateRef.current;
+          if (s.isGameOver || s.isPaused || heldDirRef.current === 0) {
+            clearAutoShift();
+            return;
+          }
+          setState(tryMove(s, heldDirRef.current, 0));
+        }, ARR_MS);
+      }, DAS_MS);
+    }
+
     function handleKey(e: KeyboardEvent) {
       const s = stateRef.current;
       if (s.isGameOver) return;
       // 일시정지 토글은 항상 허용
       if (matchesBinding(e, 'tetris.pause')) {
         e.preventDefault();
+        clearAutoShift();
         setState(togglePause(s));
         return;
       }
       if (s.isPaused) return;
       if (matchesBinding(e, 'tetris.left')) {
         e.preventDefault();
-        setState(tryMove(s, -1, 0));
+        if (e.repeat) return; // OS 반복 무시 — DAS/ARR 로 직접 처리
+        startAutoShift(-1);
       } else if (matchesBinding(e, 'tetris.right')) {
         e.preventDefault();
-        setState(tryMove(s, 1, 0));
+        if (e.repeat) return;
+        startAutoShift(1);
       } else if (matchesBinding(e, 'tetris.down')) {
         e.preventDefault();
         setState(softDrop(s));
       } else if (matchesBinding(e, 'tetris.rotate-cw')) {
         e.preventDefault();
+        if (e.repeat) return; // 회전은 1회씩
         setState(tryRotate(s, 1));
       } else if (matchesBinding(e, 'tetris.rotate-ccw')) {
         e.preventDefault();
+        if (e.repeat) return;
         setState(tryRotate(s, -1));
       } else if (matchesBinding(e, 'tetris.hard-drop')) {
         e.preventDefault();
+        if (e.repeat) return; // 하드드롭 1회씩
         setState(hardDrop(s));
       } else if (matchesBinding(e, 'tetris.hold')) {
         e.preventDefault();
+        if (e.repeat) return;
         setState(holdPiece(s));
       }
     }
+
+    function handleKeyUp(e: KeyboardEvent) {
+      // 누르고 있던 방향키를 떼면 자동 반복 중지.
+      if (matchesBinding(e, 'tetris.left') && heldDirRef.current === -1) {
+        clearAutoShift();
+      } else if (matchesBinding(e, 'tetris.right') && heldDirRef.current === 1) {
+        clearAutoShift();
+      }
+    }
+
+    // 창 포커스 상실 시 자동 반복 중지 — 키 뗀 이벤트를 놓쳐 piece 가
+    // 계속 미끄러지는 stuck-key 버그 방지.
+    function handleBlur() {
+      clearAutoShift();
+    }
+
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleBlur);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleBlur);
+      clearAutoShift();
+    };
   }, []);
 
   // 점수 기반 속도 티어 — 500점마다 한 단계.

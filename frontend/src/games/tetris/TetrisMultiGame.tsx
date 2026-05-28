@@ -110,6 +110,10 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
   const startedRef = useRef(false);
   const lastSentRef = useRef<number>(0);
   const gameOverSentRef = useRef(false);
+  // 좌우 이동 DAS/ARR — 솔로와 동일. OS 키 반복 대신 직접 제어해 부드러운 이동.
+  const dasTimerRef = useRef<number | null>(null);
+  const arrTimerRef = useRef<number | null>(null);
+  const heldDirRef = useRef<-1 | 0 | 1>(0);
   // 직전 라인 수 기록 → 라인 증가 분으로 공격 라인 산출.
   const prevLinesRef = useRef<number>(0);
   // 매치 시작 시각 — duration_seconds 계산용.
@@ -260,8 +264,39 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
     return () => window.clearInterval(id);
   }, [state.level, state.isGameOver, state.isPaused, started]);
 
-  // 키보드
+  // 키보드 — 좌우는 DAS/ARR 직접 제어 (솔로와 동일).
   useEffect(() => {
+    const DAS_MS = 110;
+    const ARR_MS = 28;
+
+    function clearAutoShift() {
+      if (dasTimerRef.current !== null) {
+        window.clearTimeout(dasTimerRef.current);
+        dasTimerRef.current = null;
+      }
+      if (arrTimerRef.current !== null) {
+        window.clearInterval(arrTimerRef.current);
+        arrTimerRef.current = null;
+      }
+      heldDirRef.current = 0;
+    }
+
+    function startAutoShift(dir: -1 | 1) {
+      clearAutoShift();
+      heldDirRef.current = dir;
+      setState(tryMove(stateRef.current, dir, 0));
+      dasTimerRef.current = window.setTimeout(() => {
+        arrTimerRef.current = window.setInterval(() => {
+          const s = stateRef.current;
+          if (s.isGameOver || s.isPaused || !startedRef.current || heldDirRef.current === 0) {
+            clearAutoShift();
+            return;
+          }
+          setState(tryMove(s, heldDirRef.current, 0));
+        }, ARR_MS);
+      }, DAS_MS);
+    }
+
     function onKey(e: KeyboardEvent) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
@@ -269,6 +304,7 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
       const s = stateRef.current;
       if (matchesBinding(e, 'tetris.pause')) {
         e.preventDefault();
+        clearAutoShift();
         setState(togglePause(s));
         return;
       }
@@ -277,29 +313,55 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
       if (!startedRef.current) return;
       if (matchesBinding(e, 'tetris.left')) {
         e.preventDefault();
-        setState(tryMove(s, -1, 0));
+        if (e.repeat) return;
+        startAutoShift(-1);
       } else if (matchesBinding(e, 'tetris.right')) {
         e.preventDefault();
-        setState(tryMove(s, 1, 0));
+        if (e.repeat) return;
+        startAutoShift(1);
       } else if (matchesBinding(e, 'tetris.down')) {
         e.preventDefault();
         setState(softDrop(s));
       } else if (matchesBinding(e, 'tetris.rotate-cw')) {
         e.preventDefault();
+        if (e.repeat) return;
         setState(tryRotate(s, 1));
       } else if (matchesBinding(e, 'tetris.rotate-ccw')) {
         e.preventDefault();
+        if (e.repeat) return;
         setState(tryRotate(s, -1));
       } else if (matchesBinding(e, 'tetris.hard-drop')) {
         e.preventDefault();
+        if (e.repeat) return;
         setState(hardDrop(s));
       } else if (matchesBinding(e, 'tetris.hold')) {
         e.preventDefault();
+        if (e.repeat) return;
         setState(holdPiece(s));
       }
     }
+
+    function onKeyUp(e: KeyboardEvent) {
+      if (matchesBinding(e, 'tetris.left') && heldDirRef.current === -1) {
+        clearAutoShift();
+      } else if (matchesBinding(e, 'tetris.right') && heldDirRef.current === 1) {
+        clearAutoShift();
+      }
+    }
+
+    function onBlur() {
+      clearAutoShift();
+    }
+
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      clearAutoShift();
+    };
   }, []);
 
   const display = useMemo(() => composeDisplay(state), [state]);
