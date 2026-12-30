@@ -14,7 +14,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../shared/components/Button';
-import { PageHeader } from '../../shared/components/PageHeader';
+import { GameAction, GameFrame } from '../../shared/games/GameFrame';
+import { HiOutlineFlag, HiOutlineLightBulb, HiOutlineTrash } from 'react-icons/hi2';
 import { Eyebrow } from '../../shared/components/Badge';
 import {
   fetchHints,
@@ -293,30 +294,61 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
   }, [todayDate]);
 
   return (
-    <div className="ds-page">
-      <div className="ds-page__inner" style={{ maxWidth: 760 }}>
-        <PageHeader
-          eyebrow={todayDate ? `${todayDate}` : ''}
-          title="오늘의 단어"
-          actions={
+    <GameFrame
+      game="wordoftheday"
+      mode={todayDate ?? undefined}
+      onExit={onEndGame}
+      scroll
+      stats={[
+        { label: '추측', value: `${guesses.length}번` },
+        { label: '가장 가까운 점수', value: sortedGuesses.length > 0 ? toScore(sortedGuesses[0].similarity) : '-' },
+        { label: '전체 단어', value: vocabSize ? vocabSize.toLocaleString() : '-' },
+      ]}
+      actions={
+        <>
+          <GameAction
+            primary
+            icon={<HiOutlineLightBulb size={18} />}
+            label={hintsOpen && hints ? '힌트 접기' : '힌트'}
+            onClick={handleShowHints}
+            disabled={hintsLoading || !todayDate}
+          />
+          {!isWon && guesses.length >= 10 && (
             <>
-              <Button variant="secondary" onClick={handleShowHints} disabled={hintsLoading || !todayDate}>
-                {hintsLoading ? '...' : hintsOpen && hints ? '힌트 접기' : '💡 힌트'}
-              </Button>
-              <Button variant="secondary" onClick={onEndGame}>
-                나가기
-              </Button>
+              <GameAction icon={<HiOutlineFlag size={18} />} label="포기하고 정답 보기" onClick={handleGiveUp} />
+              <GameAction icon={<HiOutlineTrash size={18} />} label="기록 지우기" onClick={handleReset} />
             </>
-          }
-        />
-
-        <p className="ds-caption mb-4">
-          매일 새로운 단어가 선정됩니다 (한국 시간 자정 교체). 비밀 단어와 의미가 가까운 단어를
-          추측해 정답을 맞춰보세요. 유사도 -100 ~ +100 (의미가 가까울수록 높음) + 가장 가까운
-          1,000 단어 안에 들면 순위가 표시됩니다. 정답을 맞힌 뒤에도 계속 추측할 수 있어요.
-          어휘 {vocabSize ? vocabSize.toLocaleString() : '—'} 개.
-        </p>
-
+          )}
+        </>
+      }
+      top={
+        <>
+          <form onSubmit={handleSubmit} className="flex gap-2">
+            <input
+              ref={inputRef}
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={isWon ? '다른 단어도 넣어보세요' : '떠오르는 단어를 입력하세요 (예: 학교)'}
+              className="ds-input flex-1"
+              autoFocus
+              // 제출 중에도 입력칸은 열어 둔다 — 포커스가 풀리면 다음 단어를 바로 못 친다.
+              disabled={!todayDate}
+              maxLength={20}
+            />
+            <Button variant="primary" disabled={!input.trim() || submitting || !todayDate}>
+              {submitting ? '...' : '추측'}
+            </Button>
+          </form>
+          {error && (
+            <div className="ds-field-error" role="alert">
+              {error}
+            </div>
+          )}
+        </>
+      }
+    >
+      <div className="ds-wod">
         {hintsOpen && hints && (
           <div
             className="p-3 mb-4"
@@ -412,43 +444,6 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
           </div>
         )}
 
-        {/* 정답을 맞힌 뒤에도 입력창 유지 — 유사도 탐색용 (실제 꼬맨틀과 동일). */}
-        <form onSubmit={handleSubmit} className="flex gap-2 mb-2">
-          <input
-            ref={inputRef}
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={isWon ? '다른 단어로 유사도 더 살펴보기' : '단어 입력 (예: 학교)'}
-            className="ds-input flex-1"
-            autoFocus
-            // 입력 가능 상태 유지 — disabled 면 focus 가 풀려서 다음 단어를
-            // 바로 못 침. 제출 중에는 button 만 disabled.
-            disabled={!todayDate}
-            maxLength={20}
-          />
-          <Button variant="primary" disabled={!input.trim() || submitting || !todayDate}>
-            {submitting ? '...' : '추측'}
-          </Button>
-        </form>
-
-        {error && (
-          <div className="ds-field-error mb-3" role="alert">
-            {error}
-          </div>
-        )}
-
-        {!isWon && guesses.length >= 10 && (
-          <div className="flex gap-2 mb-4">
-            <Button variant="secondary" onClick={handleGiveUp}>
-              포기 (정답 공개)
-            </Button>
-            <Button variant="secondary" onClick={handleReset}>
-              기록 초기화
-            </Button>
-          </div>
-        )}
-
         {lastGuess && (
           <div
             className="p-3 mb-3"
@@ -465,10 +460,7 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
         )}
 
         <div>
-          <div className="ds-eyebrow mb-2 flex items-center justify-between">
-            <span>추측 {guesses.length}개</span>
-            <span style={{ opacity: 0.6, fontSize: 11 }}>유사도 내림차순</span>
-          </div>
+          <div className="ds-eyebrow mb-2">가까운 순서</div>
           {guesses.length === 0 ? (
             <div
               className="p-6 text-center ds-caption"
@@ -485,7 +477,7 @@ export function WordOfTheDayGame({ onEndGame }: Props) {
           )}
         </div>
       </div>
-    </div>
+    </GameFrame>
   );
 }
 
