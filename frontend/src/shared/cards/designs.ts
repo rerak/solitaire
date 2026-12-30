@@ -23,6 +23,17 @@ export type CardDesign = {
 
 export const CARD_DESIGNS: CardDesign[] = [
   {
+    id: 'theme-lattice',
+    name: 'Theme Lattice',
+    tagline: '테마 색을 따라 바뀌는 격자 뒷면, 클래식 앞면',
+    // 테마 변수를 써서 어떤 테마에서도 배경과 구분되고 색이 어울린다.
+    back: `repeating-linear-gradient(45deg, rgba(255,255,255,0.2) 0 1px, transparent 1px 9px),
+           repeating-linear-gradient(-45deg, rgba(255,255,255,0.2) 0 1px, transparent 1px 9px),
+           linear-gradient(145deg, color-mix(in srgb, var(--color-primary) 85%, #14102a), color-mix(in srgb, var(--color-primary) 55%, #14102a))`,
+    face: 'classic',
+    accent: '#a855f7',
+  },
+  {
     id: 'rosso-classic',
     name: 'Rosso Classic',
     tagline: '페라리 대각선 리버리, 전통적인 핍 배치',
@@ -235,7 +246,7 @@ export const CARD_DESIGNS: CardDesign[] = [
   },
 ];
 
-export const DEFAULT_CARD_DESIGN_ID = 'rosso-classic';
+export const DEFAULT_CARD_DESIGN_ID = 'theme-lattice';
 
 function getCardDesign(id: string): CardDesign {
   return CARD_DESIGNS.find((d) => d.id === id) ?? CARD_DESIGNS[0];
