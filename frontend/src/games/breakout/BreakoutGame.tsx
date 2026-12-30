@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { triggerFx } from '../../shared/fx/effectsBus';
 import { playBgm, playSfx } from '../../shared/fx/sound';
-import { Button } from '../../shared/components/Button';
-import { Eyebrow } from '../../shared/components/Badge';
-import { PageHeader } from '../../shared/components/PageHeader';
+import { HiOutlineArrowPath, HiOutlinePause } from 'react-icons/hi2';
+import { GameAction, GameFrame, GamePills } from '../../shared/games/GameFrame';
+import { GamePause, GameResult } from '../../shared/games/GameResult';
 import { matchesBinding } from '../../shared/keybindings';
 import { completeBreakoutGame } from './api';
 import {
@@ -46,6 +46,21 @@ function todaySeed(): number {
   return h;
 }
 
+/** 화면에 보여줄 값만 복사 — 캔버스 상태(ref)는 매 프레임 직접 바뀐다. */
+function snapshot(s: GameState, now: number) {
+  return {
+    phase: s.phase,
+    paused: s.paused,
+    level: s.level,
+    score: s.score,
+    lives: s.lives,
+    combo: s.combo,
+    bricksBroken: s.bricksBroken,
+    itemsCollected: s.itemsCollected,
+    effects: effectsSummary(s.effects, now),
+  };
+}
+
 export function BreakoutGame({ onEndGame }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDaily, setIsDaily] = useState(false);
@@ -60,26 +75,14 @@ export function BreakoutGame({ onEndGame }: Props) {
   const queryClient = useQueryClient();
   const auth = useAuth();
 
-  // React 가 다시 그리도록 트리거하는 가벼운 tick. 캔버스는 ref 로 그리고
-  // HUD 만 60Hz 갱신.
-  const [hudTick, setHudTick] = useState(0);
+  // 캔버스는 ref 로 그리고, 점수/목숨 같은 표시 값만 매 프레임 복사해 온다.
+  const [s, setHud] = useState(() => snapshot(createGame(1), 0));
   const [reportError, setReportError] = useState<string | null>(null);
   const [bestInfo, setBestInfo] = useState<{ best: boolean } | null>(null);
-  // 펫이 너무 자주 dance 하지 않도록 — 5개 깰 때마다 한 번
-  const lastDancedAtRef = useRef(0);
-
   // BGM
   useEffect(() => {
     playBgm('breakout');
   }, []);
-
-  // 벽돌 깨기 콤보 시 펫이 즐거워함 (HUD tick 시점에 체크)
-  useEffect(() => {
-    const broken = stateRef.current.bricksBroken;
-    if (broken - lastDancedAtRef.current >= 5) {
-      lastDancedAtRef.current = broken;
-    }
-  }, [hudTick]);
 
   // ====== 입력 ======
   // 마우스: canvas 위치 추적. 키보드: 좌우 키, 스페이스 (launch/pause).
@@ -224,7 +227,7 @@ export function BreakoutGame({ onEndGame }: Props) {
         s.fxQueue.length = 0;
       }
 
-      setHudTick((v) => (v + 1) % 1024);
+      setHud(snapshot(stateRef.current, now));
       raf = requestAnimationFrame(loop);
     }
     raf = requestAnimationFrame(loop);
@@ -232,7 +235,7 @@ export function BreakoutGame({ onEndGame }: Props) {
   }, []);
 
   // ====== 게임 끝 시 결과 저장 ======
-  const phase = stateRef.current.phase;
+  const phase = s.phase;
   useEffect(() => {
     if (phase !== 'won' && phase !== 'lost') return;
     if (reportedRef.current) return;
@@ -267,6 +270,7 @@ export function BreakoutGame({ onEndGame }: Props) {
   const handleRestart = useCallback(() => {
     setBreakoutSeed(isDaily ? todaySeed() : null);
     stateRef.current = createGame(1);
+    setHud(snapshot(stateRef.current, 0));
     startedAtRef.current = Date.now();
     reportedRef.current = false;
     setReportError(null);
@@ -278,173 +282,114 @@ export function BreakoutGame({ onEndGame }: Props) {
     setIsDaily(next);
     setBreakoutSeed(next ? todaySeed() : null);
     stateRef.current = createGame(1);
+    setHud(snapshot(stateRef.current, 0));
     startedAtRef.current = Date.now();
     reportedRef.current = false;
     setReportError(null);
     setBestInfo(null);
   }
 
-  const s = stateRef.current;
-  const effects = useMemo(
-    () => effectsSummary(s.effects, performance.now()),
-    // hudTick 으로 갱신 트리거
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [hudTick],
-  );
+  function requestPause(paused: boolean) {
+    if (stateRef.current.paused !== paused) inputRef.current.pauseRequested = true;
+  }
+  const over = s.phase === 'won' || s.phase === 'lost';
 
   return (
-    <div className="ds-page">
-      <div className="ds-page__inner" style={{ maxWidth: 980 }}>
-        <PageHeader
-          eyebrow={isDaily ? '📅 일일 챌린지' : `스테이지 ${s.level} / 3`}
-          title="벽돌깨기"
-          actions={
-            <>
-              <Button
-                variant="secondary"
-                onClick={toggleDaily}
-                title="모든 유저가 같은 아이템 드롭을 경험하는 일일 챌린지"
-              >
-                {isDaily ? '일반 모드' : '📅 일일'}
-              </Button>
-              <Button variant="secondary" onClick={handleRestart}>
-                다시 시작
-              </Button>
-              <Button variant="primary" onClick={onEndGame}>
-                그만두기
-              </Button>
-            </>
-          }
-        />
-
-        {/* 상태 바 */}
-        <div
-          className="flex flex-wrap items-center gap-4 mb-4 p-3"
-          style={{
-            background: 'var(--color-canvas-elevated)',
-            border: '1px solid var(--color-hairline)',
+    <GameFrame
+      game="breakout"
+      mode={isDaily ? '오늘의 챌린지' : `스테이지 ${s.level}/3`}
+      onExit={onEndGame}
+      onHelpOpen={() => requestPause(true)}
+      stats={[
+        { label: '점수', value: s.score.toLocaleString('en-US') },
+        {
+          label: '목숨',
+          value: <span style={{ color: '#fb7185' }}>{'♥'.repeat(Math.max(0, s.lives)) || '0'}</span>,
+        },
+        { label: '벽돌', value: s.bricksBroken },
+        { label: '콤보', value: s.combo >= 2 ? `×${s.combo}` : '-' },
+      ]}
+      tools={
+        <GamePills
+          label="방식"
+          value={isDaily ? 'daily' : 'normal'}
+          options={[
+            { value: 'normal', label: '일반' },
+            { value: 'daily', label: '오늘의 챌린지' },
+          ]}
+          onChange={(v) => {
+            if ((v === 'daily') !== isDaily) toggleDaily();
           }}
-        >
-          <StatusItem label="점수" value={s.score.toLocaleString('en-US')} />
-          <StatusItem label="목숨" value={'♥'.repeat(Math.max(0, s.lives))} />
-          <StatusItem label="벽돌" value={`${s.bricksBroken}`} />
-          <StatusItem label="아이템" value={`${s.itemsCollected}`} />
-          {s.combo >= 2 && <StatusItem label="콤보" value={`×${s.combo}`} />}
-          {effects.length > 0 && (
-            <div className="flex items-center gap-2 ml-auto flex-wrap">
-              {effects.map((e, i) => (
-                <span
-                  key={i}
-                  className="ds-badge"
-                  style={{
-                    background: e.color,
-                    color: '#fff',
-                  }}
-                >
-                  {e.label} {e.secondsLeft}s
-                </span>
-              ))}
-            </div>
-          )}
+        />
+      }
+      actions={
+        <>
+          <GameAction
+            icon={<HiOutlinePause size={18} />}
+            label="일시정지"
+            onClick={() => requestPause(true)}
+            disabled={over || s.paused}
+            title="단축키: P"
+          />
+          <GameAction icon={<HiOutlineArrowPath size={18} />} label="새 게임" onClick={handleRestart} />
+        </>
+      }
+      help={<ItemsLegend />}
+      footer={
+        <div className="ds-breakout-effects">
+          {s.effects.map((e, i) => (
+            <span key={i} style={{ background: e.color }}>
+              {e.label} {e.secondsLeft}초
+            </span>
+          ))}
         </div>
-
-        {/* 캔버스 */}
-        <div style={{ position: 'relative' }}>
-          <canvas
-            ref={canvasRef}
-            width={FIELD_W}
-            height={FIELD_H}
-            onMouseMove={handleCanvasMouseMove}
-            onClick={handleCanvasClick}
-            onTouchStart={handleCanvasTouchStart}
-            onTouchMove={handleCanvasTouchMove}
-            onTouchEnd={handleCanvasTouchEnd}
-            onTouchCancel={handleCanvasTouchEnd}
-            style={{
-              display: 'block',
-              width: '100%',
-              maxWidth: 1000,
-              height: 'auto',
-              aspectRatio: `${FIELD_W} / ${FIELD_H}`,
-              background: '#0a0a0e',
-              border: '1px solid var(--color-hairline)',
-              cursor: 'none',
-              touchAction: 'none',
+      }
+      overlay={
+        over ? (
+          <GameResult
+            game="breakout"
+            tone={s.phase === 'won' ? 'win' : 'lose'}
+            title={s.phase === 'won' ? '모두 깼어요!' : '게임 오버'}
+            score={`${s.score.toLocaleString('en-US')}점`}
+            detail={`스테이지 ${s.level} · 벽돌 ${s.bricksBroken}개 · 아이템 ${s.itemsCollected}개`}
+            badge={bestInfo?.best ? '새 최고 점수' : null}
+            error={reportError}
+            primary={{ label: '다시 하기', onClick: handleRestart }}
+            onExit={onEndGame}
+          />
+        ) : s.phase === 'next' ? (
+          <GamePause
+            title={`스테이지 ${s.level} 클리어!`}
+            detail={`지금까지 ${s.score.toLocaleString('en-US')}점`}
+            primary={{
+              label: '다음 스테이지',
+              onClick: () => {
+                inputRef.current.launchRequested = true;
+              },
             }}
           />
-          {(s.phase === 'lost' || s.phase === 'won' || s.paused || s.phase === 'next') && (
-            <Overlay phase={s.phase} state={s} onRestart={handleRestart} bestInfo={bestInfo} error={reportError} />
-          )}
-        </div>
-
-        <ShortcutsPanel />
-        <ItemsLegend />
-      </div>
-    </div>
-  );
-}
-
-// ====== 컨트롤 / 아이템 안내 ======
-
-function KeyCap({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
-  return (
-    <span
-      className="ds-keycap"
-      style={{
-        minWidth: wide ? 64 : 32,
-      }}
+        ) : s.paused ? (
+          <GamePause
+            detail="P 키를 눌러도 계속할 수 있어요."
+            primary={{ label: '계속하기', onClick: () => requestPause(false) }}
+            extra={{ label: '새 게임', onClick: handleRestart }}
+          />
+        ) : null
+      }
     >
-      {children}
-    </span>
-  );
-}
-
-function ShortcutsPanel() {
-  return (
-    <section
-      className="mt-5 p-4"
-      style={{
-        background: 'var(--color-canvas-elevated)',
-        border: '1px solid var(--color-hairline)',
-      }}
-    >
-      <div className="ds-eyebrow mb-3">조작</div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <ShortcutRow label="좌우 이동 (마우스로도 가능)">
-          <KeyCap>←</KeyCap>
-          <KeyCap>→</KeyCap>
-          <span className="ds-caption" style={{ marginLeft: 4 }}>
-            또는
-          </span>
-          <KeyCap>A</KeyCap>
-          <KeyCap>D</KeyCap>
-        </ShortcutRow>
-        <ShortcutRow label="공 발사 · 다음 스테이지">
-          <KeyCap wide>Space</KeyCap>
-          <span className="ds-caption" style={{ marginLeft: 4 }}>
-            또는
-          </span>
-          <KeyCap wide>Click</KeyCap>
-        </ShortcutRow>
-        <ShortcutRow label="일시정지">
-          <KeyCap>P</KeyCap>
-        </ShortcutRow>
-        <ShortcutRow label="레이저 (자동 발사)">
-          <span className="ds-caption">아이템 받으면 자동</span>
-        </ShortcutRow>
-      </div>
-    </section>
-  );
-}
-
-function ShortcutRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <div className="flex items-center gap-1.5">{children}</div>
-      <span className="ds-caption" style={{ marginLeft: 4 }}>
-        {label}
-      </span>
-    </div>
+      <canvas
+        ref={canvasRef}
+        className="ds-breakout-canvas"
+        width={FIELD_W}
+        height={FIELD_H}
+        onMouseMove={handleCanvasMouseMove}
+        onClick={handleCanvasClick}
+        onTouchStart={handleCanvasTouchStart}
+        onTouchMove={handleCanvasTouchMove}
+        onTouchEnd={handleCanvasTouchEnd}
+        onTouchCancel={handleCanvasTouchEnd}
+      />
+    </GameFrame>
   );
 }
 
@@ -458,161 +403,17 @@ function ItemsLegend() {
     { color: '#2997ff', glyph: '↑', name: '레이저', note: '10초 자동 발사' },
   ];
   return (
-    <section
-      className="mt-3 p-4"
-      style={{
-        background: 'var(--color-canvas-elevated)',
-        border: '1px solid var(--color-hairline)',
-      }}
-    >
-      <div className="ds-eyebrow mb-3">아이템 (벽돌 깰 때 떨어짐)</div>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((it) => (
-          <div key={it.name} className="flex items-center gap-3">
-            <span
-              aria-hidden
-              style={{
-                width: 28,
-                height: 28,
-                background: it.color,
-                color: '#0a0a0e',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: 14,
-                borderRadius: 4,
-                boxShadow: `0 0 12px ${it.color}66`,
-                flexShrink: 0,
-              }}
-            >
-              {it.glyph}
-            </span>
-            <div className="flex flex-col leading-tight">
-              <span style={{ fontWeight: 600, fontSize: 14 }}>{it.name}</span>
-              <span className="ds-caption" style={{ fontSize: 12 }}>
-                {it.note}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function StatusItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col leading-tight">
-      <span className="ds-eyebrow">{label}</span>
-      <span
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontSize: 16,
-          fontWeight: 600,
-          color: 'var(--color-ink-on-canvas)',
-        }}
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
-
-function Overlay({
-  phase,
-  state,
-  onRestart,
-  bestInfo,
-  error,
-}: {
-  phase: GameState['phase'] | 'paused';
-  state: GameState;
-  onRestart: () => void;
-  bestInfo: { best: boolean } | null;
-  error: string | null;
-}) {
-  const isPaused = state.paused && state.phase === 'playing';
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 0,
-        background: 'rgba(0,0,0,0.55)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backdropFilter: 'blur(6px)',
-        WebkitBackdropFilter: 'blur(6px)',
-      }}
-    >
-      <div
-        style={{
-          background: 'var(--color-canvas-elevated)',
-          border: '1px solid var(--color-hairline)',
-          padding: '28px 40px',
-          textAlign: 'center',
-          minWidth: 280,
-        }}
-      >
-        {isPaused ? (
-          <>
-            <Eyebrow>일시정지</Eyebrow>
-            <div className="ds-display-sm mt-2">P 키를 다시 누르세요</div>
-          </>
-        ) : phase === 'next' ? (
-          <>
-            <Eyebrow>스테이지 클리어</Eyebrow>
-            <div className="ds-display-sm mt-2">다음 스테이지!</div>
-            <div className="ds-caption mt-3">
-              스페이스 키 또는 클릭으로 진행 — 누적 점수 {state.score.toLocaleString('en-US')}
-            </div>
-          </>
-        ) : phase === 'won' ? (
-          <>
-            <Eyebrow>레이스 우승</Eyebrow>
-            <div className="ds-display-md mt-2" style={{ color: 'var(--color-primary)' }}>
-              모두 클리어
-            </div>
-            <div className="ds-caption mt-3">
-              점수 {state.score.toLocaleString('en-US')} · 벽돌 {state.bricksBroken} · 아이템{' '}
-              {state.itemsCollected}
-            </div>
-            {bestInfo?.best && (
-              <div className="mt-2" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>
-                ✦ 신기록!
-              </div>
-            )}
-            {error && <div className="ds-field-error mt-3">{error}</div>}
-            <div className="mt-5">
-              <Button variant="primary" onClick={onRestart}>
-                다시 시작
-              </Button>
-            </div>
-          </>
-        ) : (
-          // lost
-          <>
-            <Eyebrow>게임 오버</Eyebrow>
-            <div className="ds-display-md mt-2">스테이지 {state.level}</div>
-            <div className="ds-caption mt-3">
-              점수 {state.score.toLocaleString('en-US')} · 벽돌 {state.bricksBroken}
-            </div>
-            {bestInfo?.best && (
-              <div className="mt-2" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>
-                ✦ 신기록!
-              </div>
-            )}
-            {error && <div className="ds-field-error mt-3">{error}</div>}
-            <div className="mt-5">
-              <Button variant="primary" onClick={onRestart}>
-                다시 시작
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
+    <div className="ds-breakout-items">
+      <h3>아이템</h3>
+      {items.map((it) => (
+        <div key={it.name}>
+          <span aria-hidden style={{ background: it.color }}>
+            {it.glyph}
+          </span>
+          <strong>{it.name}</strong>
+          <span>{it.note}</span>
+        </div>
+      ))}
     </div>
   );
 }
