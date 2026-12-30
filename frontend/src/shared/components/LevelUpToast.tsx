@@ -8,7 +8,7 @@ import { playSfx } from '../fx/sound';
 
 const SOURCE_LABEL: Record<string, string> = {
   'solitaire-win': '솔리테어 승리',
-  'solitaire-daily-win': '일일 챌린지 클리어',
+  'solitaire-daily-win': '오늘의 챌린지 클리어',
   'solitaire-loss': '솔리테어 플레이',
   'freecell-win': 'FreeCell 승리',
   'freecell-loss': 'FreeCell 플레이',

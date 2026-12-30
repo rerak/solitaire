@@ -52,7 +52,7 @@ const SUBGROUP_LABEL: Record<string, string> = {
   streaks: '연승',
   speed: '스피드',
   difficulty: '난이도',
-  daily: '일일 챌린지',
+  daily: '오늘의 챌린지',
   freecell: '클리어 기록',
   tetris: '점수와 라인',
   breakout: '점수와 아이템',
