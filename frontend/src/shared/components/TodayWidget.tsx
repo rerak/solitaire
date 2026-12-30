@@ -77,7 +77,7 @@ export function TodayWidget({ onGoDaily, onGoNotifications }: Props) {
         />
         <TodayCard
           icon={<HiOutlineCalendarDays size={20} />}
-          label="데일리 챌린지"
+          label="오늘의 챌린지"
           progress={`${dailyDone}/${dailyTotal}`}
           status={allDailyDone ? '오늘 끝' : '도전 가능'}
           done={allDailyDone}

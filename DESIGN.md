@@ -1,242 +1,63 @@
----
-version: alpha
-name: Modena-Cupertino
-description: A hybrid design language that fuses Apple's museum-grade restraint with Ferrari's cinematic luxury. The canvas is Ferrari's warm near-black (#181818), holding Apple-quiet SF Pro Display headlines and a single, scarce Rosso Corsa (#da291c) for primary action. Secondary interactivity uses Apple Sky-Link Blue (#2997ff). Playing surfaces (cards, panels) borrow Apple's white-canvas + single soft product-shadow vocabulary; CTAs borrow Ferrari's sharp 0px corners and uppercase tracked labels. The result is a quiet, ritualistic luxury surface — a museum gallery parked inside a Ferrari workshop.
+# 디자인 기준
 
-colors:
-  primary: "#da291c"
-  primary-active: "#b01e0a"
-  primary-focus: "#f04438"
-  accent: "#2997ff"
-  accent-on-light: "#0066cc"
-  canvas: "#181818"
-  canvas-elevated: "#1f1f21"
-  canvas-card: "#ffffff"
-  canvas-parchment: "#f5f5f7"
-  ink: "#1d1d1f"
-  ink-on-dark: "#ffffff"
-  body-muted: "#969696"
-  body-muted-soft: "#cccccc"
-  hairline: "#303030"
-  hairline-on-light: "#e0e0e0"
-  card-red: "#da291c"
-  card-black: "#1d1d1f"
-  on-primary: "#ffffff"
-  on-dark: "#ffffff"
-  on-light: "#1d1d1f"
+Rerak Game Land의 모든 게임 화면이 따르는 기준. 새 게임을 추가하거나 화면을 고칠 때 이 문서를 먼저 본다.
 
-typography:
-  display-hero:
-    fontFamily: "'SF Pro Display', system-ui, -apple-system, sans-serif"
-    fontSize: 40px
-    fontWeight: 600
-    lineHeight: 1.1
-    letterSpacing: -0.5px
-  display-md:
-    fontFamily: "'SF Pro Display', system-ui, -apple-system, sans-serif"
-    fontSize: 28px
-    fontWeight: 600
-    lineHeight: 1.15
-    letterSpacing: -0.4px
-  body:
-    fontFamily: "'SF Pro Text', system-ui, -apple-system, sans-serif"
-    fontSize: 15px
-    fontWeight: 400
-    lineHeight: 1.47
-    letterSpacing: -0.2px
-  body-strong:
-    fontFamily: "'SF Pro Text', system-ui, -apple-system, sans-serif"
-    fontSize: 15px
-    fontWeight: 600
-    lineHeight: 1.24
-    letterSpacing: -0.2px
-  caption:
-    fontFamily: "'SF Pro Text', system-ui, -apple-system, sans-serif"
-    fontSize: 12px
-    fontWeight: 400
-    lineHeight: 1.4
-    letterSpacing: -0.12px
-  button-cta:
-    fontFamily: "'SF Pro Text', system-ui, -apple-system, sans-serif"
-    fontSize: 12px
-    fontWeight: 700
-    lineHeight: 1.0
-    letterSpacing: 1.4px
-    textTransform: uppercase
-  button-secondary:
-    fontFamily: "'SF Pro Text', system-ui, -apple-system, sans-serif"
-    fontSize: 13px
-    fontWeight: 500
-    lineHeight: 1.0
-    letterSpacing: 0
-  badge-label:
-    fontFamily: "'SF Pro Text', system-ui, -apple-system, sans-serif"
-    fontSize: 10px
-    fontWeight: 600
-    lineHeight: 1.4
-    letterSpacing: 1.1px
-    textTransform: uppercase
-  card-rank:
-    fontFamily: "'SF Pro Display', system-ui, -apple-system, sans-serif"
-    fontSize: 16px
-    fontWeight: 600
-    lineHeight: 1.0
-    letterSpacing: -0.3px
+## 원칙
 
-rounded:
-  none: 0px
-  xs: 2px
-  sm: 6px
-  md: 10px
-  pill: 9999px
+1. **한 화면에 다 들어온다.** 게임 중에는 페이지를 스크롤하지 않는다. 판은 남은 공간의 폭과 높이 중 더 빠듯한 쪽에 맞춘다.
+2. **보면 무슨 게임인지 안다.** 게임마다 고유한 그림, 이름, 한 줄 목표가 있고 허브, 로비, 게임 화면, 도움말에서 똑같이 보인다.
+3. **항상 다음 갈 곳이 있다.** 나가기 버튼에는 도착하는 곳의 이름을 쓰고, 한 판이 끝나면 다시 하기, 나가기, 다른 게임을 같은 순서로 보여준다.
+4. **게임 중에는 판이 주인공이다.** 메뉴를 숨기고 배경을 어둡게 한다. 강조색 버튼은 화면마다 하나만 쓴다.
 
-spacing:
-  xxs: 4px
-  xs: 8px
-  sm: 12px
-  md: 16px
-  lg: 24px
-  xl: 32px
-  xxl: 48px
-  hero: 80px
+## 화면 흐름
 
-shadows:
-  card: "rgba(0, 0, 0, 0.22) 3px 5px 30px 0"
-  card-resting: "rgba(0, 0, 0, 0.35) 2px 4px 12px 0"
----
+| 지금 화면 | 나가기를 누르면 |
+|---|---|
+| 솔리테어 | 난이도 선택 |
+| 테트리스 (혼자, 2인) | 모드 선택 |
+| 테트리스 관전 | 방 선택 |
+| 윷놀이 | 방 선택 |
+| 그 밖의 게임 | 게임 목록 |
+| 오늘의 챌린지에서 시작한 판 | 오늘의 챌린지 |
 
-## Overview
+## 게임 화면 틀
 
-**Modena × Cupertino** is a deliberate fusion of two luxury design vocabularies — Apple's photography-first museum restraint and Ferrari's cinematic-editorial automotive precision — applied to a quiet single-player game surface.
+`shared/games/GameFrame.tsx` 하나로 그린다. 게임은 아래 자리에 내용만 넣는다.
 
-From **Apple** we take: the obsession with negative space, SF Pro Display headlines with tight tracking, a single soft product-shadow used exclusively to give physical weight to "objects" resting on a surface (here: playing cards), the rule that chrome must recede so content can speak, and the secondary-action vocabulary of a quiet blue.
+| 자리 | 내용 |
+|---|---|
+| 위쪽 | 나가기, 그림, 이름, 목표 / 행동 버튼, 소리, 게임 방법 |
+| `stats`, `tools` | 점수나 시간 / 난이도 선택, 보조 기능 |
+| `children` | 게임 판. 남는 공간을 모두 쓴다 |
+| `notice` | 힌트 같은 짧은 안내. 판 위에 떠서 판 크기를 바꾸지 않는다 |
+| `footer` | 터치 조작 버튼 |
+| `overlay` | `GamePause`, `GameResult` |
 
-From **Ferrari** we take: the warm near-black `{colors.canvas}` (#181818) — never pure black, slightly warm — as the dominant page surface; the scarce, almost ceremonial use of Rosso Corsa `{colors.primary}` (#da291c) reserved for the single most important action; the sharp 0-pixel CTA grammar with uppercase tracked labels; and the rejection of decorative gradients and shadow tiers.
+좁은 화면에서는 행동 버튼이 엄지가 닿는 아래쪽으로 내려간다.
 
-The hybrid expresses itself like this: the **page** is Ferrari (near-black canvas, Rosso CTAs, uppercase nav). The **playing cards** are Apple (white-canvas objects with the single product-shadow, SF Pro rank-glyphs, no decorative chrome). The **interactive vocabulary** is split: primary action = Ferrari sharp red rect; secondary = Apple-quiet outline rect (sharing the same sharp 0px grammar to keep the system coherent). The **win state** triggers a Ferrari "livery-band" — a full Rosso Corsa overlay panel — celebrating the moment with brand voltage.
+### 판 크기 정하기
 
-**Key Characteristics:**
-- Warm near-black canvas (Ferrari) holding white-canvas playing cards (Apple).
-- Single accent: Rosso Corsa, reserved for primary action and victory state.
-- Secondary interactivity: Apple Sky-Link Blue (#2997ff) on dark — used sparingly for inline hints.
-- Sharp 0px CTAs with uppercase tracked labels (Ferrari) — never pills, never rounded.
-- Playing cards carry the system product-shadow as their only elevation.
-- SF Pro Display + SF Pro Text everywhere; weight 500 deliberately absent in the primary ladder (Apple rule: 400 / 600 / 700).
-- Hairline borders for empty pile slots — no fills, no labels except a quiet uppercase caption.
+- 정사각형 판: `ds-fit-square` 클래스. 글자는 `cqmin` 단위로 판에 비례시킨다.
+- 칸 수가 정해진 판: `useElementSize`로 폭과 높이를 재고 칸 크기를 계산한다.
+- 카드 게임: 카드 폭은 폭과 높이 모두로 제한하고, 많이 쌓인 줄은 카드 간격을 좁힌다.
 
-## Colors
+## 새 게임 추가하기
 
-### Brand & Accent
-- **Rosso Corsa** (`{colors.primary}` — #da291c): Primary CTA fill; the win-state livery overlay. Used scarcely — at most one Rosso element on screen at any given time.
-- **Rosso Active** (`{colors.primary-active}` — #b01e0a): Press state.
-- **Rosso Focus** (`{colors.primary-focus}` — #f04438): Keyboard focus ring.
-- **Sky-Link Blue** (`{colors.accent}` — #2997ff): Inline link / hint copy on dark canvas. Apple's dark-tile blue. Optional — only when an inline call-out is needed.
+1. `shared/games/catalog.ts`에 이름, 목표, 조작법, 규칙, 색, 이어서 권할 게임을 적는다.
+2. `shared/games/GameArt.tsx`에 그림을 그린다 (120×80). 로고보다 실제 판의 모습을 단순하게 옮긴다.
+3. 게임을 `GameFrame`으로 감싸고, 끝나면 `GameResult`를 보여준다.
+4. `App.tsx`의 `ENTRY`에 첫 화면을 등록한다.
 
-### Surface
-- **Canvas** (`{colors.canvas}` — #181818): The page floor. Ferrari near-black, warmer than pure black.
-- **Canvas Elevated** (`{colors.canvas-elevated}` — #1f1f21): Card back fill, slightly raised panels.
-- **Canvas Card** (`{colors.canvas-card}` — #ffffff): The face of every playing card. Pure Apple white.
-- **Canvas Parchment** (`{colors.canvas-parchment}` — #f5f5f7): Reserved for a future "light mode". Not used in default surface.
+## 색과 모양
 
-### Text
-- **Ink-on-Dark** (`{colors.ink-on-dark}` — #ffffff): All headlines and primary text on canvas.
-- **Ink** (`{colors.ink}` — #1d1d1f): Black suit pips and rank glyphs on white card faces.
-- **Body Muted** (`{colors.body-muted}` — #969696): Captions on canvas.
-- **Body Muted Soft** (`{colors.body-muted-soft}` — #cccccc): Disabled / deemphasized labels.
+- 색은 `index.css`의 CSS 변수만 쓴다. 테마 8종은 `[data-theme]`으로 바뀌고, `shared/themes/themes.ts`의 미리보기 색과 함께 고쳐야 한다.
+- 게임마다 `accent` 색이 하나 있다. 그림 배경과 모드 표시에만 쓰고 버튼에는 쓰지 않는다.
+- 모서리: 버튼 10px, 카드 14~16px, 대화 상자 18px.
+- 터치 화면의 버튼 높이는 40px 이상.
+- 한글에는 대문자 변환이나 자간 벌리기를 쓰지 않는다.
 
-### Hairlines
-- **Hairline** (`{colors.hairline}` — #303030): 1px borders on empty pile slots and on the secondary button.
+## 문구
 
-### Card Suit Color
-- **Card Red** (`{colors.card-red}` — #da291c): Hearts / diamonds. Same hex as Rosso Corsa — the suit red carries the brand voltage and gives every red card a faint Ferrari association. Intentional reuse.
-- **Card Black** (`{colors.card-black}` — #1d1d1f): Spades / clubs.
-
-## Typography
-
-Single font stack: **SF Pro Display** for display sizes ≥ 24px, **SF Pro Text** for body and UI ≤ 17px. Fallback: `system-ui, -apple-system, sans-serif`.
-
-| Token | Size | Weight | Tracking | Use |
-|---|---|---|---|---|
-| `{typography.display-hero}` | 40 | 600 | -0.5px | Page title |
-| `{typography.display-md}` | 28 | 600 | -0.4px | Win-state headline |
-| `{typography.body}` | 15 | 400 | -0.2px | Default body |
-| `{typography.body-strong}` | 15 | 600 | -0.2px | Inline emphasis |
-| `{typography.caption}` | 12 | 400 | -0.12px | Footer hint line |
-| `{typography.button-cta}` | 12 | 700 | 1.4px (UPPER) | Primary / secondary action labels |
-| `{typography.badge-label}` | 10 | 600 | 1.1px (UPPER) | Pile labels |
-| `{typography.card-rank}` | 16 | 600 | -0.3px | Card rank glyphs |
-
-### Principles
-- **Display tracking is negative.** Apple-tight.
-- **CTA labels are uppercase + 1.4px tracking.** Ferrari-precise.
-- **Weight 500 is deliberately absent** in the primary ladder.
-
-## Shapes
-
-| Token | Value | Use |
-|---|---|---|
-| `{rounded.none}` | 0px | Buttons, win-livery overlay — Ferrari signature |
-| `{rounded.sm}` | 6px | Playing cards, pile slots — the only rounded geometry in the system |
-
-CTAs are sharp 0px (Ferrari). Cards are 6px — automotive-precise but still legible as a physical object. Pile slots match card radius so empty slots read as card-shaped voids.
-
-## Spacing
-
-8px base. Tokens: `{spacing.xxs}` 4 · `{spacing.xs}` 8 · `{spacing.sm}` 12 · `{spacing.md}` 16 · `{spacing.lg}` 24 · `{spacing.xl}` 32 · `{spacing.xxl}` 48 · `{spacing.hero}` 80.
-
-## Elevation & Depth
-
-Two-tier only:
-
-| Level | Treatment | Use |
-|---|---|---|
-| Flat | No shadow, no border | Page canvas |
-| Pile-slot hairline | 1px solid `{colors.hairline}` | Empty stock / waste / foundation / tableau placeholders |
-| Card-resting shadow | `{shadows.card-resting}` (`rgba(0,0,0,0.35) 2px 4px 12px 0`) | Every playing card |
-
-The card-resting shadow is the Apple product-shadow re-tuned for the smaller card surface — keeping the brand grammar (one shadow, applied to "objects on a surface") but scaled appropriately. No second elevation tier exists.
-
-## Components
-
-### `button-primary` — "New game"
-The single Rosso CTA on screen. Background `{colors.primary}`, text `{colors.on-primary}`, typography `{typography.button-cta}` (12 / 700 / 1.4px UPPERCASE), sharp `{rounded.none}` corners, padding 12px × 24px, height 40px. Active: bg → `{colors.primary-active}`, `transform: scale(0.97)`. Focus: 2px solid `{colors.primary-focus}` outline at 3px offset.
-
-### `button-secondary` — "Undo"
-Ghost-rect counterpart. Transparent background, text `{colors.ink-on-dark}`, 1px solid `{colors.hairline}` border, same sharp grammar, same height. Disabled: text drops to `{colors.body-muted-soft}` and border to `{colors.hairline}` at 50% alpha.
-
-### `playing-card`
-Background `{colors.canvas-card}`, text `{colors.card-black}` or `{colors.card-red}` per suit, rounded `{rounded.sm}` (6px), shadow `{shadows.card-resting}`, dimensions 80 × 112px. Top-left rank+suit cluster in `{typography.card-rank}` plus a centered large suit glyph. Bottom-right mirrors the top-left, rotated 180°. No border.
-
-### `playing-card-back`
-Background `{colors.canvas-elevated}` with a subtle Rosso Corsa diagonal pattern — a thin 1px Rosso line every 12px at low opacity, evoking Ferrari livery without shouting. Rounded `{rounded.sm}`. Shadow `{shadows.card-resting}`.
-
-### `pile-slot`
-Empty placeholder. Transparent fill, 1px solid `{colors.hairline}` border, rounded `{rounded.sm}`, dimensions 80 × 112px. Inside, a single `{typography.badge-label}` caption ("A", "↻") in `{colors.body-muted}` at low alpha — visible but receding.
-
-### `win-livery`
-Full-bleed overlay on win. Background `{colors.primary}` at 92% opacity over a dark backdrop blur. Centered stack: "VICTORY" in `{typography.display-md}` UPPERCASE white → a single ghost button ("Play again") inverted against the red. `{rounded.none}`, padding 32 × 48.
-
-## Do's and Don'ts
-
-### Do
-- Keep the page on `{colors.canvas}` (#181818) — never pure black, never gradient.
-- Reserve `{colors.primary}` for exactly two roles: the "New game" CTA and the win-state livery.
-- Use sharp `{rounded.none}` on every button. Use `{rounded.sm}` only on cards and pile slots.
-- Set CTA labels in `{typography.button-cta}` — UPPERCASE 1.4px tracking. Never lowercase a CTA label.
-- Apply `{shadows.card-resting}` to every card. No other element gets a shadow.
-- Let pile slots be hairlines, not fills.
-
-### Don't
-- Don't add a third accent color.
-- Don't round CTAs.
-- Don't bold display copy beyond 600.
-- Don't add gradients, decorative borders, or shadow tiers.
-- Don't use Apple Action Blue (#0066cc) on the dark canvas — use `{colors.accent}` (#2997ff) instead.
-
-## Iteration Guide
-
-1. **Page = Ferrari, cards = Apple.** Every decision picks one of the two donor vocabularies.
-2. **One Rosso element on screen at a time.** Primary CTA visible → no win-livery, and vice versa.
-3. **The card-resting shadow is sacred.** No hover shadows, no drag shadows, no extra tiers.
-4. **Display = SF Pro Display 600 tight. CTA = SF Pro Text 700 UPPER 1.4px. Body = SF Pro Text 400.**
-5. **Empty slots stay hairline.**
+- 무엇을 하면 되는지 바로 알 수 있게 쓴다. 예: "옮길 말을 누르세요".
+- 개발 용어(시드, 덱, 데일리, 허브)는 화면에 쓰지 않는다.
+- 하루 한 번 하는 판은 어디서나 "오늘의 챌린지"라고 부른다.

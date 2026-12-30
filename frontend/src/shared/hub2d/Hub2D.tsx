@@ -422,7 +422,7 @@ export function Hub2D(props: Hub2DProps) {
       <div className="ds-hub2d__hint">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</span>
         <span><kbd>E</kbd> 들어가기</span>
-        <span>맵 클릭: 즉시 진입 / 위치 이동</span>
+        <span>게임을 누르면 바로 시작</span>
       </div>
     </div>
   );

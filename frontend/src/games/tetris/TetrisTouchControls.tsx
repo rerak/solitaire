@@ -70,14 +70,14 @@ export function TetrisTouchControls(props: Props) {
           <TapButton label="⟳" ariaLabel="시계 회전" onAction={props.onRotateCW} disabled={props.disabled} />
         </div>
         <TapButton
-          label="HOLD"
+          label="보관"
           ariaLabel="홀드"
           onAction={props.onHold}
           disabled={props.disabled}
           variant="ghost"
         />
         <TapButton
-          label="DROP ⬇⬇"
+          label="⤓"
           ariaLabel="하드 드롭"
           onAction={props.onHardDrop}
           disabled={props.disabled}

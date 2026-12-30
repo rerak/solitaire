@@ -13,9 +13,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { triggerFx } from '../../shared/fx/effectsBus';
 import { playBgm, playSfx } from '../../shared/fx/sound';
-import { Button } from '../../shared/components/Button';
-import { Eyebrow } from '../../shared/components/Badge';
-import { PageHeader } from '../../shared/components/PageHeader';
+import { HiOutlineArrowPath } from 'react-icons/hi2';
+import { GameAction, GameFrame } from '../../shared/games/GameFrame';
+import { GameResult } from '../../shared/games/GameResult';
 import { completeMatch3Game } from './api';
 import {
   BOARD_SIZE,
@@ -75,7 +75,6 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
   /** 드래그 중인 source / target 셀. UI 강조용. */
   const [dragHover, setDragHover] = useState<{ source: string; target: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
   /** 큰 cascade 발동 시 표시하는 화려한 콤보 텍스트. */
   const [comboLabel, setComboLabel] = useState<string | null>(null);
   const auth = useAuth();
@@ -376,56 +375,59 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
   }, [pendingSwap, cellSize]);
 
   return (
-    <div className="ds-page">
-      <div className="ds-page__inner" style={{ maxWidth: 560 }}>
-        <PageHeader
-          eyebrow={mode === 'daily' ? '오늘의 챌린지' : '매치 퍼즐'}
-          title="로얄 정원"
-          actions={
-            <>
-              <Button variant="ghost-light" onClick={() => setHelpOpen(true)}>? 도움말</Button>
-              <Button variant="secondary" onClick={handleRestart}>새 게임</Button>
-              <Button variant="ghost-light" onClick={onEndGame}>← 허브</Button>
-            </>
-          }
-        />
-
-        <div
-          className="mt-6"
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: 12,
-            marginBottom: 16,
-          }}
-        >
-          <Stat label="점수" value={state.score.toLocaleString('en-US')} />
-          <Stat label="남은 이동" value={`${state.movesLeft} / ${MAX_MOVES}`} />
-          {mode === 'daily' && <Stat label="모드" value="📅" />}
-        </div>
-
-        <div
-          ref={boardRef}
-          role="application"
-          aria-label="로얄 정원 보드"
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerEnd}
-          onPointerCancel={handlePointerEnd}
-          className="ds-match3-board"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: `repeat(${BOARD_SIZE}, 1fr)`,
-            gap: 4,
-            padding: 8,
-            background: 'var(--color-canvas-elevated)',
-            border: '1px solid var(--color-hairline)',
-            borderRadius: 12,
-            aspectRatio: '1 / 1',
-            touchAction: 'none',
-            userSelect: 'none',
-            WebkitUserSelect: 'none',
-          }}
-        >
+    <GameFrame
+      game="match3"
+      mode={mode === 'daily' ? '오늘의 챌린지' : undefined}
+      onExit={onEndGame}
+      stats={[
+        { label: '점수', value: state.score.toLocaleString('en-US') },
+        { label: '남은 이동', value: `${state.movesLeft}/${MAX_MOVES}` },
+      ]}
+      actions={<GameAction icon={<HiOutlineArrowPath size={18} />} label="새 게임" onClick={handleRestart} />}
+      help={<SpecialHelp />}
+      overlay={
+        state.isOver ? (
+          <GameResult
+            game="match3"
+            tone={state.score >= 2500 ? 'win' : 'done'}
+            title={
+              state.score >= 10000
+                ? '마스터 정원사!'
+                : state.score >= 5000
+                  ? '환상적인 점수!'
+                  : state.score >= 2500
+                    ? '잘했어요!'
+                    : '이동을 모두 썼어요'
+            }
+            score={`${state.score.toLocaleString('en-US')}점`}
+            error={reportError}
+            primary={{ label: '다시 하기', onClick: handleRestart }}
+            onExit={onEndGame}
+          />
+        ) : null
+      }
+    >
+      <div
+        ref={boardRef}
+        role="application"
+        aria-label="로얄 정원 보드"
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        className="ds-match3-board ds-fit-square"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(${BOARD_SIZE}, 1fr)`,
+          gap: 4,
+          padding: 8,
+          background: 'var(--color-canvas-elevated)',
+          border: '1px solid var(--color-hairline)',
+          borderRadius: 12,
+          touchAction: 'none',
+          userSelect: 'none',
+          WebkitUserSelect: 'none',
+        }}
+      >
           {state.board.flatMap((row, r) =>
             row.map((tile, c) => {
               const key = `${r},${c}`;
@@ -474,7 +476,7 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
                     background: bg,
                     border: '1px solid rgba(0,0,0,0.12)',
                     borderRadius: 8,
-                    fontSize: 22,
+                    fontSize: 'min(6.4cqmin, 42px)',
                     cursor: busy ? 'default' : 'grab',
                     display: 'flex',
                     alignItems: 'center',
@@ -504,63 +506,8 @@ export function Match3Game({ onEndGame, initialMode = 'classic' }: Props) {
             }),
           )}
         </div>
-
-        <p className="ds-caption mt-3" style={{ textAlign: 'center', opacity: 0.75 }}>
-          타일을 잡고 인접한 방향으로 끌면 swap — 3개 이상 일렬로 만들어 점수를 얻으세요!
-        </p>
-        <div
-          className="ds-caption mt-2"
-          style={{
-            textAlign: 'center',
-            opacity: 0.6,
-            fontSize: 11,
-            lineHeight: 1.6,
-          }}
-        >
-          가로 4개 = <strong style={{ color: 'var(--color-primary)' }}>↕ 세로폭탄</strong> · 세로 4개 ={' '}
-          <strong style={{ color: 'var(--color-primary)' }}>↔ 가로폭탄</strong> · L/T 모양 ={' '}
-          <strong style={{ color: 'var(--color-primary)' }}>✦ 3x3 폭탄</strong> · 5개 ={' '}
-          <strong style={{ color: 'var(--color-primary)' }}>🌈 무지개</strong>
-        </div>
-
-        {state.isOver && (
-          <div
-            className="mt-4"
-            style={{
-              padding: 16,
-              border: '1px solid var(--color-hairline)',
-              borderRadius: 10,
-              background: 'var(--color-surface)',
-              textAlign: 'center',
-            }}
-          >
-            <Eyebrow>{state.score >= 1000 ? '🎉 게임 종료' : '게임 종료'}</Eyebrow>
-            <h3 className="mt-2" style={{ fontSize: 24, fontWeight: 700 }}>
-              {state.score.toLocaleString('en-US')} 점
-            </h3>
-            <p className="ds-caption mt-1">
-              {state.score >= 10000
-                ? '🏆 마스터 정원사!'
-                : state.score >= 5000
-                ? '🌟 환상적인 점수!'
-                : state.score >= 2500
-                ? '👍 잘했어요!'
-                : state.score >= 1000
-                ? '좋아요!'
-                : '한 번 더 도전!'}
-            </p>
-            <div className="mt-3 flex gap-2 justify-center">
-              <Button variant="primary" onClick={handleRestart}>다시 도전</Button>
-              <Button variant="secondary" onClick={onEndGame}>허브로</Button>
-            </div>
-            {reportError && <p className="ds-field-error mt-2">{reportError}</p>}
-          </div>
-        )}
-      </div>
-
       {comboLabel && <ComboBanner text={comboLabel} />}
-      {helpOpen && <HelpModal onClose={() => setHelpOpen(false)} />}
-    </div>
+    </GameFrame>
   );
 }
 
@@ -604,50 +551,10 @@ function ComboBanner({ text }: { text: string }) {
   );
 }
 
-function HelpModal({ onClose }: { onClose: () => void }) {
+function SpecialHelp() {
   return (
-    <div
-      onClick={onClose}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0, 0, 0, 0.72)',
-        backdropFilter: 'blur(6px)',
-        zIndex: 200,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 16,
-      }}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          background: 'var(--color-canvas-elevated)',
-          border: '1px solid var(--color-hairline)',
-          borderRadius: 14,
-          padding: 28,
-          maxWidth: 540,
-          maxHeight: '80vh',
-          overflowY: 'auto',
-          width: '100%',
-          color: 'var(--color-ink-on-canvas)',
-        }}
-      >
-        <h2
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: 22,
-            fontWeight: 800,
-            marginBottom: 6,
-          }}
-        >
-          🌷 특수 캔디 만들기
-        </h2>
-        <p className="ds-caption" style={{ marginBottom: 16 }}>
-          3매치 이상은 사라지지만, 4매치 이상이나 특수 모양으로 매치하면 강력한 특수 캔디가 생깁니다.
-        </p>
-
+    <div className="ds-match3-help">
+      <h3>특수 꽃 만들기</h3>
         <HelpRow
           icon="↔"
           color="#fbbf24"
@@ -673,28 +580,13 @@ function HelpModal({ onClose }: { onClose: () => void }) {
           desc="가로 또는 세로 5개 매치로 생성. 일반 캔디와 swap 하면 그 색 모두 제거."
         />
 
-        <h3
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: 17,
-            fontWeight: 800,
-            marginTop: 20,
-            marginBottom: 8,
-          }}
-        >
-          🔥 특수 캔디 콤보 (둘을 swap)
-        </h3>
+      <h3>특수 꽃 두 개를 맞바꾸면</h3>
         <ComboHint label="↔ + ↕" desc="해당 행 + 열 동시 (십자가)" />
         <ComboHint label="↔ + ↔" desc="가로 두 줄 동시" />
         <ComboHint label="✦ + ✦" desc="6×6 거대 폭발" />
         <ComboHint label="🌈 + 일반" desc="그 색 전부 제거" />
         <ComboHint label="🌈 + 폭탄" desc="그 색 전부를 폭탄으로 바꿔 동시 발동" />
         <ComboHint label="🌈 + 🌈" desc="💥 보드 전체 제거" />
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
-          <Button variant="primary" onClick={onClose}>닫기</Button>
-        </div>
-      </div>
     </div>
   );
 }
@@ -759,29 +651,3 @@ function ComboHint({ label, desc }: { label: string; desc: string }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div
-      style={{
-        flex: 1,
-        background: 'var(--color-surface)',
-        border: '1px solid var(--color-hairline)',
-        borderRadius: 10,
-        padding: '8px 12px',
-        textAlign: 'center',
-      }}
-    >
-      <div className="ds-eyebrow">{label}</div>
-      <div
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontWeight: 700,
-          fontSize: 18,
-          marginTop: 2,
-        }}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}

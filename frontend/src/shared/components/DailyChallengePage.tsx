@@ -16,7 +16,7 @@ import {
   type DailyLeaderboardEntry,
 } from '../api/daily';
 import { Button } from './Button';
-import { Eyebrow } from './Badge';
+import { GameArt } from '../games/GameArt';
 import { PageHeader } from './PageHeader';
 import { Skeleton } from './Skeleton';
 
@@ -64,11 +64,11 @@ export function DailyChallengePage({
     <div className="ds-page">
       <div className="ds-page__inner">
         <PageHeader
-          eyebrow="오늘의 챌린지"
-          title={data ? `데일리 — ${data.date}` : '오늘의 챌린지'}
+          eyebrow={data?.date}
+          title="오늘의 챌린지"
         />
         <p className="ds-caption" style={{ marginTop: 4 }}>
-          매일 모두에게 같은 시드. 친구와 같은 게임으로 경쟁하세요.
+          매일 모두에게 같은 판이 나와요. 하루 한 번, 친구와 같은 조건으로 겨뤄 보세요.
         </p>
         {error && (
           <p className="ds-field-error">데이터를 불러오지 못했습니다.</p>
@@ -117,13 +117,13 @@ function DailyCard({
       : entry.game_type === 'tetris'
       ? `오늘 기록 · ${(entry.score ?? 0).toLocaleString('en-US')}점 · ${entry.lines ?? 0}줄`
       : `오늘 기록 · ${(entry.score ?? 0).toLocaleString('en-US')}점 · 최고 ${entry.lines ?? 0}`
-    : GAME_TAGLINE[gt] ?? '같은 시드로 도전';
+    : GAME_TAGLINE[gt] ?? '모두 같은 조건';
 
   return (
     <section className="ds-daily-card">
       <header className="ds-daily-card__head">
-        <div>
-          <Eyebrow>{entry.game_type === 'solitaire' ? '솔리테어' : '테트리스'} · 데일리</Eyebrow>
+        <GameArt id={gt} className="ds-daily-card__art" />
+        <div style={{ flex: 1, minWidth: 0 }}>
           <h3 className="ds-daily-card__title">{label}</h3>
           <p className="ds-daily-card__status">
             {entry.attempted && entry.game_type === 'solitaire' && entry.won && (

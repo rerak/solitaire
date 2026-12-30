@@ -4,8 +4,16 @@ import { useAuth } from '../../shared/auth/AuthContext';
 import { triggerFx } from '../../shared/fx/effectsBus';
 import { playBgm, playSfx } from '../../shared/fx/sound';
 import { Button } from '../../shared/components/Button';
-import { Eyebrow } from '../../shared/components/Badge';
-import { PageHeader } from '../../shared/components/PageHeader';
+import {
+  HiOutlineArrowPath,
+  HiOutlineArrowUpTray,
+  HiOutlineArrowUturnLeft,
+  HiOutlineLightBulb,
+  HiOutlineSparkles,
+} from 'react-icons/hi2';
+import { GameAction, GameFrame, GamePills } from '../../shared/games/GameFrame';
+import { GameResult } from '../../shared/games/GameResult';
+import { useElementSize } from '../../shared/games/hooks';
 import { CardView } from '../../shared/cards/CardView';
 import { PileSlot } from '../../shared/cards/PileSlot';
 import type { CardDesign } from '../../shared/cards/designs';
@@ -32,36 +40,10 @@ type Props = {
   onEndGame: () => void;
 };
 
-const CARD_W_MAX = 100;
-// FreeCell 은 8 컬럼 — 솔리테어보다 좁아야 함. 360px 모바일에서 카드 코너 라벨이
-// 보이려면 최소 32px 필요. 320px 초소형 폰은 가로 스크롤 허용 (overflow-x: auto wrap).
-const CARD_W_MIN = 32;
-const GAP_RATIO = 0.18;
+const GAP_RATIO = 0.16;
+const ROW_GAP = 14;
 const TABLEAU_OFFSET_RATIO = 0.28;
 const TABLEAU_OFFSET_MIN = 24;
-/** 한 컬럼에 K-2 까지 13장이 깔리는 worst case 까지 자리 확보 */
-const TABLEAU_RESERVED_CARDS = 14;
-
-function useResponsiveCardWidth() {
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const [cardW, setCardW] = useState(CARD_W_MAX);
-  useEffect(() => {
-    const el = wrapperRef.current;
-    if (!el) return;
-    const compute = (w: number) => {
-      // 8 칸 + 7 갭. 한 줄에 모두 들어가야 함.
-      const denom = 8 + 7 * GAP_RATIO;
-      const t = Math.max(CARD_W_MIN, Math.min(CARD_W_MAX, Math.floor(w / denom)));
-      setCardW(t);
-    };
-    compute(el.clientWidth);
-    const ro = new ResizeObserver(([e]) => compute(e.contentRect.width));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return { wrapperRef, cardW };
-}
-
 function useTick(active: boolean): void {
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -93,7 +75,7 @@ export function FreeCellGame({ design, onEndGame }: Props) {
   const queryClient = useQueryClient();
   const auth = useAuth();
 
-  const { wrapperRef, cardW } = useResponsiveCardWidth();
+  const { ref: fitRef, w: fitW, h: fitH } = useElementSize<HTMLDivElement>();
   useTick(!won);
 
   // BGM
@@ -125,12 +107,16 @@ export function FreeCellGame({ design, onEndGame }: Props) {
     prevFoundationCountsRef.current = state.foundations.map((p) => p.length);
   }, [state.foundations]);
 
+  // 카드 크기 — 8줄이 폭에 들어가고, 위아래로도 충분히 펼쳐지는 크기.
+  const cardW = Math.max(
+    30,
+    Math.min(120, Math.floor(Math.min(fitW / (8 + 7 * GAP_RATIO), (fitH - ROW_GAP) / 5.8))),
+  );
   const cardH = Math.round(cardW * (112 / 80));
-  const colGap = Math.max(6, Math.round(cardW * GAP_RATIO));
+  const colGap = Math.max(5, Math.floor(cardW * GAP_RATIO));
   const upOffset = Math.max(TABLEAU_OFFSET_MIN, Math.round(cardH * TABLEAU_OFFSET_RATIO));
   const boardWidth = 8 * cardW + 7 * colGap;
-  const wrapperMax = 8 * CARD_W_MAX + 7 * Math.round(CARD_W_MAX * GAP_RATIO);
-  const tableauHeight = cardH + TABLEAU_RESERVED_CARDS * upOffset;
+  const tableauHeight = Math.max(cardH, fitH - cardH - ROW_GAP);
 
   // ====== 입력 핸들러 ======
 
@@ -313,107 +299,93 @@ export function FreeCellGame({ design, onEndGame }: Props) {
   const supermoveCap = supermoveLimit(state, false);
 
   return (
-    <div className="ds-page">
-      <div ref={wrapperRef} className="ds-page__inner" style={{ maxWidth: wrapperMax }}>
-        <PageHeader
-          eyebrow={isDaily ? '📅 일일 챌린지' : 'FreeCell'}
-          title="프리셀"
-          actions={
-            <>
-              <Button
-                variant="secondary"
-                onClick={toggleDaily}
-                title="모든 유저가 같은 보드를 푸는 일일 챌린지"
-              >
-                {isDaily ? '📅 일반 모드' : '📅 일일 챌린지'}
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={showHint}
-                disabled={won}
-                title="다음 한 수 추천"
-              >
-                💡 힌트 (H)
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={handleUndo}
-                disabled={!history.length || won}
-                title="단축키: R"
-              >
-                되돌리기 (R)
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={toggleAutoCollect}
-                title={
-                  autoCollect
-                    ? '안전한 카드를 자동으로 파운데이션에 보냅니다 — 끄려면 클릭'
-                    : '자동 정리 꺼짐 — 클릭하면 켭니다'
-                }
-                style={{
-                  borderColor: autoCollect ? 'var(--color-primary)' : undefined,
-                  borderWidth: autoCollect ? 2 : 1,
-                }}
-              >
-                {autoCollect ? '🧹 자동 ON' : '🧹 자동 OFF'}
-              </Button>
-              <Button
-                variant="ghost-light"
-                onClick={handleCollectAll}
-                disabled={won}
-                title="가능한 모든 카드를 강제로 파운데이션에 보냅니다"
-              >
-                모두 보내기
-              </Button>
-              <Button variant="secondary" onClick={handleRestart}>
-                다시 시작
-              </Button>
-              <Button variant="primary" onClick={onEndGame}>
-                그만두기
-              </Button>
-            </>
-          }
-        />
-
-        {/* 상태 바 */}
-        <div
-          className="flex flex-wrap items-center gap-4 mb-4 p-3"
-          style={{
-            background: 'var(--color-canvas-elevated)',
-            border: '1px solid var(--color-hairline)',
-          }}
-        >
-          <StatusItem label="시간" value={formatDuration(elapsedSeconds(state))} />
-          <StatusItem label="이동" value={`${state.moves}수`} />
-          <StatusItem
-            label="한 번에 옮기기"
-            value={`최대 ${supermoveCap}장`}
+    <GameFrame
+      game="freecell"
+      onExit={onEndGame}
+      stats={[
+        { label: '시간', value: formatDuration(elapsedSeconds(state)) },
+        { label: '이동', value: `${state.moves}수` },
+        { label: '한 번에', value: `${supermoveCap}장` },
+      ]}
+      tools={
+        <>
+          <GamePills
+            label="방식"
+            value={isDaily ? 'daily' : 'normal'}
+            options={[
+              { value: 'normal', label: '일반' },
+              { value: 'daily', label: '오늘의 챌린지' },
+            ]}
+            onChange={(v) => {
+              if ((v === 'daily') !== isDaily) toggleDaily();
+            }}
           />
-        </div>
-
-        {hint && (
-          <div className="ds-hint-banner" role="status">
-            <span style={{ flex: 1 }}>💡 {hint.reason}</span>
+          <GameAction
+            icon={<HiOutlineSparkles size={16} />}
+            label="자동 올리기"
+            active={autoCollect}
+            onClick={toggleAutoCollect}
+            title="올려도 안전한 카드를 자동으로 올려요"
+          />
+        </>
+      }
+      actions={
+        <>
+          <GameAction
+            primary
+            icon={<HiOutlineLightBulb size={18} />}
+            label="힌트"
+            onClick={showHint}
+            disabled={won}
+            title="단축키: H"
+          />
+          <GameAction
+            icon={<HiOutlineArrowUturnLeft size={18} />}
+            label="되돌리기"
+            onClick={handleUndo}
+            disabled={!history.length || won}
+            title="단축키: R"
+          />
+          <GameAction
+            icon={<HiOutlineArrowUpTray size={18} />}
+            label="모두 올리기"
+            onClick={handleCollectAll}
+            disabled={won}
+            title="올릴 수 있는 카드를 모두 올려요"
+          />
+          <GameAction icon={<HiOutlineArrowPath size={18} />} label="새 게임" onClick={handleRestart} />
+        </>
+      }
+      notice={
+        hint && (
+          <>
+            <span>{hint.reason}</span>
             {hint.kind === 'move' && (
-              <Button variant="secondary" onClick={runHint}>
-                이 수 두기
+              <Button variant="primary" onClick={runHint}>
+                이대로 두기
               </Button>
             )}
-          </div>
-        )}
-
-        {/* 보드 폭이 viewport 보다 크면 가로 스크롤 허용 — 320px 초소형 폰 fallback. */}
-        <div
-          style={{
-            width: '100%',
-            overflowX: boardWidth > 360 ? 'auto' : 'visible',
-            WebkitOverflowScrolling: 'touch',
-          }}
-        >
-        <div className="relative" style={{ width: boardWidth, margin: '0 auto' }}>
-          {/* Top: free cells 4 + foundations 4 */}
-          <div className="flex mb-6" style={{ gap: colGap }}>
+          </>
+        )
+      }
+      overlay={
+        won ? (
+          <GameResult
+            game="freecell"
+            tone="win"
+            title="모두 정리했어요!"
+            score={formatDuration(elapsedSeconds(state))}
+            detail={`${state.moves}수`}
+            error={reportError}
+            primary={{ label: '다시 하기', onClick: handleRestart }}
+            onExit={onEndGame}
+          />
+        ) : null
+      }
+    >
+      <div ref={fitRef} className="ds-game__fit ds-game__fit--top">
+        <div className="relative" style={{ width: boardWidth }}>
+          <div className="flex" style={{ gap: colGap, marginBottom: ROW_GAP }}>
             {[0, 1, 2, 3].map((i) => {
               const dest: FreeCellPileId = { kind: 'free', index: i as 0 | 1 | 2 | 3 };
               const card = state.free[i];
@@ -438,7 +410,7 @@ export function FreeCellGame({ design, onEndGame }: Props) {
                       highlighted={selected?.cardId === card.id}
                     />
                   ) : (
-                    <div className="ds-pile-slot__label">자유</div>
+                    <div className="ds-pile-slot__label">빈칸</div>
                   )}
                 </PileSlot>
               );
@@ -494,6 +466,9 @@ export function FreeCellGame({ design, onEndGame }: Props) {
                 kind: 'tableau',
                 index: i as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7,
               };
+              // 카드가 많이 쌓인 줄은 간격을 좁혀 화면 아래로 넘치지 않게.
+              const offset =
+                col.length > 1 ? Math.min(upOffset, (tableauHeight - cardH) / (col.length - 1)) : upOffset;
               return (
                 <div
                   key={i}
@@ -517,7 +492,7 @@ export function FreeCellGame({ design, onEndGame }: Props) {
                         card={card}
                         design={design}
                         cardW={cardW}
-                        stackOffset={idx * upOffset}
+                        stackOffset={idx * offset}
                         draggable
                         onDragStart={(e, id) => handleDragStart(e, id, dest)}
                         onClick={(id) => handleCardTap(id, dest)}
@@ -531,67 +506,9 @@ export function FreeCellGame({ design, onEndGame }: Props) {
             })}
           </div>
 
-          {won && (
-            <div className="ds-win-overlay">
-              <div className="ds-win-confetti" aria-hidden>
-                {Array.from({ length: 28 }).map((_, i) => {
-                  const left = (i / 28) * 100;
-                  const delay = ((i * 137) % 100) / 100;
-                  const dur = 1.6 + ((i * 53) % 100) / 100;
-                  const drift = (((i * 71) % 100) - 50) / 1.2;
-                  const colors = ['#22d3ee', '#f472b6', '#facc15', '#a855f7', '#22c55e'];
-                  return (
-                    <span
-                      key={i}
-                      className="ds-win-confetti__piece"
-                      style={{
-                        left: `${left}%`,
-                        background: colors[i % colors.length],
-                        animationDelay: `${delay}s`,
-                        animationDuration: `${dur}s`,
-                        ['--drift' as string]: `${drift}px`,
-                      }}
-                    />
-                  );
-                })}
-              </div>
-              <div className="ds-win-overlay__panel">
-                <Eyebrow>레이스 우승</Eyebrow>
-                <div className="ds-display-md" style={{ marginTop: 8 }}>
-                  완료
-                </div>
-                <div
-                  className="mt-4 flex gap-6 text-white"
-                  style={{ fontSize: 14, opacity: 0.92 }}
-                >
-                  <span>{formatDuration(elapsedSeconds(state))}</span>
-                  <span>{state.moves}수</span>
-                </div>
-                {reportError && (
-                  <div className="mt-4 text-sm" style={{ color: '#ffd6d2' }}>
-                    {reportError}
-                  </div>
-                )}
-                <Button
-                  variant="ghost-light"
-                  onClick={handleRestart}
-                  style={{ marginTop: 24 }}
-                >
-                  다시 시작
-                </Button>
-              </div>
-            </div>
-          )}
         </div>
-        </div>
-
-        <p className="ds-caption mt-4">
-          모든 카드가 처음부터 보입니다. 자유 칸 4개에 카드를 임시로 둘 수 있어요. 같은 색이 아닌 한 단계 낮은 카드를
-          쌓고, 같은 무늬끼리 A→K 순서로 파운데이션에 올리세요. 더블클릭하면 자동으로 파운데이션에 보냅니다.{' '}
-          <strong>R</strong> 로 되돌리기. 빈 자유 칸과 빈 컬럼 수에 따라 한 번에 옮길 수 있는 카드 수가 늘어납니다.
-        </p>
       </div>
-    </div>
+    </GameFrame>
   );
 }
 
@@ -601,13 +518,3 @@ function formatDuration(seconds: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function StatusItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col leading-tight">
-      <span className="ds-eyebrow">{label}</span>
-      <span style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 600 }}>
-        {value}
-      </span>
-    </div>
-  );
-}

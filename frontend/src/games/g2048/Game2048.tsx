@@ -3,9 +3,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { triggerFx } from '../../shared/fx/effectsBus';
 import { playBgm, playSfx } from '../../shared/fx/sound';
-import { Button } from '../../shared/components/Button';
-import { Eyebrow } from '../../shared/components/Badge';
-import { PageHeader } from '../../shared/components/PageHeader';
+import {
+  HiOutlineArrowPath,
+  HiOutlineArrowUturnLeft,
+  HiOutlineFilm,
+  HiOutlineStop,
+} from 'react-icons/hi2';
+import { GameAction, GameFrame } from '../../shared/games/GameFrame';
+import { GameResult } from '../../shared/games/GameResult';
 import { complete2048Game } from './api';
 import { BOARD_SIZE, createGame, continueAfterWin, maxTile, tryMove, type Direction, type GameState } from './logic';
 import { loadLastReplay, saveReplay, type Replay2048 } from './replay';
@@ -273,94 +278,82 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
 
   const highest = useMemo(() => maxTile(state), [state]);
 
+  const canContinue = state.hasReached2048 && !state.continued;
+
   return (
-    <div className="ds-page">
-      <div className="ds-page__inner" style={{ maxWidth: 520 }}>
-        <PageHeader
-          eyebrow={mode === 'daily' ? '오늘의 챌린지' : '2048'}
-          title="2048"
-          actions={
-            <>
-              <Button
-                variant="secondary"
-                onClick={handleUndo}
-                disabled={!undoSnapshot || state.isGameOver || !!replayingFrom}
-                title="단축키: Z"
-              >
-                ↩ 되돌리기
-              </Button>
-              <Button variant="secondary" onClick={handleReset}>새 게임</Button>
-              {hasSavedReplay && !replayingFrom && (
-                <Button
-                  variant="ghost-light"
-                  onClick={handlePlayReplay}
-                  title="가장 최근 게임 자동 재생"
-                >
-                  🎬 다시 보기
-                </Button>
-              )}
-              <Button variant="ghost-light" onClick={onEndGame}>← 허브</Button>
-            </>
-          }
-        />
-
-        {replayingFrom && (
-          <div
-            className="mt-4"
-            style={{
-              padding: '10px 14px',
-              background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.18), rgba(34, 211, 238, 0.12))',
-              border: '1.5px solid var(--color-primary)',
-              borderRadius: 8,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              fontSize: 13,
-            }}
-          >
-            <span>🎬 리플레이 재생 중 — 최종 {replayingFrom.score.toLocaleString('en-US')}점 / 최고 {replayingFrom.maxTile}</span>
-            <button
-              type="button"
-              onClick={handleReset}
-              className="ds-btn ds-btn--ghost-light"
-              style={{ padding: '6px 12px', fontSize: 11 }}
-            >
-              중단
-            </button>
-          </div>
-        )}
-
-        <div
-          className="mt-6"
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: 12,
-            marginBottom: 16,
-          }}
-        >
-          <StatChip label="점수" value={state.score.toLocaleString('en-US')} />
-          <StatChip label="최고 타일" value={highest.toLocaleString('en-US')} />
-          {mode === 'daily' && <StatChip label="모드" value="📅 데일리" />}
-        </div>
-
-        <div
-          role="application"
-          aria-label="2048 보드"
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-          style={{
-            padding: 12,
-            background: '#bbada0',
-            borderRadius: 12,
-            display: 'grid',
-            gridTemplateColumns: `repeat(${BOARD_SIZE}, 1fr)`,
-            gap: 10,
-            aspectRatio: '1 / 1',
-            touchAction: 'none',
-          }}
-        >
+    <GameFrame
+      game="g2048"
+      mode={mode === 'daily' ? '오늘의 챌린지' : undefined}
+      onExit={onEndGame}
+      stats={[
+        { label: '점수', value: state.score.toLocaleString('en-US') },
+        { label: '최고 타일', value: highest.toLocaleString('en-US') },
+      ]}
+      tools={
+        replayingFrom ? (
+          <>
+            <span className="ds-game__tag">다시 보는 중 · {replayingFrom.score.toLocaleString('en-US')}점</span>
+            <GameAction icon={<HiOutlineStop size={16} />} label="그만 보기" onClick={handleReset} />
+          </>
+        ) : hasSavedReplay ? (
+          <GameAction icon={<HiOutlineFilm size={16} />} label="지난 판 보기" onClick={handlePlayReplay} />
+        ) : undefined
+      }
+      actions={
+        <>
+          <GameAction
+            primary
+            icon={<HiOutlineArrowUturnLeft size={18} />}
+            label="되돌리기"
+            onClick={handleUndo}
+            disabled={!undoSnapshot || state.isGameOver || !!replayingFrom}
+            title="단축키: Z"
+          />
+          <GameAction icon={<HiOutlineArrowPath size={18} />} label="새 게임" onClick={handleReset} />
+        </>
+      }
+      overlay={
+        state.isGameOver && !replayingFrom ? (
+          <GameResult
+            game="g2048"
+            tone={state.hasReached2048 ? 'win' : 'lose'}
+            title={state.hasReached2048 ? '2048 달성!' : '게임 오버'}
+            score={`${state.score.toLocaleString('en-US')}점`}
+            detail={`최고 타일 ${highest}`}
+            error={reportError}
+            primary={
+              canContinue
+                ? { label: '계속하기', onClick: () => setState((s) => continueAfterWin(s)) }
+                : { label: '다시 하기', onClick: handleReset }
+            }
+            extra={
+              canContinue
+                ? { label: '새 게임', onClick: handleReset }
+                : hasSavedReplay
+                  ? { label: '이 판 다시 보기', onClick: handlePlayReplay }
+                  : null
+            }
+            onExit={onEndGame}
+          />
+        ) : null
+      }
+    >
+      <div
+        className="ds-fit-square"
+        role="application"
+        aria-label="2048 보드"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        style={{
+          padding: 'min(2cqmin, 12px)',
+          background: '#bbada0',
+          borderRadius: 12,
+          display: 'grid',
+          gridTemplateColumns: `repeat(${BOARD_SIZE}, 1fr)`,
+          gap: 'min(1.8cqmin, 10px)',
+          touchAction: 'none',
+        }}
+      >
           {state.board.flatMap((row, y) =>
             row.map((v, x) => {
               const c = tileColor(v);
@@ -387,14 +380,9 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontFamily: 'var(--font-display)',
-                    /* 모바일에서 4x4 셀이 60px 까지 작아지면 30px 폰트가 잘림.
-                       자릿수별 clamp 로 컨테이너 폭에 맞춰 자동 축소. */
+                    /* 판 크기에 비례 — 큰 숫자일수록 작게 해 칸을 넘지 않게. */
                     fontSize:
-                      v >= 1024
-                        ? 'clamp(14px, 5vw, 22px)'
-                        : v >= 128
-                          ? 'clamp(15px, 5.5vw, 26px)'
-                          : 'clamp(16px, 6vw, 30px)',
+                      v >= 1024 ? 'min(6cqmin, 38px)' : v >= 128 ? 'min(7.5cqmin, 46px)' : 'min(9cqmin, 56px)',
                     fontWeight: 700,
                     aspectRatio: '1 / 1',
                     transition: 'background 120ms',
@@ -405,84 +393,8 @@ export function Game2048({ onEndGame, initialMode = 'classic' }: Props) {
               );
             }),
           )}
-        </div>
-
-        <p
-          className="ds-caption"
-          style={{ marginTop: 12, textAlign: 'center', opacity: 0.7 }}
-        >
-          화살표 키 / WASD / 스와이프 — 같은 숫자 두 개가 만나면 합쳐집니다
-        </p>
-
-        {state.isGameOver && (
-          <div
-            className="mt-4"
-            style={{
-              padding: 14,
-              border: '1px solid var(--color-hairline)',
-              borderRadius: 10,
-              background: 'var(--color-surface)',
-              textAlign: 'center',
-            }}
-          >
-            <Eyebrow>{state.hasReached2048 ? '🎉 우승!' : '게임 오버'}</Eyebrow>
-            <h3 className="mt-2" style={{ fontSize: 22, fontWeight: 700 }}>
-              {state.score.toLocaleString('en-US')}점 · 최고 {highest}
-            </h3>
-            {state.hasReached2048 && !state.continued && (
-              <Button
-                variant="primary"
-                onClick={() => setState((s) => continueAfterWin(s))}
-                className="mt-3"
-              >
-                계속 플레이
-              </Button>
-            )}
-            <Button variant="secondary" onClick={handleReset} className="mt-3 ml-2">
-              다시 도전
-            </Button>
-            {!replayingFrom && hasSavedReplay && (
-              <Button
-                variant="ghost-light"
-                onClick={handlePlayReplay}
-                className="mt-3 ml-2"
-              >
-                🎬 이 판 다시 보기
-              </Button>
-            )}
-            {reportError && (
-              <p className="ds-field-error mt-2">{reportError}</p>
-            )}
-          </div>
-        )}
       </div>
-    </div>
+    </GameFrame>
   );
 }
 
-function StatChip({ label, value }: { label: string; value: string }) {
-  return (
-    <div
-      style={{
-        flex: 1,
-        background: 'var(--color-surface)',
-        border: '1px solid var(--color-hairline)',
-        borderRadius: 10,
-        padding: '8px 12px',
-        textAlign: 'center',
-      }}
-    >
-      <div className="ds-eyebrow">{label}</div>
-      <div
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontWeight: 700,
-          fontSize: 22,
-          marginTop: 2,
-        }}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}

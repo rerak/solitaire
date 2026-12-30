@@ -103,7 +103,7 @@ export function MyRoom({ visitingRoomCode, onVisit, onBackHome, onBackToHub }: P
                 </Button>
               )}
               <Button variant="primary" onClick={onBackToHub}>
-                허브로
+                게임 목록
               </Button>
             </>
           }

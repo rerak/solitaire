@@ -6,9 +6,9 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../shared/auth/AuthContext';
-import { Button } from '../../shared/components/Button';
-import { Eyebrow } from '../../shared/components/Badge';
-import { PageHeader } from '../../shared/components/PageHeader';
+import { HiOutlineChatBubbleLeftRight } from 'react-icons/hi2';
+import { GameAction, GameFrame } from '../../shared/games/GameFrame';
+import { useElementSize } from '../../shared/games/hooks';
 import { playBgm, playSfx } from '../../shared/fx/sound';
 import { PIECES } from './pieces';
 import type { Cell, TetrominoType } from './types';
@@ -25,8 +25,6 @@ type Props = {
   onLeave: () => void;
 };
 
-const CELL = 18;
-
 export function TetrisMultiSpectate({ roomCode, onLeave }: Props) {
   const auth = useAuth();
   const userId = auth.user?.id ?? -1;
@@ -40,6 +38,8 @@ export function TetrisMultiSpectate({ roomCode, onLeave }: Props) {
   const [verdictText, setVerdictText] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const { ref: fitRef, w: fitW, h: fitH } = useElementSize<HTMLDivElement>();
 
   const sockRef = useRef<TetrisMultiSocket | null>(null);
 
@@ -98,17 +98,31 @@ export function TetrisMultiSpectate({ roomCode, onLeave }: Props) {
   const nameA = room?.players[0]?.name ?? '플레이어 1';
   const nameB = room?.players[1]?.name ?? '플레이어 2';
 
+  const wide = fitW >= 700;
+  const cell = Math.max(
+    6,
+    Math.min(32, Math.floor(Math.min((fitH - 86) / BOARD_ROWS, (fitW - (wide ? 340 : 76)) / (BOARD_COLS * 2)))),
+  );
+
   return (
-    <div className="ds-page">
-      <div className="ds-page__inner" style={{ maxWidth: 900 }}>
-        <PageHeader
-          eyebrow={`방 ${roomCode} · 관전 모드`}
-          title="대전 관전"
-          actions={<Button variant="primary" onClick={onLeave}>나가기</Button>}
-        />
-
-        {error && <div className="ds-field-error mt-3">{error}</div>}
-
+    <GameFrame
+      game="tetris"
+      mode={`관전 · 방 ${roomCode}`}
+      onExit={onLeave}
+      exitLabel="방 선택"
+      notice={error ?? verdictText}
+      actions={
+        // 넓은 화면에서는 채팅이 항상 보이므로 버튼이 필요 없다.
+        wide ? undefined : (
+          <GameAction
+            icon={<HiOutlineChatBubbleLeftRight size={18} />}
+            label="채팅"
+            active={chatOpen}
+            onClick={() => setChatOpen((v) => !v)}
+          />
+        )
+      }
+    >
         {countdown !== null && (
           <div
             style={{
@@ -138,51 +152,18 @@ export function TetrisMultiSpectate({ roomCode, onLeave }: Props) {
           </div>
         )}
 
-        <div
-          className="mt-4"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: 16,
-            alignItems: 'start',
-          }}
-        >
-          <BoardColumn name={nameA} st={stateA} loser={room?.loser_idx === 0} />
-          <BoardColumn name={nameB} st={stateB} loser={room?.loser_idx === 1} />
+      <div ref={fitRef} className="ds-versus">
+        <BoardColumn name={nameA} st={stateA} loser={room?.loser_idx === 0} cell={cell} />
+        <BoardColumn name={nameB} st={stateB} loser={room?.loser_idx === 1} cell={cell} />
+        <div className={`ds-versus__chat${chatOpen ? ' ds-versus__chat--open' : ''}`}>
+          <ChatPanel
+            messages={chat}
+            spectatorCount={room?.spectator_count ?? 0}
+            onSend={(t) => sockRef.current?.sendChat(t)}
+          />
         </div>
-
-        {verdictText && (
-          <div
-            className="mt-6 p-4"
-            style={{
-              background: 'var(--color-canvas-elevated)',
-              border: '1px solid var(--color-primary)',
-              borderRadius: 10,
-              textAlign: 'center',
-            }}
-          >
-            <Eyebrow>경기 결과</Eyebrow>
-            <h3
-              className="mt-2"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 24,
-                fontWeight: 800,
-                color: 'var(--color-primary)',
-              }}
-            >
-              {verdictText}
-            </h3>
-          </div>
-        )}
-
-        <ChatPanel
-          messages={chat}
-          spectatorCount={room?.spectator_count ?? 0}
-          onSend={(t) => sockRef.current?.sendChat(t)}
-        />
       </div>
-    </div>
+    </GameFrame>
   );
 }
 
@@ -190,10 +171,12 @@ function BoardColumn({
   name,
   st,
   loser,
+  cell,
 }: {
   name: string;
   st: MyState | null;
   loser: boolean;
+  cell: number;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
@@ -219,13 +202,13 @@ function BoardColumn({
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: `repeat(${BOARD_COLS}, ${CELL}px)`,
-                gridTemplateRows: `repeat(${BOARD_ROWS}, ${CELL}px)`,
+                gridTemplateColumns: `repeat(${BOARD_COLS}, ${cell}px)`,
+                gridTemplateRows: `repeat(${BOARD_ROWS}, ${cell}px)`,
                 gap: 1,
               }}
             >
               {(st.board as unknown as Cell[][]).flatMap((row, ry) =>
-                row.map((c, cx) => <MiniCell key={`${ry}-${cx}`} cell={c} size={CELL} />),
+                row.map((c, cx) => <MiniCell key={`${ry}-${cx}`} cell={c} size={cell} />),
               )}
             </div>
           </div>
@@ -298,7 +281,7 @@ function ChatPanel({
 
   return (
     <div
-      className="mt-6"
+      className="ds-chat"
       style={{
         border: '1px solid var(--color-hairline)',
         borderRadius: 10,
@@ -323,7 +306,8 @@ function ChatPanel({
       <div
         ref={listRef}
         style={{
-          maxHeight: 200,
+          flex: 1,
+          minHeight: 0,
           overflowY: 'auto',
           padding: '6px 12px',
           fontSize: 13,

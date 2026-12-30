@@ -64,7 +64,7 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
     <div className="ds-page">
       <div className="ds-page__inner" style={{ maxWidth: 720 }}>
         <PageHeader
-          eyebrow="윷놀이 — 멀티플레이"
+          game="yutnori"
           title={
             mode === 'choose'
               ? '방을 만들거나 친구 방에 참여하세요'
@@ -72,11 +72,7 @@ export function YutnoriLobby({ onJoined, onBackToHub }: Props) {
                 ? '새 방 만들기'
                 : '방 참여하기'
           }
-          actions={
-            <Button variant="secondary" onClick={onBackToHub}>
-              ← 게임 허브로
-            </Button>
-          }
+          onBack={onBackToHub}
         />
 
         {/* 현재 사용자 표시명 — 닉네임은 설정 페이지에서 변경 */}

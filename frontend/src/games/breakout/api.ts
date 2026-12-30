@@ -19,7 +19,8 @@ export function completeBreakoutGame(
 ): Promise<GameCompleteResponse> {
   return apiRequest<GameCompleteResponse>('/api/games/complete', {
     method: 'POST',
-    body: { game_type: 'breakout', ...body },
+    // 서버는 깬 벽돌 수를 lines 로 받는다. 빠지면 기록이 저장되지 않는다.
+    body: { game_type: 'breakout', ...body, lines: body.bricks_broken },
     queueIfOffline: true,
   });
 }
