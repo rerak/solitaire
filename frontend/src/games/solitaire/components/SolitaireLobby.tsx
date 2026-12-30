@@ -47,7 +47,7 @@ export function SolitaireLobby({ onStartGame, onBackToHub }: Props) {
   const dailyError = dailyErrorRaw
     ? dailyErrorRaw instanceof ApiError
       ? dailyErrorRaw.message
-      : '일일 챌린지를 불러오지 못했습니다.'
+      : '오늘의 챌린지를 불러오지 못했습니다.'
     : null;
 
   function handleStartNormal() {
@@ -72,15 +72,9 @@ export function SolitaireLobby({ onStartGame, onBackToHub }: Props) {
     <div className="ds-page">
       <div className="ds-page__inner" style={{ maxWidth: 840 }}>
         <PageHeader
-          eyebrow="클론다이크 솔리테어"
-          title="새 게임"
-          actions={
-            onBackToHub ? (
-              <Button variant="secondary" onClick={onBackToHub}>
-                ← 허브
-              </Button>
-            ) : undefined
-          }
+          game="solitaire"
+          title="난이도를 고르세요"
+          onBack={onBackToHub}
         />
 
         {/* 일일 챌린지 — 컴팩트 한 줄 */}
@@ -181,7 +175,7 @@ function DailyStrip({
         ⭐
       </span>
       <span className="ds-daily-strip__text">
-        <span className="ds-eyebrow">일일 챌린지 — {today}</span>
+        <span className="ds-eyebrow">오늘의 챌린지 — {today}</span>
         <span className="ds-daily-strip__line">
           {isDone
             ? daily?.won

@@ -4,7 +4,13 @@ import { useAuth } from '../../../shared/auth/AuthContext';
 import { triggerFx } from '../../../shared/fx/effectsBus';
 import { playBgm, playSfx } from '../../../shared/fx/sound';
 import { matchesBinding } from '../../../shared/keybindings';
-import { HiOutlineEye, HiOutlineLightBulb, HiOutlineBolt, HiOutlineSparkles } from 'react-icons/hi2';
+import {
+  HiOutlineArrowPath,
+  HiOutlineArrowUturnLeft,
+  HiOutlineBolt,
+  HiOutlineEye,
+  HiOutlineLightBulb,
+} from 'react-icons/hi2';
 import type { CardDesign } from '../../../shared/cards/designs';
 import type { GameState, PileId } from '../types';
 import {
@@ -23,46 +29,21 @@ import { getDifficulty, type Difficulty } from '../difficulty';
 import { completeSolitaireGame } from '../api';
 import type { GameCompleteResponse } from '../../../shared/api/games';
 import { Button } from '../../../shared/components/Button';
-import { PageHeader } from '../../../shared/components/PageHeader';
+import { GameAction, GameFrame } from '../../../shared/games/GameFrame';
+import { GameResult } from '../../../shared/games/GameResult';
+import { useElementSize } from '../../../shared/games/hooks';
 import { CardBack } from '../../../shared/cards/CardBack';
 import { CardView } from '../../../shared/cards/CardView';
 import { PileSlot } from '../../../shared/cards/PileSlot';
-import { WinOverlay } from './WinOverlay';
 
-const CARD_W_MAX = 100;
-// 모바일 좁은 화면(~320px) 에서도 7 컬럼이 들어가도록 min 을 더 낮춤.
-const CARD_W_MIN = 32;
-const GAP_RATIO = 0.2;
+const GAP_RATIO = 0.18;
+const ROW_GAP = 16;
 // 겹친 카드의 노출 영역. rank+suit 코너 표시(폰트+패딩 ~24px) 보다 충분히
 // 커야 뒷장이 무슨 카드인지 한눈에 들어옴.
 const TABLEAU_OFFSET_UP_RATIO = 0.3;
 const TABLEAU_OFFSET_DOWN_RATIO = 0.07;
 // 작은 화면에서도 카드 코너(rank+suit)가 충분히 보이도록 픽셀 단위 최소값.
 const TABLEAU_OFFSET_UP_MIN_PX = 26;
-// 태블로 컬럼이 카드 적재 깊이와 무관하게 항상 이만큼 차지 — 보드가 게임
-// 진행 중 위아래로 출렁이지 않도록 고정.
-const TABLEAU_RESERVED_FACEUP_CARDS = 12;
-
-function useResponsiveCardWidth() {
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const [cardW, setCardW] = useState<number>(CARD_W_MAX);
-
-  useEffect(() => {
-    const el = wrapperRef.current;
-    if (!el) return;
-    const compute = (w: number) => {
-      const denom = 7 + 6 * GAP_RATIO;
-      const target = Math.max(CARD_W_MIN, Math.min(CARD_W_MAX, Math.floor(w / denom)));
-      setCardW(target);
-    };
-    compute(el.clientWidth);
-    const ro = new ResizeObserver(([entry]) => compute(entry.contentRect.width));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  return { wrapperRef, cardW };
-}
 
 function useTick(active: boolean): void {
   const [, setTick] = useState(0);
@@ -85,7 +66,7 @@ export type GameStartOpts = {
 type Props = {
   design: CardDesign;
   startOpts: GameStartOpts;
-  /** 사용자가 "그만두기" 를 눌러 게임 화면을 나갈 때 호출 */
+  /** 사용자가 나가기를 눌러 게임 화면을 나갈 때 호출 */
   onEndGame: () => void;
 };
 
@@ -128,7 +109,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   const recentHintsMovesRef = useRef<number>(-1);
   const [autoPlaying, setAutoPlaying] = useState(false);
 
-  const { wrapperRef, cardW } = useResponsiveCardWidth();
+  const { ref: fitRef, w: fitW, h: fitH } = useElementSize<HTMLDivElement>();
   useTick(!won);
 
   // BGM
@@ -175,15 +156,28 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   }, [state.foundations]);
 
   const diffInfo = getDifficulty(state.difficulty);
+  // 카드 크기 — 7줄이 폭에 들어가고, 위아래로도 충분히 펼쳐지는 크기.
+  const cardW = Math.max(
+    30,
+    Math.min(120, Math.floor(Math.min(fitW / (7 + 6 * GAP_RATIO), (fitH - ROW_GAP) / 5.8))),
+  );
   const cardH = Math.round(cardW * (112 / 80));
-  const colGap = Math.max(6, Math.round(cardW * GAP_RATIO));
+  const colGap = Math.max(6, Math.floor(cardW * GAP_RATIO));
   const upOffset = Math.max(TABLEAU_OFFSET_UP_MIN_PX, Math.round(cardH * TABLEAU_OFFSET_UP_RATIO));
   const downOffset = Math.round(cardH * TABLEAU_OFFSET_DOWN_RATIO);
   const boardWidth = 7 * cardW + 6 * colGap;
-  const wrapperMax = 7 * CARD_W_MAX + 6 * Math.round(CARD_W_MAX * GAP_RATIO);
-  // 모든 태블로 컬럼이 동일한 고정 높이를 유지 — 카드 적재/제거에 따라
-  // 보드 전체가 위아래로 늘었다 줄지 않도록.
-  const tableauHeight = cardH + TABLEAU_RESERVED_FACEUP_CARDS * upOffset;
+  const tableauHeight = Math.max(cardH, fitH - cardH - ROW_GAP);
+
+  /** 카드가 많이 쌓인 줄은 간격을 좁혀 화면 아래로 넘치지 않게 — 뒷면부터 먼저 좁힌다. */
+  function columnOffsets(col: { faceUp: boolean }[]): { up: number; down: number } {
+    const covered = col.slice(0, -1);
+    const ups = covered.filter((c) => c.faceUp).length;
+    const downs = covered.length - ups;
+    const room = tableauHeight - cardH;
+    if (ups * upOffset + downs * downOffset <= room) return { up: upOffset, down: downOffset };
+    const down = Math.min(3, downOffset);
+    return { up: ups > 0 ? Math.min(upOffset, (room - downs * down) / ups) : upOffset, down };
+  }
 
   // 카드/슬롯이 하이라이트 대상인지 빠르게 조회하기 위한 셋
   const highlightedCardId = hint?.kind === 'move' ? hint.sourceCardId : null;
@@ -504,107 +498,103 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
   const recycleLabel = state.recyclesLeft === Infinity ? '∞' : `${state.recyclesLeft}회 남음`;
 
   return (
-    <div className="ds-page">
-      <div ref={wrapperRef} className="ds-page__inner" style={{ maxWidth: wrapperMax }}>
-        <PageHeader
-          eyebrow={state.isDaily ? '일일 챌린지' : '진행 중'}
-          title={`${diffInfo.name} 게임`}
-          actions={
-            <>
-              {/* 자주 쓰는 순서. 강조(primary)는 힌트 하나만 — 나가기는 조용하게. */}
-              <Button
-                variant="primary"
-                onClick={handleHint}
-                disabled={won || autoPlaying}
-                title="단축키: H"
-              >
-                힌트 (H)
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={handleUndo}
-                disabled={!history.length || won || autoPlaying}
-                title="단축키: R"
-              >
-                되돌리기 (R)
-              </Button>
-              <Button variant="secondary" onClick={handleNewGame}>
-                다시 시작
-              </Button>
-              <Button variant="secondary" onClick={onEndGame}>
-                그만두기
-              </Button>
-            </>
-          }
-        />
-
-        {/* 자동 완성 배너 — 모든 카드가 열린 시점부터 노출, 실행 버튼도 여기에 둔다. */}
-        {!won && (canAutoComplete || autoPlaying) && (
-          <div className="ds-solitaire-banner">
-            <span>
-              {autoPlaying
-                ? '자동 완성 중…'
-                : '모든 카드가 열렸어요. 나머지를 한 번에 정리할 수 있습니다.'}
-            </span>
+    <GameFrame
+      game="solitaire"
+      mode={state.isDaily ? '오늘의 챌린지' : diffInfo.name}
+      onExit={onEndGame}
+      stats={[
+        { label: '시간', value: formatDuration(elapsedSeconds(state)) },
+        { label: '이동', value: `${state.moves}수` },
+        { label: '더미 다시 돌리기', value: recycleLabel },
+      ]}
+      tools={
+        <>
+          <ToolButton
+            icon={<HiOutlineEye size={16} />}
+            label="미리보기"
+            count={tokens.peek}
+            title="다음에 나올 카드 3장 보기 (한 판에 1회)"
+            onClick={usePeek}
+            disabled={won || autoPlaying || tokens.peek <= 0}
+          />
+          <ToolButton
+            icon={<HiOutlineLightBulb size={16} />}
+            label="힌트 실행"
+            count={tokens.hintRun}
+            title="힌트대로 한 수 두기 (한 판에 1회)"
+            onClick={useHintRun}
+            disabled={won || autoPlaying || tokens.hintRun <= 0}
+          />
+          <ToolButton
+            icon={<HiOutlineBolt size={16} />}
+            label="자동완성"
+            count={tokens.autoFnd}
+            title="올릴 수 있는 카드를 모두 올리기 (한 판에 1회)"
+            onClick={useAutoFnd}
+            disabled={won || autoPlaying || tokens.autoFnd <= 0 || !canAutoComplete}
+          />
+        </>
+      }
+      actions={
+        <>
+          <GameAction
+            primary
+            icon={<HiOutlineLightBulb size={18} />}
+            label="힌트"
+            onClick={handleHint}
+            disabled={won || autoPlaying}
+            title="단축키: H"
+          />
+          <GameAction
+            icon={<HiOutlineArrowUturnLeft size={18} />}
+            label="되돌리기"
+            onClick={handleUndo}
+            disabled={!history.length || won || autoPlaying}
+            title="단축키: R"
+          />
+          <GameAction icon={<HiOutlineArrowPath size={18} />} label="새 게임" onClick={handleNewGame} />
+        </>
+      }
+      notice={
+        !won && (canAutoComplete || autoPlaying) ? (
+          <>
+            <span>{autoPlaying ? '자동 완성 중…' : '모든 카드가 열렸어요. 한 번에 정리할 수 있어요.'}</span>
             <Button
               variant="primary"
               onClick={handleAutoComplete}
               aria-label={autoPlaying ? '자동 완성 정지' : '자동 완성 시작'}
             >
-              {autoPlaying ? (
-                '정지'
-              ) : (
-                <>
-                  <HiOutlineSparkles size={14} /> 자동 완성
-                </>
-              )}
+              {autoPlaying ? '정지' : '자동 완성'}
             </Button>
-          </div>
-        )}
-
-        {/* 상태 바 — 왼쪽은 진행 정보, 오른쪽은 게임당 1회 쓰는 보조 기능 */}
-        <div className="ds-solitaire-status">
-          <StatusItem label="시간" value={formatDuration(elapsedSeconds(state))} />
-          <StatusItem label="이동" value={`${state.moves}수`} />
-          <StatusItem label={`Draw ${state.drawCount}`} value={`순환 ${recycleLabel}`} />
-          {state.isDaily && (
-            <span className="ds-badge" style={{ background: 'var(--color-primary)' }}>
-              일일 챌린지
-            </span>
-          )}
-          <div className="ds-solitaire-tools">
-            <ToolButton
-              icon={<HiOutlineEye size={16} />}
-              label="미리보기"
-              count={tokens.peek}
-              title="스톡 다음 3장 미리보기 (게임당 1회)"
-              onClick={usePeek}
-              disabled={won || autoPlaying || tokens.peek <= 0}
-            />
-            <ToolButton
-              icon={<HiOutlineLightBulb size={16} />}
-              label="힌트 실행"
-              count={tokens.hintRun}
-              title="힌트의 수를 자동으로 둠 (게임당 1회)"
-              onClick={useHintRun}
-              disabled={won || autoPlaying || tokens.hintRun <= 0}
-            />
-            <ToolButton
-              icon={<HiOutlineBolt size={16} />}
-              label="자동완성"
-              count={tokens.autoFnd}
-              title="가능한 모든 카드를 foundation 으로 (게임당 1회)"
-              onClick={useAutoFnd}
-              disabled={won || autoPlaying || tokens.autoFnd <= 0 || !canAutoComplete}
-            />
-          </div>
-        </div>
-
-        {hintMessage && <div className="ds-solitaire-banner">{hintMessage}</div>}
-
+          </>
+        ) : (
+          hintMessage
+        )
+      }
+      overlay={
+        won ? (
+          <GameResult
+            game="solitaire"
+            tone="win"
+            title="승리!"
+            score={formatDuration(elapsedSeconds(state))}
+            detail={`${state.moves}수`}
+            badge={
+              winResp && winResp.newly_unlocked.length > 0
+                ? `새 도전과제: ${winResp.newly_unlocked.map((a) => a.name).join(', ')}`
+                : null
+            }
+            error={reportError}
+            primary={{ label: '다시 하기', onClick: handleNewGame }}
+            onExit={onEndGame}
+          />
+        ) : null
+      }
+    >
+      <div ref={fitRef} className="ds-game__fit ds-game__fit--top">
         <div className="relative" style={{ width: boardWidth }}>
           {/* Top row */}
-          <div className="flex mb-6" style={{ gap: colGap }}>
+          <div className="flex" style={{ gap: colGap, marginBottom: ROW_GAP }}>
             <div style={{ position: 'relative' }}>
               <PileSlot
                 width={cardW}
@@ -729,6 +719,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                 index: i as 0 | 1 | 2 | 3 | 4 | 5 | 6,
               };
               let offset = 0;
+              const { up, down } = columnOffsets(col);
               // 각 컬럼은 항상 동일한 고정 높이를 차지. 내부 PileSlot 은
               // 빈 슬롯 표시용으로 한 장 크기만 유지하고, 쌓인 카드들은
               // 그 위에 absolute 로 흘러내림.
@@ -760,7 +751,7 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                     {col.map((card, idx) => {
                       const top = offset;
                       if (idx < col.length - 1) {
-                        offset += card.faceUp ? upOffset : downOffset;
+                        offset += card.faceUp ? up : down;
                       }
                       // 비어 있지 않은 컬럼의 강조 표시 — 마지막 카드 위에 outline.
                       // substack 하이라이트 (source + 아래 카드들) 와 겹치지 않게 분리.
@@ -796,23 +787,9 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
             })}
           </div>
 
-          {won && (
-            <WinOverlay
-              onPlayAgain={handleNewGame}
-              newlyUnlocked={winResp?.newly_unlocked.map((a) => a.name) ?? []}
-              durationSeconds={elapsedSeconds(state)}
-              moves={state.moves}
-              error={reportError}
-            />
-          )}
         </div>
-
-        <p className="ds-caption" style={{ marginTop: 24 }}>
-          스톡을 클릭해서 카드를 뽑습니다. 카드를 드래그해 이동하고, 더블클릭하면 파운데이션으로
-          보냅니다. 단축키: <strong>H</strong> 힌트, <strong>R</strong> 되돌리기.
-        </p>
       </div>
-    </div>
+    </GameFrame>
   );
 }
 
@@ -847,13 +824,3 @@ function ToolButton({
   );
 }
 
-function StatusItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col leading-tight">
-      <span className="ds-eyebrow">{label}</span>
-      <span style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 600 }}>
-        {value}
-      </span>
-    </div>
-  );
-}
