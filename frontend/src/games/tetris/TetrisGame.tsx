@@ -6,9 +6,10 @@ import { playBgm, playSfx } from '../../shared/fx/sound';
 import { matchesBinding } from '../../shared/keybindings';
 import { completeTetrisGame } from './api';
 import type { GameCompleteResponse } from '../../shared/api/games';
-import { Button } from '../../shared/components/Button';
-import { Eyebrow } from '../../shared/components/Badge';
-import { PageHeader } from '../../shared/components/PageHeader';
+import { HiOutlineArrowPath, HiOutlinePause } from 'react-icons/hi2';
+import { GameAction, GameFrame } from '../../shared/games/GameFrame';
+import { GamePause, GameResult } from '../../shared/games/GameResult';
+import { useElementSize } from '../../shared/games/hooks';
 import { GARBAGE_COLOR, PIECES } from './pieces';
 import {
   createGame,
@@ -38,37 +39,6 @@ type Props = {
   initialMode?: TetrisMode;
 };
 
-/**
- * 셀 한 칸의 픽셀 크기. 화면 크기에 맞춰 부드럽게 스케일링.
- * 보드(10열) + 좌우 패딩 + 안전 마진을 고려해 viewport width 기반 계산.
- */
-const CELL_DESKTOP = 34;
-const CELL_MAX_MOBILE = 32;
-const CELL_MIN = 18;
-
-function useCellSize(): number {
-  const [size, setSize] = useState(CELL_DESKTOP);
-  useEffect(() => {
-    const compute = () => {
-      const w = window.innerWidth;
-      if (w >= 960) {
-        // 데스크탑 — 사이드바 정보 패널과 함께. 고정 셀 크기.
-        setSize(CELL_DESKTOP);
-        return;
-      }
-      // 모바일/태블릿 — 보드가 화면 폭에 맞춰 줄어든다.
-      // 보드 = 10 셀 + 좌우 패딩 32px. 그 외 페이지 좌우 여백 24px.
-      const usable = Math.max(0, w - 24);
-      const cell = Math.floor((usable - 16) / 10);
-      setSize(Math.max(CELL_MIN, Math.min(CELL_MAX_MOBILE, cell)));
-    };
-    compute();
-    window.addEventListener('resize', compute);
-    return () => window.removeEventListener('resize', compute);
-  }, []);
-  return size;
-}
-
 export type TetrisMode = 'classic' | 'sprint40' | 'marathon100' | 'daily';
 const MODE_TARGET: Record<TetrisMode, number> = {
   classic: Infinity,
@@ -77,10 +47,10 @@ const MODE_TARGET: Record<TetrisMode, number> = {
   daily: Infinity, // 일일은 무한 모드 + 결정적 시드
 };
 const MODE_LABEL: Record<TetrisMode, string> = {
-  classic: '클래식 (무한)',
+  classic: '클래식',
   sprint40: '스프린트 40줄',
   marathon100: '마라톤 100줄',
-  daily: '📅 일일 챌린지',
+  daily: '오늘의 챌린지',
 };
 
 /** 오늘 날짜 → YYYYMMDD 정수. 백엔드 _seed_for() 와 동일한 규칙. */
@@ -98,13 +68,13 @@ function todayDateString(): string {
 }
 
 export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
-  const [mode, setMode] = useState<TetrisMode>(initialMode);
+  const [mode] = useState<TetrisMode>(initialMode);
   const [state, setState] = useState<GameState>(() =>
     createGame(initialMode === 'daily' ? todaySeed() : undefined),
   );
   // 보드 영역 터치 입력 — 스와이프로 이동/드롭, 탭으로 회전.
   const touchStartRef = useRef<{ x: number; y: number; t: number } | null>(null);
-  const cell = useCellSize();
+  const { ref: fitRef, w: fitW, h: fitH } = useElementSize<HTMLDivElement>();
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -266,16 +236,6 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
     setState(createGame(mode === 'daily' ? todaySeed() : undefined));
   }, [mode]);
 
-  function changeMode(m: TetrisMode) {
-    setMode(m);
-    startedAtRef.current = Date.now();
-    reportedRef.current = false;
-    setReportError(null);
-    setSavedInfo(null);
-    setClearTimeMs(0);
-    setState(createGame(m === 'daily' ? todaySeed() : undefined));
-  }
-
   // 라인 클리어 시 펫이 dance — 직전 lines 와 비교 + 시각 효과
   const prevLinesRef = useRef(state.lines);
   const boardWrapRef = useRef<HTMLDivElement | null>(null);
@@ -346,76 +306,85 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
 
   const display = useMemo(() => composeDisplay(state), [state]);
 
+  // 판 = 20줄 × 10칸. 남은 높이와 폭 중 더 빠듯한 쪽에 맞춘다.
+  const narrow = fitW < 560;
+  const side = narrow ? 64 : 124;
+  const cell = Math.max(
+    10,
+    Math.min(38, Math.floor(Math.min((fitH - 29) / BOARD_ROWS, (fitW - 2 * side - (narrow ? 45 : 77)) / BOARD_COLS))),
+  );
+  const previewSize = narrow ? 48 : 92;
+  const target = MODE_TARGET[mode];
+  const pause = () => setState((s) => (s.isPaused || s.isGameOver ? s : togglePause(s)));
+  const resume = () => setState((s) => (s.isPaused ? togglePause(s) : s));
+
   return (
-    <div className="ds-page">
-      <div className="ds-page__inner" style={{ maxWidth: 720 }}>
-        <PageHeader
-          eyebrow={`모드 — ${MODE_LABEL[mode]}`}
-          title="테트리스"
-          actions={
-            <>
-              <Button
-                variant="secondary"
-                onClick={() => setState(togglePause(state))}
-                disabled={state.isGameOver}
-              >
-                {state.isPaused ? '계속하기' : '일시정지'}
-              </Button>
-              <Button variant="secondary" onClick={handleRestart}>
-                다시 시작
-              </Button>
-              <Button variant="primary" onClick={onEndGame}>
-                그만두기
-              </Button>
-            </>
-          }
+    <GameFrame
+      game="tetris"
+      mode={MODE_LABEL[mode]}
+      onExit={onEndGame}
+      onHelpOpen={pause}
+      stats={[
+        { label: '점수', value: state.score.toLocaleString('en-US') },
+        { label: '줄', value: target === Infinity ? state.lines : `${state.lines}/${target}` },
+        { label: '레벨', value: state.level },
+        { label: '속도', value: `${speedMultiplier(state.level, tier).toFixed(1)}×` },
+      ]}
+      actions={
+        <>
+          <GameAction
+            icon={<HiOutlinePause size={18} />}
+            label="일시정지"
+            onClick={pause}
+            disabled={state.isGameOver || state.isPaused}
+            title="단축키: P"
+          />
+          <GameAction icon={<HiOutlineArrowPath size={18} />} label="새 게임" onClick={handleRestart} />
+        </>
+      }
+      footer={
+        <TetrisTouchControls
+          disabled={state.isGameOver || state.isPaused}
+          onLeft={() => setState((s) => tryMove(s, -1, 0))}
+          onRight={() => setState((s) => tryMove(s, 1, 0))}
+          onSoftDrop={() => setState((s) => softDrop(s))}
+          onHardDrop={() => setState((s) => hardDrop(s))}
+          onRotateCW={() => setState((s) => tryRotate(s, 1))}
+          onRotateCCW={() => setState((s) => tryRotate(s, -1))}
+          onHold={() => setState((s) => holdPiece(s))}
         />
-
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 8,
-            marginBottom: 16,
-            alignItems: 'center',
-          }}
-        >
-          {(['classic', 'sprint40', 'marathon100', 'daily'] as TetrisMode[]).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => changeMode(m)}
-              className="ds-btn ds-btn--secondary"
-              style={{
-                padding: '6px 12px',
-                borderColor: mode === m ? 'var(--color-primary)' : undefined,
-                borderWidth: mode === m ? 2 : 1,
-              }}
-            >
-              {MODE_LABEL[m]}
-            </button>
-          ))}
-          {mode !== 'classic' && (
-            <span
-              className="ds-caption"
-              style={{
-                flexBasis: '100%',
-                marginTop: 4,
-                fontSize: 12,
-              }}
-            >
-              목표: {MODE_TARGET[mode]}줄 · 진행: {state.lines}/{MODE_TARGET[mode]}
-            </span>
-          )}
-        </div>
-
-        <div className="ds-tetris-layout">
-          {/* 보드 wrapper — 안쪽 .ds-tetris-board (Board 컴포넌트) 를 가운데 정렬.
-              wrap 클래스가 .ds-tetris-board 와 다른 이름이어야 grid display 가 안 깨짐. */}
+      }
+      overlay={
+        state.isGameOver ? (
+          <GameResult
+            game="tetris"
+            tone={clearTimeMs > 0 ? 'win' : 'lose'}
+            title={clearTimeMs > 0 ? '클리어!' : '게임 오버'}
+            score={clearTimeMs > 0 ? formatClearTime(clearTimeMs) : `${state.score.toLocaleString('en-US')}점`}
+            detail={`${state.lines}줄 · 레벨 ${state.level}`}
+            badge={savedInfo?.best ? '새 최고 점수' : null}
+            error={reportError}
+            primary={{ label: '다시 하기', onClick: handleRestart }}
+            onExit={onEndGame}
+          />
+        ) : state.isPaused ? (
+          <GamePause
+            detail="P 키를 눌러도 계속할 수 있어요."
+            primary={{ label: '계속하기', onClick: resume }}
+            extra={{ label: '새 게임', onClick: handleRestart }}
+          />
+        ) : null
+      }
+    >
+      <div ref={fitRef} className="ds-game__fit">
+        <div className="ds-tetris-stage">
+          <div className="ds-tetris-side" style={{ width: side }}>
+            <HoldPreview type={state.hold} used={state.holdUsedThisTurn} size={previewSize} />
+            {state.combo >= 2 && <ComboMeter combo={state.combo} />}
+          </div>
           <div
-            className="relative ds-tetris-board-wrap"
             ref={boardWrapRef}
-            // 모바일 스와이프 — 보드 자체에서 좌/우/아래/위 swipe = move/소프트드롭/회전, 탭 = 회전, 길게 = 하드드롭
+            // 모바일 스와이프 — 좌/우 이동, 아래 소프트 드롭, 위 하드 드롭, 탭 회전
             onTouchStart={(e) => {
               const t = e.touches[0];
               touchStartRef.current = { x: t.clientX, y: t.clientY, t: Date.now() };
@@ -427,26 +396,15 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
               const t = e.changedTouches[0];
               const dx = t.clientX - start.x;
               const dy = t.clientY - start.y;
-              const dt = Date.now() - start.t;
               const absX = Math.abs(dx);
               const absY = Math.abs(dy);
-              // 짧은 탭 — 회전
-              if (Math.max(absX, absY) < 16 && dt < 300) {
+              if (Math.max(absX, absY) < 16 && Date.now() - start.t < 300) {
                 setState((s) => tryRotate(s, 1));
-                return;
-              }
-              // 빠른 위 스와이프 — 하드 드롭
-              if (dy < -40 && absY > absX) {
+              } else if (dy < -40 && absY > absX) {
                 setState((s) => hardDrop(s));
-                return;
-              }
-              // 아래 스와이프 — 소프트 드롭
-              if (dy > 20 && absY > absX) {
+              } else if (dy > 20 && absY > absX) {
                 setState((s) => softDrop(s));
-                return;
-              }
-              // 좌/우 스와이프 — 이동 (큰 스와이프면 여러 칸)
-              if (absX > 20) {
+              } else if (absX > 20) {
                 const steps = Math.min(5, Math.floor(absX / 30) + 1);
                 const dir = dx > 0 ? 1 : -1;
                 setState((s) => {
@@ -459,104 +417,13 @@ export function TetrisGame({ onEndGame, initialMode = 'classic' }: Props) {
             style={{ touchAction: 'none' }}
           >
             <Board cells={display} cellSize={cell} />
-
-            {state.isPaused && !state.isGameOver && (
-              <Overlay title="일시정지" subtitle="P 키로 계속" />
-            )}
-            {state.isGameOver && (
-              <Overlay
-                title={clearTimeMs > 0 ? '🏁 클리어!' : '게임 오버'}
-                subtitle={
-                  clearTimeMs > 0
-                    ? `${MODE_TARGET[mode]}줄 완료 — ${formatClearTime(clearTimeMs)}`
-                    : `최종 점수 ${state.score.toLocaleString('en-US')}`
-                }
-                badge={
-                  reportError
-                    ? `저장 실패: ${reportError}`
-                    : savedInfo
-                      ? savedInfo.best
-                        ? '🏆 새 최고 점수'
-                        : '통계에 저장됨'
-                      : '저장 중…'
-                }
-                onAction={handleRestart}
-                actionLabel="다시 시작"
-              />
-            )}
           </div>
-
-          {/* 사이드 정보 — 모바일에선 보드 아래로 stack (CSS) */}
-          <aside className="ds-tetris-aside flex flex-col gap-4 min-w-[140px]">
-            <InfoBox label="점수" value={state.score.toLocaleString('en-US')} large />
-            <InfoBox label="레벨" value={String(state.level)} />
-            <InfoBox label="라인" value={String(state.lines)} />
-            <InfoBox label="속도" value={`${speedMultiplier(state.level, tier).toFixed(2)}×`} />
-            {state.combo >= 2 && <ComboMeter combo={state.combo} />}
-            <HoldPreview type={state.hold} used={state.holdUsedThisTurn} />
-            <NextPreview type={state.next} />
-          </aside>
+          <div className="ds-tetris-side" style={{ width: side }}>
+            <NextPreview type={state.next} size={previewSize} />
+          </div>
         </div>
-
-        <TetrisTouchControls
-          disabled={state.isGameOver || state.isPaused}
-          onLeft={() => setState((s) => tryMove(s, -1, 0))}
-          onRight={() => setState((s) => tryMove(s, 1, 0))}
-          onSoftDrop={() => setState((s) => softDrop(s))}
-          onHardDrop={() => setState((s) => hardDrop(s))}
-          onRotateCW={() => setState((s) => tryRotate(s, 1))}
-          onRotateCCW={() => setState((s) => tryRotate(s, -1))}
-          onHold={() => setState((s) => holdPiece(s))}
-        />
-
-        <p className="ds-caption mt-6 ds-hidden-on-mobile">
-          ← → 좌우 · ↑ 회전 · ↓ 소프트 드롭 · Space 하드 드롭 · Z 반대 회전 · P 일시정지
-        </p>
-        <p className="ds-caption mt-3 ds-only-on-mobile" style={{ textAlign: 'center', opacity: 0.7 }}>
-          탭 = 회전 · ← → 스와이프 = 이동 · ↑ 스와이프 = 하드 드롭 · ↓ 스와이프 = 소프트 드롭
-        </p>
-
-        {/* 모바일 전용 컨트롤 패드 — 키보드 없는 환경에서 조작 가능. */}
-        <MobileControls
-          onLeft={() => setState(tryMove(state, -1, 0))}
-          onRight={() => setState(tryMove(state, 1, 0))}
-          onSoftDrop={() => setState(softDrop(state))}
-          onRotate={() => setState(tryRotate(state, 1))}
-          onHardDrop={() => setState(hardDrop(state))}
-          onHold={() => setState(holdPiece(state))}
-          disabled={state.isGameOver || state.isPaused}
-        />
       </div>
-    </div>
-  );
-}
-
-function MobileControls({
-  onLeft,
-  onRight,
-  onSoftDrop,
-  onRotate,
-  onHardDrop,
-  onHold,
-  disabled,
-}: {
-  onLeft: () => void;
-  onRight: () => void;
-  onSoftDrop: () => void;
-  onRotate: () => void;
-  onHardDrop: () => void;
-  onHold: () => void;
-  disabled: boolean;
-}) {
-  return (
-    <div className="ds-tetris-pad" aria-label="모바일 컨트롤 패드">
-      <button type="button" onClick={onHold} disabled={disabled} className="ds-tetris-pad__btn">HOLD</button>
-      <button type="button" onClick={onRotate} disabled={disabled} className="ds-tetris-pad__btn ds-tetris-pad__btn--accent">⟳</button>
-      <button type="button" onClick={onHardDrop} disabled={disabled} className="ds-tetris-pad__btn ds-tetris-pad__btn--accent">⤓</button>
-      <button type="button" onClick={onLeft} disabled={disabled} className="ds-tetris-pad__btn">←</button>
-      <button type="button" onClick={onSoftDrop} disabled={disabled} className="ds-tetris-pad__btn">↓</button>
-      <button type="button" onClick={onRight} disabled={disabled} className="ds-tetris-pad__btn">→</button>
-    </div>
+    </GameFrame>
   );
 }
 
@@ -646,156 +513,40 @@ function TetrisCell({ cell }: { cell: TetrominoType | { ghost: true; type: Tetro
   );
 }
 
-function HoldPreview({ type, used }: { type: TetrominoType | null; used: boolean }) {
+function HoldPreview({ type, used, size }: { type: TetrominoType | null; used: boolean; size: number }) {
   return (
-    <div
-      style={{
-        background: 'var(--color-canvas-elevated)',
-        border: '1px solid var(--color-hairline)',
-        padding: 12,
-        opacity: used ? 0.5 : 1,
-      }}
-    >
-      <Eyebrow>HOLD (Q)</Eyebrow>
-      <div style={{ marginTop: 8, display: 'flex', justifyContent: 'center' }}>
-        <Suspense fallback={<div style={{ width: 84, height: 84 }} />}>
-          <TetrisPiecePreview3D
-            type={type}
-            size={84}
-            /* HOLD used 상태는 정지 — 사용 불가 신호 */
-            spinSpeed={used ? 0 : 0.5}
-          />
-        </Suspense>
-      </div>
+    <div className="ds-tetris-box" style={{ opacity: used ? 0.5 : 1 }}>
+      <span>보관</span>
+      <Suspense fallback={<div style={{ width: size, height: size }} />}>
+        {/* 이미 쓴 보관은 회전을 멈춰 사용할 수 없음을 알린다. */}
+        <TetrisPiecePreview3D type={type} size={size} spinSpeed={used ? 0 : 0.5} />
+      </Suspense>
     </div>
   );
 }
 
-function NextPreview({ type }: { type: TetrominoType }) {
-  // 셀 trim 계산은 더 이상 필요 없음 — 3D Canvas 가 자체 중앙 정렬.
-  const shape = PIECES[type].shapes[0];
-  void shape;
-
+function NextPreview({ type, size }: { type: TetrominoType; size: number }) {
   return (
-    <div
-      style={{
-        background: 'var(--color-canvas-elevated)',
-        border: '1px solid var(--color-hairline)',
-        padding: 16,
-      }}
-    >
-      <Eyebrow>다음 조각</Eyebrow>
-      <div className="mt-3" style={{ display: 'flex', justifyContent: 'center' }}>
-        <Suspense fallback={<div style={{ width: 96, height: 96 }} />}>
-          <TetrisPiecePreview3D type={type} size={96} spinSpeed={0.7} />
-        </Suspense>
-      </div>
+    <div className="ds-tetris-box">
+      <span>다음</span>
+      <Suspense fallback={<div style={{ width: size, height: size }} />}>
+        <TetrisPiecePreview3D type={type} size={size} spinSpeed={0.7} />
+      </Suspense>
     </div>
   );
 }
 
 function ComboMeter({ combo }: { combo: number }) {
-  const color =
-    combo >= 5 ? '#fde047' : combo >= 3 ? '#f472b6' : combo >= 2 ? '#a855f7' : '#22d3ee';
-  const mult = combo >= 5 ? '×3' : combo >= 3 ? '×2' : combo >= 2 ? '×1.5' : '×1';
+  const color = combo >= 5 ? '#fde047' : combo >= 3 ? '#f472b6' : '#a855f7';
+  const mult = combo >= 5 ? '×3' : combo >= 3 ? '×2' : '×1.5';
   return (
-    <div
-      style={{
-        padding: 14,
-        background: `linear-gradient(135deg, ${color}33 0%, transparent 80%)`,
-        border: `2px solid ${color}`,
-        borderRadius: 8,
-        boxShadow: `0 0 24px ${color}55`,
-        animation: 'ds-combo-pulse 0.8s ease-in-out infinite',
-      }}
-    >
-      <Eyebrow>콤보</Eyebrow>
-      <div
-        className="mt-1 ds-tracking-tight ds-leading-tight"
-        style={{
-          fontSize: 'var(--text-2xl)',
-          fontWeight: 'var(--weight-black)',
-          color,
-        }}
-      >
-        ×{combo}
-      </div>
-      <div className="ds-text-xs ds-weight-semibold" style={{ color, marginTop: 4 }}>
-        점수 {mult}
-      </div>
+    <div className="ds-tetris-box ds-tetris-box--combo" style={{ borderColor: color, color }}>
+      <span>콤보 {combo}</span>
+      <strong>점수 {mult}</strong>
     </div>
   );
 }
 
-function InfoBox({ label, value, large }: { label: string; value: string; large?: boolean }) {
-  return (
-    <div
-      style={{
-        background: 'var(--color-canvas-elevated)',
-        border: '1px solid var(--color-hairline)',
-        padding: 16,
-      }}
-    >
-      <Eyebrow>{label}</Eyebrow>
-      <div
-        className="mt-1"
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontSize: large ? 28 : 20,
-          fontWeight: 600,
-          letterSpacing: -0.5,
-          lineHeight: 1.1,
-          color: 'var(--color-ink-on-canvas)',
-        }}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}
-
-function Overlay({
-  title,
-  subtitle,
-  badge,
-  onAction,
-  actionLabel,
-}: {
-  title: string;
-  subtitle?: string;
-  badge?: string;
-  onAction?: () => void;
-  actionLabel?: string;
-}) {
-  return (
-    <div className="ds-win-overlay" style={{ position: 'absolute', inset: 0 }}>
-      <div className="ds-win-overlay__panel">
-        <Eyebrow>{title === '게임 오버' ? '레이스 종료' : '잠시 멈춤'}</Eyebrow>
-        <div className="ds-display-md" style={{ marginTop: 8 }}>
-          {title}
-        </div>
-        {subtitle && (
-          <div className="mt-2 text-white" style={{ opacity: 0.85 }}>
-            {subtitle}
-          </div>
-        )}
-        {badge && (
-          <div
-            className="mt-3 ds-eyebrow"
-            style={{ color: '#fff', opacity: 0.95, letterSpacing: 1.1 }}
-          >
-            {badge}
-          </div>
-        )}
-        {onAction && actionLabel && (
-          <Button variant="ghost-light" onClick={onAction} style={{ marginTop: 24 }}>
-            {actionLabel}
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-}
 
 // 사용하지 않는 import 정리
 const _unused: Cell = 0;

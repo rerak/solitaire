@@ -4,7 +4,6 @@
  * 솔로: 클래식 / Sprint 40 / Marathon 100 / 일일 챌린지
  * 멀티: 2인 대전 (TetrisMultiLobby 로 이동)
  */
-import { Button } from '../../shared/components/Button';
 import { Eyebrow } from '../../shared/components/Badge';
 import { PageHeader } from '../../shared/components/PageHeader';
 import { useAuth } from '../../shared/auth/AuthContext';
@@ -33,20 +32,20 @@ const SOLO_CHOICES: SoloChoice[] = [
   },
   {
     id: 'sprint40',
-    title: 'Sprint 40',
+    title: '스프린트 40줄',
     desc: '40줄을 가장 빨리 클리어 — 짧고 굵게.',
     accent: '#22d3ee',
   },
   {
     id: 'marathon100',
-    title: 'Marathon 100',
+    title: '마라톤 100줄',
     desc: '100줄까지 — 장기전. 점수보다 지구력.',
     accent: '#a855f7',
   },
   {
     id: 'daily',
     title: '오늘의 챌린지',
-    desc: '매일 같은 시드. 다른 사람들과 같은 조건에서 경쟁하세요.',
+    desc: '매일 모두에게 같은 순서로 블록이 나와요. 같은 조건에서 겨뤄 보세요.',
     accent: '#f97316',
   },
 ];
@@ -57,9 +56,9 @@ export function TetrisLobby({ onPlaySolo, onPlayMulti, onBack }: Props) {
     <div className="ds-page">
       <div className="ds-page__inner" style={{ maxWidth: 880 }}>
         <PageHeader
-          eyebrow="테트리스"
-          title="모드를 선택하세요"
-          actions={<Button variant="ghost-light" onClick={onBack}>← 허브</Button>}
+          game="tetris"
+          title="어떤 방식으로 할까요?"
+          onBack={onBack}
         />
 
         {/* 솔로 */}
@@ -69,7 +68,7 @@ export function TetrisLobby({ onPlaySolo, onPlayMulti, onBack }: Props) {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
             gap: 12,
           }}
         >
@@ -81,7 +80,7 @@ export function TetrisLobby({ onPlaySolo, onPlayMulti, onBack }: Props) {
               className="ds-choice-card"
               style={{ textAlign: 'left' }}
             >
-              <Eyebrow style={{ color: c.accent }}>{c.id === 'daily' ? '데일리' : '솔로'}</Eyebrow>
+              <Eyebrow style={{ color: c.accent }}>{c.id === 'daily' ? '하루 한 판' : '혼자'}</Eyebrow>
               <div className="ds-choice-card__title" style={{ color: c.accent }}>
                 {c.title}
               </div>
@@ -114,13 +113,13 @@ export function TetrisLobby({ onPlaySolo, onPlayMulti, onBack }: Props) {
         >
           <Eyebrow style={{ color: '#f59e0b' }}>1:1 대전</Eyebrow>
           <div className="ds-choice-card__title" style={{ color: '#f59e0b' }}>
-            🥊 2인 대전 (호스트 / 게스트 / 관전)
+            친구와 2인 대전
           </div>
           <div className="ds-caption">
-            방을 만들거나 4자 코드로 친구 방에 참여. 같은 조각 순서 + 공격 라인 + 채팅 + 재대전 지원.
+            방을 만들거나 친구가 알려준 4자리 코드로 들어가요. 같은 블록 순서로 겨루고, 줄을 지우면 상대를 공격해요.
             {isGuest && (
               <span style={{ display: 'block', marginTop: 4, color: '#f59e0b' }}>
-                ⚠ 로그인 후 이용할 수 있습니다.
+                로그인 후 이용할 수 있습니다.
               </span>
             )}
           </div>

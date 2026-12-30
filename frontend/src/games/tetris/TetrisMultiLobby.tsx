@@ -56,9 +56,10 @@ export function TetrisMultiLobby({ onJoined, onSpectate, onBack }: Props) {
     <div className="ds-page">
       <div className="ds-page__inner" style={{ maxWidth: 640 }}>
         <PageHeader
-          eyebrow="테트리스 — 2인 대전"
+          game="tetris"
           title={mode === 'choose' ? '방을 만들거나 친구 방에 참여하세요' : '방 참여하기'}
-          actions={<Button variant="secondary" onClick={onBack}>← 허브</Button>}
+          onBack={onBack}
+          backLabel="모드 선택"
         />
 
         {mode === 'choose' && (

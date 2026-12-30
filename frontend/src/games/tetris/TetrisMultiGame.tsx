@@ -14,9 +14,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
-import { Button } from '../../shared/components/Button';
-import { Eyebrow } from '../../shared/components/Badge';
-import { PageHeader } from '../../shared/components/PageHeader';
+import { HiOutlineChatBubbleLeftRight } from 'react-icons/hi2';
+import { GameAction, GameFrame } from '../../shared/games/GameFrame';
+import { GamePause, GameResult } from '../../shared/games/GameResult';
+import { useElementSize } from '../../shared/games/hooks';
 import { matchesBinding } from '../../shared/keybindings';
 import { playBgm, playSfx } from '../../shared/fx/sound';
 import { PIECES } from './pieces';
@@ -52,46 +53,13 @@ type Props = {
   onLeave: () => void;
 };
 
-const CELL_DESKTOP = 26;
-const CELL_MOBILE_MAX = 22;
-const CELL_MIN = 14;
-const MINI_CELL = 10; // 상대 보드는 작게
-
-function useCellSize(): number {
-  const [size, setSize] = useState(CELL_DESKTOP);
-  useEffect(() => {
-    const compute = () => {
-      const w = window.innerWidth;
-      if (w >= 1100) {
-        // 데스크탑 — 두 보드 가로
-        setSize(CELL_DESKTOP);
-        return;
-      }
-      if (w <= 640) {
-        // 모바일 — 두 보드 세로 스택 (CSS 가 grid-template-columns 1fr 로 전환).
-        // 한 보드가 전체 폭을 쓸 수 있으므로 single board 기준으로 cell 계산.
-        const usable = Math.max(0, w - 48);
-        const cell = Math.floor(usable / 10);
-        setSize(Math.max(CELL_MIN, Math.min(CELL_DESKTOP, cell)));
-        return;
-      }
-      // 태블릿 — 가로 두 보드 유지하되 작아짐.
-      const usable = Math.max(0, w - 80);
-      const cell = Math.floor(usable / 2 / 10);
-      setSize(Math.max(CELL_MIN, Math.min(CELL_MOBILE_MAX, cell)));
-    };
-    compute();
-    window.addEventListener('resize', compute);
-    return () => window.removeEventListener('resize', compute);
-  }, []);
-  return size;
-}
-
 export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
   const auth = useAuth();
   const qc = useQueryClient();
   const userId = auth.user?.id ?? -1;
-  const cell = useCellSize();
+  const { ref: fitRef, w: fitW, h: fitH } = useElementSize<HTMLDivElement>();
+  const [chatOpen, setChatOpen] = useState(false);
+  const [connError, setConnError] = useState<string | null>(null);
 
   const [state, setState] = useState<GameState>(() => createGame(seed));
   const [oppState, setOppState] = useState<MyState | null>(null);
@@ -167,7 +135,7 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
         prevLinesRef.current = 0;
         matchStartedAtRef.current = Date.now();
       },
-      onError: (m) => console.warn('[tetris-multi]', m),
+      onError: (m) => setConnError(m),
     });
     sock.connect();
     sockRef.current = sock;
@@ -368,51 +336,83 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
 
   const oppName = room?.players[1 - yourIdx]?.name ?? '상대';
 
+  // 내 판은 크게, 상대 판은 작게. 넓은 화면에서는 채팅 자리도 남긴다.
+  const wide = fitW >= 700;
+  const cell = Math.max(
+    8,
+    Math.min(36, Math.floor(Math.min((fitH - 86) / BOARD_ROWS, (fitW - (wide ? 340 : 76)) / (BOARD_COLS * 1.55)))),
+  );
+  const oppCell = Math.max(5, Math.floor(cell * 0.55));
+
+  let rematchHint: string | null = null;
+  const iWant = (room?.rematch_requested_idx ?? []).includes(yourIdx);
+  const theyWant = (room?.rematch_requested_idx ?? []).includes(1 - yourIdx);
+  if (opponentLeft) rematchHint = '상대가 나가서 다시 대전할 수 없어요.';
+  else if (iWant && theyWant) rematchHint = '둘 다 준비됐어요. 곧 새 판을 시작해요!';
+  else if (iWant) rematchHint = `${oppName}의 답을 기다리는 중…`;
+  else if (theyWant) rematchHint = `${oppName}이(가) 다시 대전하고 싶어 해요!`;
+
   return (
-    <div className="ds-page">
-      <div className="ds-page__inner" style={{ maxWidth: 1200 }}>
-        <PageHeader
-          eyebrow={
-            `방 ${roomCode}` +
-            (room?.match_count && room.match_count > 1 ? ` · 매치 ${room.match_count}` : '') +
-            ` · ${room?.phase === 'waiting' ? '상대 대기 중…' : '대전 중'}`
-          }
-          title="테트리스 — 2인 대전"
-          actions={<Button variant="primary" onClick={onLeave}>나가기</Button>}
+    <GameFrame
+      game="tetris"
+      mode={`2인 대전 · 방 ${roomCode}`}
+      onExit={onLeave}
+      notice={
+        opponentLeft && !verdict ? '상대가 나갔어요.' : (connError ?? (room ? null : '방에 연결하는 중…'))
+      }
+      actions={
+        // 넓은 화면에서는 채팅이 항상 보이므로 버튼이 필요 없다.
+        wide ? undefined : (
+          <GameAction
+            icon={<HiOutlineChatBubbleLeftRight size={18} />}
+            label="채팅"
+            active={chatOpen}
+            onClick={() => setChatOpen((v) => !v)}
+          />
+        )
+      }
+      footer={
+        <TetrisTouchControls
+          disabled={!started || state.isGameOver || state.isPaused}
+          onLeft={() => setState((s) => tryMove(s, -1, 0))}
+          onRight={() => setState((s) => tryMove(s, 1, 0))}
+          onSoftDrop={() => setState((s) => softDrop(s))}
+          onHardDrop={() => setState((s) => hardDrop(s))}
+          onRotateCW={() => setState((s) => tryRotate(s, 1))}
+          onRotateCCW={() => setState((s) => tryRotate(s, -1))}
+          onHold={() => setState((s) => holdPiece(s))}
         />
-
-        {room?.phase === 'waiting' && (
-          <div
-            className="mt-4 p-4"
-            style={{
-              background: 'var(--color-canvas-elevated)',
-              border: '1px dashed var(--color-primary)',
-              borderRadius: 10,
-              textAlign: 'center',
+      }
+      overlay={
+        verdict ? (
+          <GameResult
+            game="tetris"
+            tone={verdict === 'won' ? 'win' : 'lose'}
+            title={verdict === 'won' ? '이겼어요!' : '졌어요'}
+            score={`${state.score.toLocaleString('en-US')}점`}
+            detail={rematchHint ?? `상대: ${oppName}`}
+            primary={{
+              label: iWant ? '다시 대전 신청함' : '다시 대전',
+              onClick: () => sockRef.current?.sendRematch(),
+              disabled: opponentLeft || iWant,
             }}
-          >
-            <Eyebrow>방 코드</Eyebrow>
-            <div
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 800,
-                fontSize: 42,
-                letterSpacing: 6,
-                color: 'var(--color-primary)',
-                marginTop: 4,
-              }}
-            >
-              {roomCode}
-            </div>
-            <p className="ds-caption mt-2">친구에게 이 코드를 알려주세요. 친구가 참여하면 자동 시작.</p>
-          </div>
-        )}
-
-        {opponentLeft && (
-          <div className="ds-field-error mt-4" role="status">
-            상대가 나갔어요.
-          </div>
-        )}
+            onExit={onLeave}
+          />
+        ) : room?.phase === 'waiting' ? (
+          <GamePause
+            title={`방 코드 ${roomCode}`}
+            detail="친구에게 코드를 알려 주세요. 친구가 들어오면 바로 시작해요."
+            primary={{
+              label: '코드 복사',
+              onClick: () => {
+                navigator.clipboard?.writeText(roomCode).catch(() => {});
+              },
+            }}
+            extra={{ label: '방 나가기', onClick: onLeave }}
+          />
+        ) : null
+      }
+    >
 
         {countdown !== null && (
           <div
@@ -444,10 +444,7 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
           </div>
         )}
 
-        {/* 모바일 (≤640px) 에선 두 보드를 세로로 쌓음 — 가로로 두면 셀이 12px 까지 작아져 게임 불가 */}
-        <div
-          className="mt-4 ds-tetris-multi-layout"
-        >
+      <div ref={fitRef} className="ds-versus">
           {/* 내 보드 */}
           <PlayerColumn
             title={`나 — ${auth.user?.display_name ?? auth.user?.email?.split('@')[0] ?? '플레이어'}`}
@@ -461,14 +458,6 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
             gameOver={state.isGameOver}
           />
 
-          <div
-            style={{
-              borderLeft: '1px dashed var(--color-hairline)',
-              alignSelf: 'stretch',
-              opacity: 0.5,
-            }}
-          />
-
           {/* 상대 보드 (mini) */}
           {oppState ? (
             <PlayerColumn
@@ -478,7 +467,7 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
               lines={oppState.lines}
               level={oppState.level}
               display={oppState.board as unknown as Cell[][]}
-              cellSize={Math.min(cell, MINI_CELL + 4)}
+              cellSize={oppCell}
               paused={false}
               gameOver={oppState.isGameOver}
             />
@@ -487,117 +476,18 @@ export function TetrisMultiGame({ roomCode, seed, yourIdx, onLeave }: Props) {
               상대 대기 중…
             </div>
           )}
-        </div>
-
-        <TetrisTouchControls
-          disabled={!started || state.isGameOver || state.isPaused}
-          onLeft={() => setState((s) => tryMove(s, -1, 0))}
-          onRight={() => setState((s) => tryMove(s, 1, 0))}
-          onSoftDrop={() => setState((s) => softDrop(s))}
-          onHardDrop={() => setState((s) => hardDrop(s))}
-          onRotateCW={() => setState((s) => tryRotate(s, 1))}
-          onRotateCCW={() => setState((s) => tryRotate(s, -1))}
-          onHold={() => setState((s) => holdPiece(s))}
-        />
-
-        {verdict && (
-          <VerdictPanel
-            verdict={verdict}
-            oppName={oppName}
-            iWantRematch={(room?.rematch_requested_idx ?? []).includes(yourIdx)}
-            theyWantRematch={(room?.rematch_requested_idx ?? []).includes(1 - yourIdx)}
-            opponentLeft={opponentLeft}
-            onRematch={() => sockRef.current?.sendRematch()}
-            onLeave={onLeave}
+        <div className={`ds-versus__chat${chatOpen ? ' ds-versus__chat--open' : ''}`}>
+          <ChatPanel
+            messages={chat}
+            spectatorCount={room?.spectator_count ?? 0}
+            onSend={(t) => sockRef.current?.sendChat(t)}
           />
-        )}
-
-        <ChatPanel
-          messages={chat}
-          spectatorCount={room?.spectator_count ?? 0}
-          onSend={(t) => sockRef.current?.sendChat(t)}
-        />
+        </div>
       </div>
-    </div>
+    </GameFrame>
   );
 }
 
-function VerdictPanel({
-  verdict,
-  oppName,
-  iWantRematch,
-  theyWantRematch,
-  opponentLeft,
-  onRematch,
-  onLeave,
-}: {
-  verdict: 'won' | 'lost';
-  oppName: string;
-  iWantRematch: boolean;
-  theyWantRematch: boolean;
-  opponentLeft: boolean;
-  onRematch: () => void;
-  onLeave: () => void;
-}) {
-  const rematchDisabled = opponentLeft || iWantRematch;
-  let rematchHint: string | null = null;
-  if (opponentLeft) {
-    rematchHint = '상대가 나갔어요. 재대전 불가.';
-  } else if (iWantRematch && theyWantRematch) {
-    rematchHint = '둘 다 준비 완료 — 곧 새 매치 시작!';
-  } else if (iWantRematch) {
-    rematchHint = `${oppName} 응답 대기 중…`;
-  } else if (theyWantRematch) {
-    rematchHint = `🔥 ${oppName} 가 재대전을 원합니다!`;
-  }
-
-  return (
-    <div
-      className="mt-6 p-4"
-      style={{
-        background: 'var(--color-canvas-elevated)',
-        border: '1px solid var(--color-primary)',
-        borderRadius: 10,
-        textAlign: 'center',
-      }}
-    >
-      <Eyebrow>{verdict === 'won' ? '🏆 승리' : '💥 패배'}</Eyebrow>
-      <h3
-        className="mt-2"
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontSize: 28,
-          fontWeight: 800,
-          color: 'var(--color-primary)',
-        }}
-      >
-        {verdict === 'won' ? `${oppName} 가 먼저 졌어요!` : '내가 먼저 졌어요'}
-      </h3>
-      {rematchHint && (
-        <p
-          className="mt-2"
-          style={{
-            fontSize: 13,
-            color: theyWantRematch && !iWantRematch ? 'var(--color-primary)' : 'var(--color-body-muted)',
-            fontWeight: theyWantRematch && !iWantRematch ? 700 : 400,
-          }}
-        >
-          {rematchHint}
-        </p>
-      )}
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 12, flexWrap: 'wrap' }}>
-        <Button
-          variant="primary"
-          onClick={onRematch}
-          disabled={rematchDisabled}
-        >
-          {iWantRematch ? '✓ 재대전 요청함' : '🔁 다시 대전'}
-        </Button>
-        <Button variant="secondary" onClick={onLeave}>나가기</Button>
-      </div>
-    </div>
-  );
-}
 
 function ChatPanel({
   messages,
@@ -626,7 +516,7 @@ function ChatPanel({
 
   return (
     <div
-      className="mt-6"
+      className="ds-chat"
       style={{
         border: '1px solid var(--color-hairline)',
         borderRadius: 10,
@@ -653,7 +543,8 @@ function ChatPanel({
       <div
         ref={listRef}
         style={{
-          maxHeight: 160,
+          flex: 1,
+          minHeight: 0,
           overflowY: 'auto',
           padding: '6px 12px',
           fontSize: 13,
