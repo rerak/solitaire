@@ -89,7 +89,7 @@ solitaire/
 │       │   └── config.py             env 변수 로드
 │       ├── alembic/                  마이그레이션
 │       └── main.py                   FastAPI app + 라우터 등록
-├── DESIGN.md                         Modena × Cupertino 디자인 시스템
+├── DESIGN.md                         디자인 기준
 └── README.md
 ```
 
@@ -305,7 +305,7 @@ master  ──────  운영 배포 트리거 (Vercel + Render 자동)
 
 ## 디자인 시스템
 
-**Modena × Cupertino** — 페라리의 따뜻한 다크 캔버스와 애플의 절제된 타이포그래피의 하이브리드. 자세한 토큰/컴포넌트 사양은 [DESIGN.md](DESIGN.md).
+모든 게임이 같은 화면 틀(`shared/games/GameFrame`)을 쓰고, 어떤 화면 크기에서도 스크롤 없이 한 화면에 들어온다. 기준은 [DESIGN.md](DESIGN.md).
 
 - **4 테마** — Modena × Cupertino, Cupertino Pearl, Monaco Night, Paddock Green. CSS 변수 오버라이드로 전체 인터페이스 즉시 재페인트
 - **6 카드 디자인** — Rosso Classic, Cupertino Minimal, Racing Bold, Midnight Pinstripe, Tifosi Flat, Cavallino Mesh. 카드 뒷면 패턴 + 앞면 변형(classic / racing / minimal)
