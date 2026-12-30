@@ -10,9 +10,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { playBgm, playSfx } from '../../shared/fx/sound';
 import { triggerFx } from '../../shared/fx/effectsBus';
-import { Button } from '../../shared/components/Button';
-import { Eyebrow } from '../../shared/components/Badge';
-import { PageHeader } from '../../shared/components/PageHeader';
+import {
+  HiOutlineArrowPath,
+  HiOutlineExclamationCircle,
+  HiOutlineLightBulb,
+  HiOutlinePencil,
+  HiOutlinePencilSquare,
+} from 'react-icons/hi2';
+import { GameAction, GameFrame, GamePills } from '../../shared/games/GameFrame';
+import { GameResult } from '../../shared/games/GameResult';
 import { completeSudokuGame } from './api';
 import {
   autoNotes,
@@ -174,58 +180,72 @@ export function SudokuGame({ onEndGame }: Props) {
   const conflicts = useMemo(() => findConflicts(state), [state]);
 
   return (
-    <div className="ds-page">
-      <div className="ds-page__inner" style={{ maxWidth: 560 }}>
-        <PageHeader
-          eyebrow="스도쿠"
-          title="Sudoku"
-          actions={
-            <>
-              <Button variant="secondary" onClick={() => handleNew(difficulty)}>새 게임</Button>
-              <Button variant="ghost-light" onClick={onEndGame}>← 허브</Button>
-            </>
-          }
+    <GameFrame
+      game="sudoku"
+      onExit={onEndGame}
+      stats={[
+        { label: '시간', value: `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}` },
+        { label: '실수', value: `${state.mistakes}회` },
+      ]}
+      tools={
+        <GamePills
+          label="난이도"
+          value={difficulty}
+          options={[
+            { value: 'easy', label: '쉬움' },
+            { value: 'normal', label: '보통' },
+            { value: 'hard', label: '어려움' },
+          ]}
+          onChange={handleNew}
         />
-
-        {/* 난이도 + 옵션 */}
-        <div style={{ display: 'flex', gap: 6, marginTop: 16, flexWrap: 'wrap' }}>
-          {(['easy', 'normal', 'hard'] as Difficulty[]).map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => handleNew(d)}
-              style={{
-                padding: '6px 14px',
-                background: difficulty === d ? 'var(--color-primary)' : 'var(--color-canvas-elevated)',
-                color: difficulty === d ? '#fff' : 'var(--color-ink-on-canvas)',
-                border: `1px solid ${difficulty === d ? 'var(--color-primary)' : 'var(--color-hairline)'}`,
-                borderRadius: 999,
-                cursor: 'pointer',
-                fontSize: 13,
-                fontWeight: 600,
-              }}
-            >
-              {d === 'easy' ? '쉬움' : d === 'normal' ? '보통' : '어려움'}
-            </button>
-          ))}
-        </div>
-
-        {/* HUD */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: 12,
-            marginTop: 16,
-            marginBottom: 12,
-          }}
-        >
-          <StatChip label="⏱ 시간" value={`${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}`} />
-          <StatChip label="❌ 실수" value={String(state.mistakes)} />
-          <StatChip label="✏️ 모드" value={noteMode ? '메모' : '입력'} />
-        </div>
-
-        {/* 보드 + (생성 중) 오버레이 */}
+      }
+      actions={
+        <>
+          <GameAction
+            primary
+            icon={<HiOutlineLightBulb size={18} />}
+            label="힌트"
+            onClick={() => setState((s) => giveHint(s))}
+            disabled={state.isWon}
+          />
+          <GameAction
+            icon={<HiOutlinePencil size={18} />}
+            label="메모"
+            active={noteMode}
+            onClick={() => setNoteMode((m) => !m)}
+            title="단축키: P"
+          />
+          <GameAction
+            icon={<HiOutlinePencilSquare size={18} />}
+            label="자동 메모"
+            onClick={() => setState((s) => autoNotes(s))}
+            disabled={state.isWon}
+          />
+          <GameAction
+            icon={<HiOutlineExclamationCircle size={18} />}
+            label="오답 표시"
+            active={state.showErrors}
+            onClick={() => setState((s) => toggleShowErrors(s))}
+          />
+          <GameAction icon={<HiOutlineArrowPath size={18} />} label="새 게임" onClick={() => handleNew(difficulty)} />
+        </>
+      }
+      overlay={
+        state.isWon ? (
+          <GameResult
+            game="sudoku"
+            tone="win"
+            title="완성했어요!"
+            score={`${Math.floor(elapsed / 60)}분 ${elapsed % 60}초`}
+            detail={`실수 ${state.mistakes}회`}
+            error={reportError}
+            primary={{ label: '다시 하기', onClick: () => handleNew(difficulty) }}
+            onExit={onEndGame}
+          />
+        ) : null
+      }
+    >
+      <div className="ds-sudoku">
         <div style={{ position: 'relative' }}>
           <BoardView
             state={state}
@@ -251,24 +271,13 @@ export function SudokuGame({ onEndGame }: Props) {
               }}
             >
               <div style={{ fontSize: 32 }}>🧩</div>
-              <div style={{ fontSize: 14, fontWeight: 700 }}>퍼즐 생성 중…</div>
-              <div style={{ fontSize: 11, opacity: 0.75 }}>유일한 해 보장 검증 중</div>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>퍼즐 만드는 중…</div>
+              <div style={{ fontSize: 11, opacity: 0.75 }}>답이 하나뿐인지 확인하고 있어요</div>
             </div>
           )}
         </div>
 
-        {/* 숫자 패드 — 모바일에서 한 줄로 펼쳐지도록 10칸 grid (1-9 + 지우기). */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(10, minmax(0, 1fr))',
-            gap: 4,
-            marginTop: 12,
-            maxWidth: 480,
-            marginLeft: 'auto',
-            marginRight: 'auto',
-          }}
-        >
+        <div className="ds-sudoku__pad">
           {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
             const isComplete = completedDigits.has(n);
             return (
@@ -284,22 +293,8 @@ export function SudokuGame({ onEndGame }: Props) {
                   }
                 }}
                 disabled={!selected || state.isWon || isComplete}
-                title={isComplete ? '이미 9개 모두 완성' : undefined}
-                style={{
-                  aspectRatio: '1 / 1',
-                  background: 'var(--color-canvas-elevated)',
-                  border: '1px solid var(--color-hairline)',
-                  borderRadius: 8,
-                  cursor: isComplete ? 'default' : 'pointer',
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 700,
-                  fontSize: 'clamp(13px, 4vw, 18px)',
-                  color: 'var(--color-ink-on-canvas)',
-                  touchAction: 'manipulation',
-                  /* 완성된 숫자는 흐릿하게 + 취소선 — UI 에서 사실상 사라진 것처럼 */
-                  opacity: isComplete ? 0.25 : 1,
-                  textDecoration: isComplete ? 'line-through' : 'none',
-                }}
+                title={isComplete ? '9개를 모두 채웠어요' : undefined}
+                className={isComplete ? 'is-complete' : undefined}
               >
                 {n}
               </button>
@@ -307,97 +302,19 @@ export function SudokuGame({ onEndGame }: Props) {
           })}
           <button
             type="button"
+            className="ds-sudoku__erase"
             onClick={() => {
               if (!selected) return;
               setState((s) => setCell(s, selected.x, selected.y, 0));
             }}
             disabled={!selected || state.isWon}
-            style={{
-              aspectRatio: '1 / 1',
-              background: 'var(--color-canvas-elevated)',
-              border: '1px solid var(--color-hairline)',
-              borderRadius: 8,
-              cursor: 'pointer',
-              fontSize: 'clamp(10px, 2.6vw, 13px)',
-              color: 'var(--color-ink-on-canvas)',
-              touchAction: 'manipulation',
-            }}
-            title="지우기"
           >
-            ⌫
+            지우기
           </button>
+          {!selected && <p>칸을 먼저 선택하세요</p>}
         </div>
-
-        {/* 컨트롤 */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-          <Button variant="ghost-light" onClick={() => setNoteMode((m) => !m)}>
-            {noteMode ? '입력 모드' : '메모 모드 (P)'}
-          </Button>
-          <Button variant="ghost-light" onClick={() => setState((s) => autoNotes(s))}>
-            메모 자동 채우기
-          </Button>
-          <Button variant="ghost-light" onClick={() => setState((s) => giveHint(s))}>
-            💡 힌트
-          </Button>
-          <Button variant="ghost-light" onClick={() => setState((s) => toggleShowErrors(s))}>
-            {state.showErrors ? '오답 표시 끄기' : '오답 표시'}
-          </Button>
-        </div>
-
-        <p className="ds-caption" style={{ marginTop: 10, textAlign: 'center', opacity: 0.7 }}>
-          숫자 키 1-9 또는 패드로 입력 · 화살표로 이동 · P 로 메모 모드 전환
-        </p>
-
-        {state.isWon && (
-          <div
-            style={{
-              marginTop: 14,
-              padding: 14,
-              border: '1px solid var(--color-hairline)',
-              borderRadius: 10,
-              background: 'var(--color-surface)',
-              textAlign: 'center',
-            }}
-          >
-            <Eyebrow>🎉 완성!</Eyebrow>
-            <h3 className="mt-2" style={{ fontSize: 22, fontWeight: 700 }}>
-              {Math.floor(elapsed / 60)}분 {elapsed % 60}초 · 실수 {state.mistakes}회
-            </h3>
-            <Button variant="primary" onClick={() => handleNew(difficulty)} className="mt-3">
-              다시 도전
-            </Button>
-            {reportError && <p className="ds-field-error mt-2">{reportError}</p>}
-          </div>
-        )}
       </div>
-    </div>
-  );
-}
-
-function StatChip({ label, value }: { label: string; value: string }) {
-  return (
-    <div
-      style={{
-        flex: 1,
-        background: 'var(--color-surface)',
-        border: '1px solid var(--color-hairline)',
-        borderRadius: 10,
-        padding: '8px 12px',
-        textAlign: 'center',
-      }}
-    >
-      <div className="ds-eyebrow">{label}</div>
-      <div
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontWeight: 700,
-          fontSize: 18,
-          marginTop: 2,
-        }}
-      >
-        {value}
-      </div>
-    </div>
+    </GameFrame>
   );
 }
 
@@ -419,14 +336,13 @@ function BoardView({
 
   return (
     <div
+      className="ds-sudoku__board"
       style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(9, 1fr)',
-        gap: 0,
         background: '#222',
         padding: 2,
         borderRadius: 6,
-        aspectRatio: '1 / 1',
         userSelect: 'none',
       }}
     >
@@ -470,7 +386,7 @@ function BoardView({
                 justifyContent: 'center',
                 position: 'relative',
                 fontFamily: 'var(--font-display)',
-                fontSize: 'clamp(14px, 4vw, 24px)',
+                fontSize: 'min(5cqmin, 32px)',
                 fontWeight: cell.given ? 800 : 600,
                 cursor: 'pointer',
                 borderRight,
@@ -490,7 +406,7 @@ function BoardView({
                     gridTemplateColumns: 'repeat(3, 1fr)',
                     gridTemplateRows: 'repeat(3, 1fr)',
                     padding: 2,
-                    fontSize: 'clamp(7px, 1.5vw, 10px)',
+                    fontSize: 'min(1.9cqmin, 13px)',
                     color: '#666',
                     fontWeight: 500,
                   }}
