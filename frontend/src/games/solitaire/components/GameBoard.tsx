@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../shared/auth/AuthContext';
 import { triggerFx } from '../../../shared/fx/effectsBus';
@@ -511,7 +511,15 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
           title={`${diffInfo.name} 게임`}
           actions={
             <>
-              {/* 핵심 액션 먼저 — 모바일 가로 스크롤 헤더에서 좌측 우선 노출 */}
+              {/* 자주 쓰는 순서. 강조(primary)는 힌트 하나만 — 나가기는 조용하게. */}
+              <Button
+                variant="primary"
+                onClick={handleHint}
+                disabled={won || autoPlaying}
+                title="단축키: H"
+              >
+                힌트 (H)
+              </Button>
               <Button
                 variant="secondary"
                 onClick={handleUndo}
@@ -520,131 +528,79 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
               >
                 되돌리기 (R)
               </Button>
-              <Button
-                variant="secondary"
-                onClick={handleHint}
-                disabled={won || autoPlaying}
-                title="단축키: H"
-              >
-                힌트 (H)
-              </Button>
-              {(canAutoComplete || autoPlaying) && (
-                <Button
-                  variant="primary"
-                  onClick={handleAutoComplete}
-                  disabled={won}
-                  aria-label={autoPlaying ? '자동 완성 정지' : '자동 완성 시작'}
-                >
-                  {autoPlaying ? (
-                    '정지'
-                  ) : (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <HiOutlineSparkles size={14} /> 자동 완성
-                    </span>
-                  )}
-                </Button>
-              )}
               <Button variant="secondary" onClick={handleNewGame}>
                 다시 시작
               </Button>
-              <Button variant="primary" onClick={onEndGame}>
+              <Button variant="secondary" onClick={onEndGame}>
                 그만두기
-              </Button>
-              {/* 토큰 기반 보조 액션 — 자주 안 쓰니 뒤에 (스크롤 끝쪽) */}
-              <Button
-                variant="secondary"
-                onClick={usePeek}
-                disabled={won || autoPlaying || tokens.peek <= 0}
-                title="스톡 다음 3장 미리보기 (게임당 1회)"
-              >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <HiOutlineEye size={14} /> 미리보기 ({tokens.peek})
-                </span>
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={useHintRun}
-                disabled={won || autoPlaying || tokens.hintRun <= 0}
-                title="힌트의 수를 자동으로 둠 (게임당 1회)"
-              >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <HiOutlineLightBulb size={14} /> 힌트 실행 ({tokens.hintRun})
-                </span>
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={useAutoFnd}
-                disabled={won || autoPlaying || tokens.autoFnd <= 0 || !canAutoComplete}
-                title="가능한 모든 카드를 foundation 으로 (게임당 1회)"
-              >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <HiOutlineBolt size={14} /> 자동완성 ({tokens.autoFnd})
-                </span>
               </Button>
             </>
           }
         />
 
-        {/* 자동 완성 안내 배너 — 면업 완료된 시점부터 노출 */}
-        {canAutoComplete && !autoPlaying && (
-          <div
-            className="ds-caption mb-4 p-3"
-            style={{
-              background: 'var(--color-canvas-elevated)',
-              borderLeft: '3px solid var(--color-primary)',
-              color: 'var(--color-ink-on-canvas)',
-            }}
-          >
-            모든 카드가 열렸어요. <strong>✨ 자동 완성</strong> 으로 나머지를 한 번에 정리할 수
-            있습니다.
-          </div>
-        )}
-        {autoPlaying && (
-          <div
-            className="ds-caption mb-4 p-3"
-            style={{
-              background: 'var(--color-canvas-elevated)',
-              borderLeft: '3px solid var(--color-primary)',
-              color: 'var(--color-ink-on-canvas)',
-            }}
-          >
-            자동 완성 중… 정지하려면 다시 버튼을 누르세요.
+        {/* 자동 완성 배너 — 모든 카드가 열린 시점부터 노출, 실행 버튼도 여기에 둔다. */}
+        {!won && (canAutoComplete || autoPlaying) && (
+          <div className="ds-solitaire-banner">
+            <span>
+              {autoPlaying
+                ? '자동 완성 중…'
+                : '모든 카드가 열렸어요. 나머지를 한 번에 정리할 수 있습니다.'}
+            </span>
+            <Button
+              variant="primary"
+              onClick={handleAutoComplete}
+              aria-label={autoPlaying ? '자동 완성 정지' : '자동 완성 시작'}
+            >
+              {autoPlaying ? (
+                '정지'
+              ) : (
+                <>
+                  <HiOutlineSparkles size={14} /> 자동 완성
+                </>
+              )}
+            </Button>
           </div>
         )}
 
-        {/* 상태 바 */}
-        <div
-          className="flex flex-wrap items-center gap-4 mb-4 p-3"
-          style={{
-            background: 'var(--color-canvas-elevated)',
-            border: '1px solid var(--color-hairline)',
-          }}
-        >
+        {/* 상태 바 — 왼쪽은 진행 정보, 오른쪽은 게임당 1회 쓰는 보조 기능 */}
+        <div className="ds-solitaire-status">
           <StatusItem label="시간" value={formatDuration(elapsedSeconds(state))} />
           <StatusItem label="이동" value={`${state.moves}수`} />
           <StatusItem label={`Draw ${state.drawCount}`} value={`순환 ${recycleLabel}`} />
           {state.isDaily && (
-            <span
-              className="ds-badge"
-              style={{ marginLeft: 'auto', background: 'var(--color-primary)' }}
-            >
+            <span className="ds-badge" style={{ background: 'var(--color-primary)' }}>
               일일 챌린지
             </span>
           )}
+          <div className="ds-solitaire-tools">
+            <ToolButton
+              icon={<HiOutlineEye size={16} />}
+              label="미리보기"
+              count={tokens.peek}
+              title="스톡 다음 3장 미리보기 (게임당 1회)"
+              onClick={usePeek}
+              disabled={won || autoPlaying || tokens.peek <= 0}
+            />
+            <ToolButton
+              icon={<HiOutlineLightBulb size={16} />}
+              label="힌트 실행"
+              count={tokens.hintRun}
+              title="힌트의 수를 자동으로 둠 (게임당 1회)"
+              onClick={useHintRun}
+              disabled={won || autoPlaying || tokens.hintRun <= 0}
+            />
+            <ToolButton
+              icon={<HiOutlineBolt size={16} />}
+              label="자동완성"
+              count={tokens.autoFnd}
+              title="가능한 모든 카드를 foundation 으로 (게임당 1회)"
+              onClick={useAutoFnd}
+              disabled={won || autoPlaying || tokens.autoFnd <= 0 || !canAutoComplete}
+            />
+          </div>
         </div>
 
-        {hintMessage && (
-          <div
-            className="ds-caption mb-4 p-3"
-            style={{
-              background: 'var(--color-canvas-elevated)',
-              borderLeft: '3px solid var(--color-primary)',
-              color: 'var(--color-ink-on-canvas)',
-            }}
-          >
-            {hintMessage}
-          </div>
-        )}
+        {hintMessage && <div className="ds-solitaire-banner">{hintMessage}</div>}
 
         <div className="relative" style={{ width: boardWidth }}>
           {/* Top row */}
@@ -752,7 +708,12 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
                         highlighted={highlightedCardId === top.id || selectedCardId === top.id}
                       />
                     ) : (
-                      <div className="ds-pile-slot__label">A</div>
+                      <div
+                        className="ds-pile-slot__label"
+                        style={{ fontSize: Math.max(14, Math.round(cardW * 0.3)) }}
+                      >
+                        A
+                      </div>
                     )}
                   </PileSlot>
                 </div>
@@ -852,6 +813,37 @@ export function GameBoard({ design, startOpts, onEndGame }: Props) {
         </p>
       </div>
     </div>
+  );
+}
+
+function ToolButton({
+  icon,
+  label,
+  count,
+  title,
+  onClick,
+  disabled,
+}: {
+  icon: ReactNode;
+  label: string;
+  count: number;
+  title: string;
+  onClick: () => void;
+  disabled: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className="ds-solitaire-tool"
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      aria-label={`${label} (${count}회 남음)`}
+    >
+      {icon}
+      <span className="ds-solitaire-tool__label">{label}</span>
+      <span className="ds-solitaire-tool__count">{count}</span>
+    </button>
   );
 }
 
