@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AppShell } from './shared/components/AppShell';
 import { AuthGate } from './shared/components/AuthGate';
 import { ErrorBoundary } from './shared/components/ErrorBoundary';
@@ -11,6 +11,8 @@ import { OfflineIndicator } from './shared/components/OfflineIndicator';
 import { BgmToggleFab } from './shared/components/BgmToggleFab';
 import { EffectsLayer } from './shared/fx/EffectsLayer';
 import type { NavKey } from './shared/components/Sidebar';
+import type { GameId } from './shared/games/catalog';
+import { GameNavContext } from './shared/games/hooks';
 import { AuthProvider, useAuth } from './shared/auth/AuthContext';
 import { CharacterProvider } from './shared/character/CharacterContext';
 import { DEFAULT_THEME_ID, isValidThemeId } from './shared/themes';
@@ -129,6 +131,20 @@ type GameView =
   | { kind: 'yutnori-play'; roomCode: string; playerIdx: PlayerIdx; displayName: string }
   | { kind: 'myroom'; visitingRoomCode: number | null };
 
+/** 게임을 처음 열 때의 화면 — 난이도나 모드를 골라야 하는 게임은 로비부터. */
+const ENTRY: Record<GameId, NonNullable<GameView>> = {
+  solitaire: { kind: 'solitaire-lobby' },
+  tetris: { kind: 'tetris-lobby' },
+  yutnori: { kind: 'yutnori-lobby' },
+  breakout: { kind: 'breakout' },
+  freecell: { kind: 'freecell' },
+  g2048: { kind: 'g2048' },
+  match3: { kind: 'match3' },
+  minesweeper: { kind: 'minesweeper' },
+  sudoku: { kind: 'sudoku' },
+  wordoftheday: { kind: 'wordoftheday' },
+};
+
 const LS_THEME = 'solitaire-theme';
 const LS_DESIGN = 'solitaire-card-design';
 const LS_CUSTOM_BACK = 'solitaire-card-design-custom';
@@ -148,6 +164,38 @@ function AppContent() {
   const { user, loading, isGuest } = useAuth();
   const [view, setView] = useState<View>('lobby');
   const [game, setGame] = useState<GameView>(null);
+  // 오늘의 챌린지에서 시작한 판이면, 나갈 때 그 목록으로 돌아간다.
+  const [fromDaily, setFromDaily] = useState(false);
+  const gameNav = useMemo(
+    () => ({
+      openGame: (id: GameId) => {
+        setFromDaily(false);
+        setView('lobby');
+        setGame(ENTRY[id]);
+      },
+      canOpen: (id: GameId) => id !== 'yutnori' || !isGuest,
+      fromDaily,
+    }),
+    [isGuest, fromDaily],
+  );
+
+  /** 게임에서 나가기 — 들어온 곳(챌린지 / 로비 / 게임 목록)으로. */
+  function leaveGame(to: GameView) {
+    if (fromDaily) {
+      setFromDaily(false);
+      setGame(null);
+      setView('daily');
+    } else {
+      setGame(to);
+    }
+  }
+
+  // 화면이 바뀌면 항상 맨 위부터.
+  const screen = view === 'lobby' ? (game?.kind ?? 'hub') : view;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screen]);
+
   const [themeId, setThemeId] = useState<string>(() => {
     // 옛 클래식 테마 id (modena-cupertino 등) 가 localStorage 에 남아 있으면
     // 카탈로그에서 사라졌으므로 기본값으로 폴백.
@@ -238,12 +286,19 @@ function AppContent() {
         gameInProgress={!!game && view !== 'lobby'}
         onResumeGame={() => setView('lobby')}
         onGoHome={() => {
+          setFromDaily(false);
           setView('lobby');
           setGame(null);
         }}
       >
         <ErrorBoundary>
-          <Suspense fallback={<LoadingFallback />}>{renderView()}</Suspense>
+          <GameNavContext.Provider value={gameNav}>
+            <Suspense fallback={<LoadingFallback />}>
+              <div key={screen} className="ds-screen">
+                {renderView()}
+              </div>
+            </Suspense>
+          </GameNavContext.Provider>
         </ErrorBoundary>
       </AppShell>
       <EffectsLayer />
@@ -280,6 +335,7 @@ function AppContent() {
               (today.getUTCMonth() + 1) * 100 +
               today.getUTCDate();
             const dateStr = today.toISOString().slice(0, 10);
+            setFromDaily(true);
             setView('lobby');
             setGame({
               kind: 'solitaire-play',
@@ -294,14 +350,17 @@ function AppContent() {
             });
           }}
           onPlayTetrisDaily={() => {
+            setFromDaily(true);
             setView('lobby');
             setGame({ kind: 'tetris', initialMode: 'daily' });
           }}
           onPlay2048Daily={() => {
+            setFromDaily(true);
             setView('lobby');
             setGame({ kind: 'g2048', initialMode: 'daily' });
           }}
           onPlayMatch3Daily={() => {
+            setFromDaily(true);
             setView('lobby');
             setGame({ kind: 'match3', initialMode: 'daily' });
           }}
@@ -339,16 +398,7 @@ function AppContent() {
     if (!game) {
       return (
         <GameHub
-          onPlaySolitaire={() => setGame({ kind: 'solitaire-lobby' })}
-          onPlayTetris={() => setGame({ kind: 'tetris-lobby' })}
-          onPlayYutnori={() => setGame({ kind: 'yutnori-lobby' })}
-          onPlayBreakout={() => setGame({ kind: 'breakout' })}
-          onPlayFreeCell={() => setGame({ kind: 'freecell' })}
-          onPlay2048={() => setGame({ kind: 'g2048' })}
-          onPlayMatch3={() => setGame({ kind: 'match3' })}
-          onPlayMinesweeper={() => setGame({ kind: 'minesweeper' })}
-          onPlaySudoku={() => setGame({ kind: 'sudoku' })}
-          onPlayWordOfTheDay={() => setGame({ kind: 'wordoftheday' })}
+          onOpen={gameNav.openGame}
           onEnterMyRoom={() => setGame({ kind: 'myroom', visitingRoomCode: null })}
           onGoDaily={() => setView('daily')}
           onGoNotifications={() => setView('notifications')}
@@ -378,7 +428,7 @@ function AppContent() {
         <GameBoard
           design={resolveCardDesign(cardDesignId, customBack)}
           startOpts={game.opts}
-          onEndGame={() => setGame(null)}
+          onEndGame={() => leaveGame({ kind: 'solitaire-lobby' })}
         />
       );
     }
@@ -394,7 +444,7 @@ function AppContent() {
     if (game.kind === 'tetris') {
       return (
         <TetrisGame
-          onEndGame={() => setGame({ kind: 'tetris-lobby' })}
+          onEndGame={() => leaveGame({ kind: 'tetris-lobby' })}
           initialMode={game.initialMode}
         />
       );
@@ -440,10 +490,10 @@ function AppContent() {
       );
     }
     if (game.kind === 'g2048') {
-      return <Game2048 onEndGame={() => setGame(null)} initialMode={game.initialMode} />;
+      return <Game2048 onEndGame={() => leaveGame(null)} initialMode={game.initialMode} />;
     }
     if (game.kind === 'match3') {
-      return <Match3Game onEndGame={() => setGame(null)} initialMode={game.initialMode} />;
+      return <Match3Game onEndGame={() => leaveGame(null)} initialMode={game.initialMode} />;
     }
     if (game.kind === 'minesweeper') {
       return <MinesweeperGame onEndGame={() => setGame(null)} />;
@@ -470,7 +520,7 @@ function AppContent() {
           roomCode={game.roomCode}
           playerIdx={game.playerIdx}
           displayName={game.displayName}
-          onLeave={() => setGame(null)}
+          onLeave={() => setGame({ kind: 'yutnori-lobby' })}
         />
       );
     }
