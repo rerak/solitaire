@@ -9,12 +9,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../shared/auth/AuthContext';
 import { playBgm, playSfx } from '../../shared/fx/sound';
 import { triggerFx } from '../../shared/fx/effectsBus';
-import { Button } from '../../shared/components/Button';
-import { Eyebrow } from '../../shared/components/Badge';
-import { PageHeader } from '../../shared/components/PageHeader';
+import { HiOutlineArrowPath, HiOutlineFlag } from 'react-icons/hi2';
+import { GameAction, GameFrame, GamePills } from '../../shared/games/GameFrame';
+import { GameResult } from '../../shared/games/GameResult';
+import { useElementSize } from '../../shared/games/hooks';
 import { completeMinesweeperGame } from './api';
 import {
-  PRESETS,
   chord,
   createGame,
   openCell,
@@ -37,6 +37,8 @@ export function MinesweeperGame({ onEndGame }: Props) {
   const [state, setState] = useState<GameState>(() => createGame('easy'));
   const [elapsed, setElapsed] = useState(0);
   const [seeding, setSeeding] = useState(false);
+  const [flagMode, setFlagMode] = useState(false);
+  const { ref: fitRef, w: fitW, h: fitH } = useElementSize<HTMLDivElement>();
   const startedAtRef = useRef<number | null>(null);
   const reportedRef = useRef(false);
   const [reportError, setReportError] = useState<string | null>(null);
@@ -108,79 +110,80 @@ export function MinesweeperGame({ onEndGame }: Props) {
 
   const remaining = remainingMines(state);
 
+  // 칸 크기 — 난이도별 칸 수를 남은 폭과 높이에 모두 맞춘다.
+  const cellSize = Math.max(
+    14,
+    Math.min(
+      60,
+      Math.floor(Math.min((fitW - 18 - state.width) / state.width, (fitH - 18 - state.height) / state.height)),
+    ),
+  );
+
   return (
-    <div className="ds-page">
-      <div className="ds-page__inner" style={{ maxWidth: 720 }}>
-        <PageHeader
-          eyebrow="지뢰찾기"
-          title="Minesweeper"
-          actions={
-            <>
-              <Button variant="secondary" onClick={() => handleNew(difficulty)}>새 게임</Button>
-              <Button variant="ghost-light" onClick={onEndGame}>← 허브</Button>
-            </>
-          }
+    <GameFrame
+      game="minesweeper"
+      onExit={onEndGame}
+      stats={[
+        { label: '남은 지뢰', value: remaining },
+        { label: '깃발', value: `${state.flagsUsed}/${state.mines}` },
+        { label: '시간', value: `${elapsed}초` },
+      ]}
+      tools={
+        <GamePills
+          label="난이도"
+          value={difficulty}
+          options={[
+            { value: 'easy', label: '쉬움' },
+            { value: 'normal', label: '보통' },
+            { value: 'hard', label: '어려움' },
+          ]}
+          onChange={handleNew}
         />
-
-        {/* 난이도 선택 */}
-        <div style={{ display: 'flex', gap: 6, marginTop: 16, flexWrap: 'wrap' }}>
-          {(Object.keys(PRESETS) as Difficulty[]).map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => handleNew(d)}
-              style={{
-                padding: '6px 14px',
-                background: difficulty === d ? 'var(--color-primary)' : 'var(--color-canvas-elevated)',
-                color: difficulty === d ? '#fff' : 'var(--color-ink-on-canvas)',
-                border: `1px solid ${difficulty === d ? 'var(--color-primary)' : 'var(--color-hairline)'}`,
-                borderRadius: 999,
-                cursor: 'pointer',
-                fontSize: 13,
-                fontWeight: 600,
-              }}
-            >
-              {PRESETS[d].label}
-            </button>
-          ))}
-        </div>
-
-        {/* HUD */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: 12,
-            marginTop: 16,
-            marginBottom: 12,
-          }}
-        >
-          <StatChip label="💣 남은 폭탄" value={String(remaining)} />
-          <StatChip label="⏱ 시간" value={`${elapsed}s`} />
-          <StatChip label="🚩 깃발" value={`${state.flagsUsed}/${state.mines}`} />
-        </div>
-
-        {state.seeded && (
-          <p
-            style={{
-              fontSize: 11,
-              color: state.noGuess ? '#22c55e' : 'var(--color-body-muted)',
-              textAlign: 'center',
-              marginBottom: 6,
-              fontWeight: state.noGuess ? 700 : 400,
-            }}
-          >
-            {state.noGuess
-              ? '🧠 추측 없이 풀 수 있는 보드'
-              : '⚠ 일부 단계에서 추측이 필요할 수 있어요'}
+      }
+      actions={
+        <>
+          <GameAction
+            icon={<HiOutlineFlag size={18} />}
+            label="깃발 모드"
+            active={flagMode}
+            onClick={() => setFlagMode((v) => !v)}
+            title="켜면 누르는 칸에 깃발을 꽂아요"
+          />
+          <GameAction icon={<HiOutlineArrowPath size={18} />} label="새 게임" onClick={() => handleNew(difficulty)} />
+        </>
+      }
+      help={
+        state.seeded && (
+          <p className="ds-game-panel__detail">
+            {state.noGuess ? '이번 판은 추측 없이 끝까지 풀 수 있어요.' : '이번 판은 추측이 필요한 곳이 있을 수 있어요.'}
           </p>
-        )}
-
-        {/* 보드 + 첫 클릭 시 시드 생성 오버레이 (어려움 보드의 no-guess 검증이 1~3 회 걸릴 수 있음) */}
-        <div style={{ position: 'relative' }}>
+        )
+      }
+      overlay={
+        state.isGameOver ? (
+          <GameResult
+            game="minesweeper"
+            tone={state.isWon ? 'win' : 'lose'}
+            title={state.isWon ? '지뢰를 모두 피했어요!' : '지뢰를 밟았어요'}
+            score={`${elapsed}초`}
+            error={reportError}
+            primary={{ label: '다시 하기', onClick: () => handleNew(difficulty) }}
+            onExit={onEndGame}
+          />
+        ) : null
+      }
+    >
+      <div ref={fitRef} className="ds-game__fit">
+        <div style={{ position: 'relative', maxWidth: '100%' }}>
           <BoardView
             state={state}
+            cellSize={cellSize}
             onOpen={async (x, y) => {
+              if (flagMode) {
+                setState((s) => toggleFlag(s, x, y));
+                playSfx('click');
+                return;
+              }
               if (!state.seeded) {
                 setSeeding(true);
                 try {
@@ -221,64 +224,13 @@ export function MinesweeperGame({ onEndGame }: Props) {
             >
               <div style={{ fontSize: 28 }}>🧠</div>
               <div style={{ fontSize: 13, fontWeight: 700 }}>보드 분석 중…</div>
-              <div style={{ fontSize: 11, opacity: 0.75 }}>추측 없이 풀 수 있는 deal 찾는 중</div>
+              <div style={{ fontSize: 11, opacity: 0.75 }}>추측 없이 풀 수 있는 판을 찾고 있어요</div>
             </div>
           )}
         </div>
-
-        <p className="ds-caption" style={{ marginTop: 10, textAlign: 'center', opacity: 0.7 }}>
-          왼쪽 클릭=열기 · 오른쪽 클릭=깃발 · 숫자 더블클릭=주변 열기 (chord) · 모바일은 길게 눌러 깃발
-        </p>
-
-        {state.isGameOver && (
-          <div
-            style={{
-              marginTop: 14,
-              padding: 14,
-              border: '1px solid var(--color-hairline)',
-              borderRadius: 10,
-              background: 'var(--color-surface)',
-              textAlign: 'center',
-            }}
-          >
-            <Eyebrow>{state.isWon ? '🎉 클리어!' : '💥 게임 오버'}</Eyebrow>
-            <h3 className="mt-2" style={{ fontSize: 22, fontWeight: 700 }}>
-              {state.isWon ? `${elapsed}초만에 완료` : '폭탄을 밟았어요'}
-            </h3>
-            <Button variant="primary" onClick={() => handleNew(difficulty)} className="mt-3">
-              다시 도전
-            </Button>
-            {reportError && <p className="ds-field-error mt-2">{reportError}</p>}
-          </div>
-        )}
       </div>
-    </div>
+    </GameFrame>
   );
-}
-
-function useResponsiveCellSize(boardWidth: number): number {
-  const [size, setSize] = useState(() => defaultSize(boardWidth));
-  useEffect(() => {
-    function recompute() {
-      // 보드는 양옆 16px 패딩 + cell 사이 1px gap. 사용 가능 폭 ≈ window.innerWidth - 48.
-      const usable = Math.max(160, window.innerWidth - 48);
-      const perCell = Math.floor((usable - (boardWidth - 1)) / boardWidth);
-      const desktopMax = boardWidth > 20 ? 22 : boardWidth > 12 ? 26 : 30;
-      setSize(Math.max(14, Math.min(desktopMax, perCell)));
-    }
-    recompute();
-    window.addEventListener('resize', recompute);
-    return () => window.removeEventListener('resize', recompute);
-  }, [boardWidth]);
-  return size;
-}
-
-function defaultSize(boardWidth: number): number {
-  if (typeof window === 'undefined') return 22;
-  const usable = Math.max(160, window.innerWidth - 48);
-  const perCell = Math.floor((usable - (boardWidth - 1)) / boardWidth);
-  const desktopMax = boardWidth > 20 ? 22 : boardWidth > 12 ? 26 : 30;
-  return Math.max(14, Math.min(desktopMax, perCell));
 }
 
 function countOpen(s: GameState): number {
@@ -287,48 +239,19 @@ function countOpen(s: GameState): number {
   return n;
 }
 
-function StatChip({ label, value }: { label: string; value: string }) {
-  return (
-    <div
-      style={{
-        flex: 1,
-        background: 'var(--color-surface)',
-        border: '1px solid var(--color-hairline)',
-        borderRadius: 10,
-        padding: '8px 12px',
-        textAlign: 'center',
-      }}
-    >
-      <div className="ds-eyebrow">{label}</div>
-      <div
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontWeight: 700,
-          fontSize: 20,
-          marginTop: 2,
-        }}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}
-
 function BoardView({
   state,
+  cellSize,
   onOpen,
   onFlag,
   onChord,
 }: {
   state: GameState;
+  cellSize: number;
   onOpen: (x: number, y: number) => void;
   onFlag: (x: number, y: number) => void;
   onChord: (x: number, y: number) => void;
 }) {
-  // 셀 픽셀 크기 — 좁은 화면에선 보드 폭 + 좌우 padding(32px) + cell gap 을 고려해
-  // 동적으로 줄여서 가로 스크롤이 안 생기게.
-  const cellSize = useResponsiveCellSize(state.width);
-
   return (
     <div
       style={{
