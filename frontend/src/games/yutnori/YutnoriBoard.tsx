@@ -24,6 +24,11 @@ function pieceKey(p: Piece): string {
   return `${p.owner}-${p.id}`;
 }
 
+/** 아직 출발하지 않은 말의 자리 — 출발 칸 바로 아래에 팀별로 나란히. */
+function waitingSpot(team: number, teams: number): { x: number; y: number } {
+  return { x: 96 - (teams - 1 - team) * 6.4, y: 96.6 };
+}
+
 export function YutnoriBoard({
   state,
   selectablePieceIds,
@@ -43,15 +48,36 @@ export function YutnoriBoard({
     }
   }
 
+  // 지금 누를 수 있는 말과, 그 말의 도착 위치. 도착 위치를 눌러도 말이 움직인다.
+  const hitTargets: { key: string; x: number; y: number; r: number; piece: Piece }[] = [];
+  const movable = state.players.flatMap((pl) =>
+    pl.pieces.filter((pc) => !pc.finished && selectablePieceIds?.has(pieceKey(pc))),
+  );
+  for (const pc of movable) {
+    const spot = pc.position === 20 ? waitingSpot(pc.owner, state.players.length) : NODE_BY_ID[pc.position];
+    if (spot) hitTargets.push({ key: `piece-${pieceKey(pc)}`, x: spot.x, y: spot.y, r: 4.5, piece: pc });
+  }
+  for (const pc of movable) {
+    const dest = destinationsByPiece?.get(pieceKey(pc));
+    if (dest === undefined) continue;
+    // 두 말이 같은 곳에 가거나 그 자리에 옮길 수 있는 말이 있으면 헷갈리므로 말을 직접 누르게 둔다.
+    const shared = movable.filter((o) => destinationsByPiece?.get(pieceKey(o)) === dest).length > 1;
+    if (shared || movable.some((o) => o.position === dest)) continue;
+    const start = NODE_BY_ID[20];
+    const spot = dest === GOAL ? start && { x: start.x + 8, y: start.y - 6 } : NODE_BY_ID[dest];
+    if (spot) hitTargets.push({ key: `dest-${pieceKey(pc)}`, x: spot.x, y: spot.y, r: 5, piece: pc });
+  }
+
   return (
     <svg
       viewBox="0 0 100 100"
       style={{
         width: '100%',
-        maxWidth: 560,
+        height: '100%',
+        display: 'block',
         background: 'var(--color-canvas-elevated)',
         border: '1px solid var(--color-hairline)',
-        borderRadius: 0,
+        borderRadius: 12,
         aspectRatio: '1 / 1',
       }}
     >
@@ -246,38 +272,33 @@ export function YutnoriBoard({
           groupIndex: number,
           totalGroups: number,
         ) => {
-          // 출발선이면 개별 dot 들을 약간씩 펼쳐 보여주고 개수 라벨 추가.
+          // 출발선이면 팀마다 말 하나와 남은 개수만 — 겹쳐 그리면 누를 말이 가려진다.
           // 보드 위면 stack 1개를 그리고 개수 뱃지 표시 (대표 말 1개 클릭으로 전체 이동).
           if (pos === 20) {
-            // 대기열 — 팀별로 가로로 살짝 펼침
-            const xOffset = (team % 2 === 0 ? -1 : 1) * 2.5;
-            return group.map((pc, i) => {
-              const key = pieceKey(pc);
-              const isSelectable = selectablePieceIds?.has(key);
-              const isHighlighted = highlightedPieceKey === key;
-              const dy = i * 1.6 - (group.length - 1) * 0.8;
-              return (
+            const spot = waitingSpot(team, state.players.length);
+            const isSelectable = group.some((pc) => selectablePieceIds?.has(pieceKey(pc)));
+            return (
+              <g key={`waiting-${team}`} style={{ pointerEvents: 'none' }}>
                 <circle
-                  key={key}
-                  cx={node.x + xOffset}
-                  cy={node.y + dy}
-                  r={2}
-                  fill={playerColor(pc.owner)}
-                  stroke={isHighlighted ? '#fff' : 'rgba(0,0,0,0.5)'}
-                  strokeWidth={isHighlighted ? 1 : 0.4}
-                  onClick={() => isSelectable && onPieceClick?.(pc)}
-                  style={{
-                    cursor: isSelectable ? 'pointer' : 'default',
-                    opacity: isSelectable ? 1 : 0.55,
-                    filter: isSelectable
-                      ? 'drop-shadow(0 0 1.5px rgba(255,255,255,0.6))'
-                      : undefined,
-                    transition:
-                      'cx 360ms cubic-bezier(0.4, 0.0, 0.2, 1), cy 360ms cubic-bezier(0.4, 0.0, 0.2, 1)',
-                  }}
+                  cx={spot.x}
+                  cy={spot.y}
+                  r={2.9}
+                  fill={playerColor(team as Piece['owner'])}
+                  stroke={isSelectable ? '#fff' : 'rgba(0,0,0,0.5)'}
+                  strokeWidth={isSelectable ? 0.7 : 0.4}
                 />
-              );
-            });
+                <text
+                  x={spot.x}
+                  y={spot.y + 1}
+                  fontSize={2.8}
+                  textAnchor="middle"
+                  fill="#fff"
+                  style={{ fontFamily: 'var(--font-text)', fontWeight: 700 }}
+                >
+                  ×{group.length}
+                </text>
+              </g>
+            );
           }
           // 보드 위 — stack 1 묶음. 대표 = 첫 번째.
           const rep = group[0];
@@ -327,6 +348,18 @@ export function YutnoriBoard({
         const groupArr = [...teamGroups.entries()];
         return groupArr.map(([team, group], i) => renderGroup(team, group, i, groupArr.length));
       })}
+      {/* 누르는 영역 — 말과 도착 위치를 손가락으로도 누를 수 있게 넉넉히. */}
+      {hitTargets.map((h) => (
+        <circle
+          key={h.key}
+          cx={h.x}
+          cy={h.y}
+          r={h.r}
+          fill="transparent"
+          style={{ cursor: 'pointer' }}
+          onClick={() => onPieceClick?.(h.piece)}
+        />
+      ))}
     </svg>
   );
 }
